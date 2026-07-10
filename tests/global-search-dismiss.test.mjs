@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const source = readFileSync(new URL('../src/components/GlobalSearch.tsx', import.meta.url), 'utf8');
+
+test('the dedicated global-search backdrop closes the dialog', () => {
+  const backdrop = source.match(/\{\/\* 遮罩 \*\/\}[\s\S]*?<div[\s\S]*?\/>/)?.[0] ?? '';
+  assert.match(backdrop, /onClick=\{closeGlobalSearch\}/);
+});
+
+test('Escape closes global search through the same action', () => {
+  assert.match(source, /if \(e\.key === 'Escape'\)[\s\S]*?closeGlobalSearch\(\)/);
+});
+
+test('the dialog body is separate from the backdrop dismissal handler', () => {
+  const dialogBody = source.match(/\{\/\* 弹窗主体 \*\/\}[\s\S]*?<div[\s\S]*?>/)?.[0] ?? '';
+  assert.doesNotMatch(dialogBody, /onClick=\{closeGlobalSearch\}/);
+});

@@ -169,17 +169,16 @@ function GlobalSearch() {
   const resultCount = globalSearchResults.length;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]"
-      onClick={(e) => { if (e.target === e.currentTarget) closeGlobalSearch(); }}
-    >
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]">
       {/* 遮罩 */}
-      <div className="absolute inset-0 bg-black/40 dark:bg-black/50" />
+      <div
+        className="absolute inset-0 bg-black/40 dark:bg-black/50"
+        onClick={closeGlobalSearch}
+      />
 
       {/* 弹窗主体 */}
       <div
         className="relative flex flex-col w-[640px] max-w-[90vw] max-h-[65vh] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3a3a3a] bg-white dark:bg-[#252526] animate-fade-in overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* 搜索输入区 */}
         <div className="shrink-0 px-4 pt-4 pb-3">

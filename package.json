@@ -8,6 +8,7 @@
   "type": "module",
   "scripts": {
     "dev:fe": "vite",
+    "test:fe": "node --test tests/*.test.mjs",
     "build:fe": "tsc -b && vite build",
     "tauri": "tauri",
     "dev": "tauri dev",
