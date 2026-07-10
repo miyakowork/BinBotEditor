@@ -488,7 +488,11 @@ function App() {
             {tabs.length > 0 ? (
               <Editor />
             ) : (
-              <WelcomeScreen />
+              <WelcomeScreen
+                onOpenFile={handleOpenFile}
+                onOpenFolder={handleOpenFolder}
+                onNewFile={handleNewFile}
+              />
             )}
           </div>
 
