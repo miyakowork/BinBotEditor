@@ -3,7 +3,7 @@ import { defaultShortcuts, shortcutDef } from '../utils/shortcuts';
 
 export interface EditorSettings {
   // 编辑器
-  fontSize: number;         // 12-24, default 14
+  fontSize: number;         // 12-24, default 16
   fontFamily: string;       // default 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace'
   editorLineHeight: number; // 1.0-2.0, default 1.5
   tabSize: number;          // 2 | 4 | 8, default 4
@@ -14,7 +14,7 @@ export interface EditorSettings {
   markdownLivePreview: boolean;  // Typora 式 Markdown 实时预览，default true
 
   // 侧边栏
-  sidebarFontSize: number;     // 10-24, default 13
+  sidebarFontSize: number;     // 10-24, default 16
   sidebarFontFamily: string;   // default '-apple-system, BlinkMacSystemFont, sans-serif'
   sidebarLineHeight: number;   // 1.0-2.0, default 1.4
   sidebarIndent: number;       // 8-24 px, default 12
@@ -26,7 +26,7 @@ export interface EditorSettings {
   defaultFolder: string | null; // 默认工作目录（启动时自动打开），null 表示未设置
 
   // 界面（UI 组件统一字体）
-  uiFontSize: number;          // 10-18, default 13
+  uiFontSize: number;          // 10-18, default 16
   uiFontFamily: string;        // default '-apple-system, BlinkMacSystemFont, sans-serif'
 
   // 快捷键（id -> 加速键字符串，如 'CmdOrCtrl+Shift+F'；空字符串表示未绑定）
@@ -47,7 +47,7 @@ interface SettingsState {
 const STORAGE_KEY = 'editorSettings';
 
 const DEFAULT_SETTINGS: EditorSettings = {
-  fontSize: 14,
+  fontSize: 16,
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
   editorLineHeight: 1.5,
   tabSize: 4,
@@ -56,11 +56,11 @@ const DEFAULT_SETTINGS: EditorSettings = {
   bracketMatching: true,
   autoSave: 'off',
   markdownLivePreview: true,
-  sidebarFontSize: 13,
+  sidebarFontSize: 16,
   sidebarFontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
   sidebarLineHeight: 1.4,
   sidebarIndent: 12,
-  uiFontSize: 13,
+  uiFontSize: 16,
   uiFontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
   showHidden: false,
   defaultFolder: null,

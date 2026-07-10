@@ -26,3 +26,27 @@ test('main window restores size without position and centers before display', ()
   assert.ok(centerIndex > buildIndex, 'main window must be centered after it is built');
   assert.ok(readyIndex > centerIndex, 'main window must be centered before it can be shown');
 });
+
+function numericDefault(source, key) {
+  const match = source.match(new RegExp(`\\b${key}:\\s*(\\d+),`));
+  return match ? Number(match[1]) : undefined;
+}
+
+test('new users receive 16px editor, sidebar, and interface defaults', () => {
+  const settings = readFileSync(resolve(repoRoot, 'src/store/settingsStore.ts'), 'utf8');
+  const css = readFileSync(resolve(repoRoot, 'src/index.css'), 'utf8');
+
+  assert.equal(numericDefault(settings, 'fontSize'), 16);
+  assert.equal(numericDefault(settings, 'sidebarFontSize'), 16);
+  assert.equal(numericDefault(settings, 'uiFontSize'), 16);
+  assert.match(css, /:root\s*\{[\s\S]*?--ui-font-size:\s*16px;/);
+});
+
+test('saved settings continue to override new defaults', () => {
+  const settings = readFileSync(resolve(repoRoot, 'src/store/settingsStore.ts'), 'utf8');
+  const defaultsIndex = settings.indexOf('...DEFAULT_SETTINGS');
+  const persistedIndex = settings.indexOf('...parsed', defaultsIndex);
+
+  assert.ok(defaultsIndex >= 0, 'loadSettings must start with defaults');
+  assert.ok(persistedIndex > defaultsIndex, 'persisted settings must be merged after defaults');
+});
