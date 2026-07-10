@@ -38,13 +38,14 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(
-            // Do NOT let the window-state plugin manage window visibility.
-            // Otherwise it restores the previously-saved visible=true state and
-            // shows the window immediately on startup, overriding our
-            // `visible(false)` and re-introducing the transparent shell flash.
-            // We control visibility ourselves via the "app-ready" event below.
+            // Do NOT let the window-state plugin manage position or visibility.
+            // The main window is centered after its saved size is restored. We
+            // also control visibility via the "app-ready" event below, avoiding
+            // the transparent shell flash from restoring visible=true too early.
             tauri_plugin_window_state::Builder::new()
-                .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
+                .with_state_flags(
+                    StateFlags::all() & !StateFlags::POSITION & !StateFlags::VISIBLE,
+                )
                 .build(),
         )
         .setup(|app| {
@@ -76,23 +77,27 @@ pub fn run() {
             // has fully rendered and emits the "app-ready" event, avoiding the
             // transparent shell flash (only traffic-light buttons visible) that
             // occurs when a transparent window is shown before the webview paints.
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("BinBot Editor")
-                .inner_size(1200.0, 800.0)
-                .min_inner_size(800.0, 600.0)
-                .title_bar_style(TitleBarStyle::Overlay)
-                .hidden_title(true)
-                .decorations(true)
-                .resizable(true)
-                .fullscreen(false)
-                .transparent(true)
-                .visible(false)
-                .build()?;
+            let main_window =
+                WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                    .title("BinBot Editor")
+                    .inner_size(1200.0, 800.0)
+                    .min_inner_size(800.0, 600.0)
+                    .title_bar_style(TitleBarStyle::Overlay)
+                    .hidden_title(true)
+                    .decorations(true)
+                    .resizable(true)
+                    .fullscreen(false)
+                    .transparent(true)
+                    .visible(false)
+                    .build()?;
+
+            // The window-state plugin restores size during window creation. Center only
+            // after that restore so placement uses the user's saved dimensions.
+            main_window.center().ok();
 
             // Listen for the frontend "app-ready" signal to close the splash
             // and reveal the main window only after React has fully rendered.
             // Use `listen_any` so the event is caught regardless of its target.
-            let main_window = app.get_webview_window("main").unwrap();
             let win_ready = main_window.clone();
             let splash_ready = splash.clone();
             app.listen_any("app-ready", move |_| {
