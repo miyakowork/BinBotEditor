@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- 背景主渐变：深蓝紫 -> 近黑，135° 斜向 -->
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2a2a42"/>
+      <stop offset="55%" stop-color="#1e1e2e"/>
+      <stop offset="100%" stop-color="#12121c"/>
+    </linearGradient>
+
+    <!-- 顶部柔光，营造光源感 -->
+    <radialGradient id="topGlow" cx="50%" cy="20%" r="75%">
+      <stop offset="0%" stop-color="#8b7bff" stop-opacity="0.45"/>
+      <stop offset="45%" stop-color="#6c5ce7" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#6c5ce7" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- 代码符号渐变：蓝 -> 紫 -->
+    <linearGradient id="code" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#89b4fa"/>
+      <stop offset="50%" stop-color="#a99cff"/>
+      <stop offset="100%" stop-color="#cba6f7"/>
+    </linearGradient>
+
+    <!-- 玻璃高光渐变（顶部亮、快速衰减） -->
+    <linearGradient id="gloss" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="35%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- 外投影，让图标从桌面浮起 -->
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="14" stdDeviation="22" flood-color="#000000" flood-opacity="0.38"/>
+    </filter>
+
+    <!-- 符号发光 -->
+    <filter id="symGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="16" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- 圆角裁切，供高光/描边使用 -->
+    <clipPath id="squircle">
+      <rect x="100" y="100" width="824" height="824" rx="190" ry="190"/>
+    </clipPath>
+  </defs>
+
+  <!-- macOS 标准图标：居中 824x824，四周 100px 透明边距 -->
+  <!-- 底座 -->
+  <rect x="100" y="100" width="824" height="824" rx="190" ry="190" fill="url(#bg)" filter="url(#shadow)"/>
+
+  <g clip-path="url(#squircle)">
+    <!-- 顶部柔光 -->
+    <rect x="100" y="100" width="824" height="824" fill="url(#topGlow)"/>
+    <!-- 玻璃高光（上半部弧形反光） -->
+    <ellipse cx="512" cy="150" rx="620" ry="360" fill="url(#gloss)"/>
+  </g>
+
+  <!-- 内描边，勾出边缘质感 -->
+  <rect x="100.5" y="100.5" width="823" height="823" rx="189.5" ry="189.5"
+        fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="1.5"/>
+
+  <!-- </> 代码符号：先发光底，再叠清晰层 -->
+  <g filter="url(#symGlow)">
+    <!-- 左尖括号 < -->
+    <path d="M 388 336 L 250 512 L 388 688" stroke="url(#code)" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <!-- 右尖括号 > -->
+    <path d="M 636 336 L 774 512 L 636 688" stroke="url(#code)" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <!-- 斜杠 / -->
+    <path d="M 558 292 L 466 732" stroke="url(#code)" stroke-width="48" stroke-linecap="round" fill="none"/>
+  </g>
+</svg>

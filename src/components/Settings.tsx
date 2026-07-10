@@ -1,0 +1,580 @@
+import { useState, useEffect } from 'react';
+import { X, Type, Palette, FileText, PanelLeft, Monitor, Loader2, Keyboard, FolderOpen, SlidersHorizontal } from 'lucide-react';
+import { useSettingsStore, EditorSettings } from '../store/settingsStore';
+import { useEditorStore } from '../store/editorStore';
+import { listSystemFonts, pickFolder, listDirectory } from '../utils/fileOps';
+import CustomSelect from './ui/CustomSelect';
+import CustomSlider from './ui/CustomSlider';
+import CustomNumberInput from './ui/CustomNumberInput';
+import CustomToggle from './ui/CustomToggle';
+import Tooltip from './ui/Tooltip';
+import ShortcutRecorder from './ui/ShortcutRecorder';
+import {
+  SHORTCUT_DEFS,
+  EDITOR_BUILTIN_SHORTCUTS,
+  defaultShortcuts,
+  shortcutDef,
+  formatAccel,
+  syncMenuShortcuts,
+} from '../utils/shortcuts';
+
+type Category = 'editor' | 'sidebar' | 'ui' | 'appearance' | 'files' | 'shortcuts';
+
+const CATEGORIES: { id: Category; label: string; icon: React.ReactNode }[] = [
+  { id: 'editor', label: '编辑器', icon: <Type className="w-4 h-4" /> },
+  { id: 'sidebar', label: '侧边栏', icon: <PanelLeft className="w-4 h-4" /> },
+  { id: 'ui', label: '界面', icon: <Monitor className="w-4 h-4" /> },
+  { id: 'appearance', label: '外观', icon: <Palette className="w-4 h-4" /> },
+  { id: 'files', label: '文件', icon: <FileText className="w-4 h-4" /> },
+  { id: 'shortcuts', label: '快捷键', icon: <Keyboard className="w-4 h-4" /> },
+];
+
+// 快捷键分组顺序（取自注册表定义顺序）。
+const SHORTCUT_GROUPS: string[] = SHORTCUT_DEFS.reduce<string[]>((groups, d) => {
+  if (!groups.includes(d.group)) groups.push(d.group);
+  return groups;
+}, []);
+
+const EDITOR_DEFAULT_FONT = {
+  label: '系统默认 (SFMono/Menlo)',
+  value: 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
+};
+
+const SIDEBAR_DEFAULT_FONT = {
+  label: '系统默认',
+  value: '-apple-system, BlinkMacSystemFont, sans-serif',
+};
+
+const UI_DEFAULT_FONT = {
+  label: '系统默认',
+  value: '-apple-system, BlinkMacSystemFont, sans-serif',
+};
+
+/** Build font options from system font names, with a default option prepended */
+function buildFontOptions(
+  systemFonts: string[],
+  defaultOption: { label: string; value: string },
+): { label: string; value: string }[] {
+  const dynamic = systemFonts.map((name) => ({
+    label: name,
+    value: `"${name}", monospace`,
+  }));
+  return [defaultOption, ...dynamic];
+}
+
+/** 单个设置行：标签 + 描述 + 控件（右侧） */
+function SettingRow({
+  label,
+  description,
+  children,
+}: {
+  label: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-3 border-b border-gray-100 dark:border-[#2a2a2a]">
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium text-gray-800 dark:text-gray-200">{label}</div>
+        {description && (
+          <div className="text-xs text-gray-500 dark:text-gray-500 mt-1 leading-relaxed break-words">{description}</div>
+        )}
+      </div>
+      <div className="shrink-0 flex items-center pt-0.5">{children}</div>
+    </div>
+  );
+}
+
+/** 下拉选择（字符串值，使用自定义组件） */
+function Select({
+  value,
+  options,
+  onChange,
+  searchable,
+}: {
+  value: string;
+  options: { label: string; value: string }[];
+  onChange: (v: string) => void;
+  searchable?: boolean;
+}) {
+  return <CustomSelect value={value} options={options} onChange={onChange} searchable={searchable} />;
+}
+
+/** 下拉选择（数字值，内部做字符串转换） */
+function NumberSelect({
+  value,
+  options,
+  onChange,
+}: {
+  value: number;
+  options: { label: string; value: number }[];
+  onChange: (v: number) => void;
+}) {
+  const stringOptions = options.map((o) => ({ label: o.label, value: String(o.value) }));
+  return (
+    <CustomSelect
+      value={String(value)}
+      options={stringOptions}
+      onChange={(v) => {
+        const matched = options.find((o) => String(o.value) === v);
+        if (matched) onChange(matched.value);
+      }}
+    />
+  );
+}
+
+/** 单选组 */
+function RadioGroup<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: { label: string; value: T }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="inline-flex rounded border border-gray-300 dark:border-[#3a3a3a] overflow-hidden">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          onClick={() => onChange(o.value)}
+          className={`text-xs px-3 py-1 transition-colors duration-100 ${
+            value === o.value
+              ? 'bg-blue-500 text-white'
+              : 'bg-white dark:bg-[#2a2a2a] text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333]'
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** 分组标题 */
+function SectionTitle({ title }: { title: string }) {
+  return (
+    <div className="pt-5 pb-1.5 first:pt-1">
+      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+        {title}
+      </h3>
+    </div>
+  );
+}
+
+function Settings() {
+  const settings = useSettingsStore((s) => s.settings);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
+  const updateShortcut = useSettingsStore((s) => s.updateShortcut);
+  const resetShortcut = useSettingsStore((s) => s.resetShortcut);
+  const resetAllShortcuts = useSettingsStore((s) => s.resetAllShortcuts);
+  const closeSettings = useSettingsStore((s) => s.closeSettings);
+  const theme = useEditorStore((s) => s.theme);
+  const toggleTheme = useEditorStore((s) => s.toggleTheme);
+  const openFolder = useEditorStore((s) => s.openFolder);
+
+  const [category, setCategory] = useState<Category>('editor');
+  const [systemFonts, setSystemFonts] = useState<string[]>([]);
+  const [fontsLoading, setFontsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFontsLoading(true);
+    listSystemFonts()
+      .then((fonts) => {
+        if (!cancelled) setSystemFonts(fonts);
+      })
+      .catch((err) => {
+        console.error('Failed to load system fonts:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setFontsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const editorFontOptions = buildFontOptions(systemFonts, EDITOR_DEFAULT_FONT);
+  const sidebarFontOptions = buildFontOptions(systemFonts, SIDEBAR_DEFAULT_FONT);
+  const uiFontOptions = buildFontOptions(systemFonts, UI_DEFAULT_FONT);
+
+  const set = <K extends keyof EditorSettings>(key: K, value: EditorSettings[K]) =>
+    updateSetting(key, value);
+
+  // Esc 关闭设置面板。
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeSettings();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [closeSettings]);
+
+  // 选择并保存默认工作目录（同时立即打开）。
+  const handlePickDefaultFolder = async () => {
+    const path = await pickFolder();
+    if (!path) return;
+    set('defaultFolder', path);
+    try {
+      const tree = await listDirectory(path, settings.showHidden);
+      openFolder(path, tree);
+    } catch (err) {
+      console.error('Failed to open default folder:', err);
+    }
+  };
+
+  // 修改单个快捷键：先做冲突检测，通过后写入并同步至原生菜单。
+  // 返回非空字符串表示错误信息（供录制控件展示）。
+  const handleShortcutChange = (id: string, accel: string): string | null => {
+    if (accel) {
+      const conflict = SHORTCUT_DEFS.find(
+        (d) => d.id !== id && (settings.shortcuts[d.id] ?? d.defaultAccel) === accel,
+      );
+      if (conflict) return `与「${conflict.label}」冲突`;
+    }
+    const nextShortcuts = { ...settings.shortcuts, [id]: accel };
+    updateShortcut(id, accel);
+    syncMenuShortcuts(nextShortcuts);
+    return null;
+  };
+
+  // 单个快捷键恢复默认。
+  const handleShortcutReset = (id: string) => {
+    const def = shortcutDef(id);
+    if (!def) return;
+    const nextShortcuts = { ...settings.shortcuts, [id]: def.defaultAccel };
+    resetShortcut(id);
+    syncMenuShortcuts(nextShortcuts);
+  };
+
+  // 全部恢复默认。
+  const handleShortcutResetAll = () => {
+    const defaults = defaultShortcuts();
+    resetAllShortcuts();
+    syncMenuShortcuts(defaults);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true">
+      {/* 背景遮罩：模糊 + 点击关闭 */}
+      <div
+        className="absolute inset-0 bg-black/30 dark:bg-black/50 backdrop-blur-sm animate-backdrop-in"
+        onClick={closeSettings}
+      />
+
+      {/* 对话框主体 */}
+      <div className="relative flex flex-col w-[780px] max-w-[92vw] h-[600px] max-h-[86vh] rounded-xl overflow-hidden bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#333] shadow-2xl animate-scale-in">
+        {/* 顶部标题栏 */}
+        <div className="flex items-center justify-between h-12 shrink-0 px-5 border-b border-gray-200 dark:border-[#2d2d2d]">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4 text-blue-500" />
+            <span className="text-[15px] font-semibold text-gray-800 dark:text-gray-100">设置</span>
+          </div>
+          <Tooltip content="关闭 (Esc)">
+            <button
+              onClick={closeSettings}
+              className="flex items-center justify-center w-7 h-7 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] hover:text-gray-700 dark:hover:text-gray-200 transition-colors duration-100"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </Tooltip>
+        </div>
+
+        <div className="flex-1 min-h-0 flex">
+          {/* 左侧分类导航 */}
+          <div className="shrink-0 w-44 border-r border-gray-200 dark:border-[#2d2d2d] py-3 px-2 bg-gray-50/70 dark:bg-[#252526]/50">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setCategory(c.id)}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 mb-0.5 rounded-lg text-sm transition-all duration-150 ${
+                  category === c.id
+                    ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 font-medium'
+                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-200/70 dark:hover:bg-[#2f2f2f]'
+                }`}
+              >
+                <span className={category === c.id ? 'text-blue-500 dark:text-blue-400' : ''}>{c.icon}</span>
+                <span>{c.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* 右侧设置项 */}
+          <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden scrollbar-thin px-7 py-4">
+            <div key={category} className="animate-fade-in">
+          {category === 'editor' && (
+            <>
+              <SectionTitle title="字体" />
+
+              <SettingRow label="编辑器字体" description={fontsLoading ? '正在加载系统字体…' : `共 ${systemFonts.length} 个系统字体`}>
+                <div className="flex items-center gap-1.5">
+                  {fontsLoading && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
+                  <Select
+                    value={settings.fontFamily}
+                    options={editorFontOptions}
+                    onChange={(v) => set('fontFamily', v)}
+                    searchable
+                  />
+                </div>
+              </SettingRow>
+
+              <SettingRow label="编辑器字号" description={`当前 ${settings.fontSize}px（12–24）`}>
+                <CustomNumberInput
+                  min={12}
+                  max={24}
+                  step={1}
+                  value={settings.fontSize}
+                  onChange={(v) => set('fontSize', v)}
+                  unit="px"
+                />
+              </SettingRow>
+
+              <SettingRow label="编辑器行间距" description={`当前 ${settings.editorLineHeight.toFixed(1)}（1.0–2.0）`}>
+                <CustomSlider
+                  min={1.0}
+                  max={2.0}
+                  step={0.1}
+                  value={settings.editorLineHeight}
+                  onChange={(v) => set('editorLineHeight', v)}
+                />
+              </SettingRow>
+
+              <SectionTitle title="编辑行为" />
+
+              <SettingRow label="Tab 宽度" description="一个制表符对应的空格数">
+                <NumberSelect
+                  value={settings.tabSize}
+                  options={[
+                    { label: '2', value: 2 },
+                    { label: '4', value: 4 },
+                    { label: '8', value: 8 },
+                  ]}
+                  onChange={(v) => set('tabSize', v)}
+                />
+              </SettingRow>
+
+              <SettingRow label="自动换行" description="超出宽度时自动折行显示">
+                <CustomToggle checked={settings.wordWrap} onChange={(v) => set('wordWrap', v)} />
+              </SettingRow>
+
+              <SettingRow label="行号显示" description="在左侧显示行号">
+                <CustomToggle checked={settings.lineNumbers} onChange={(v) => set('lineNumbers', v)} />
+              </SettingRow>
+
+              <SettingRow label="括号匹配高亮" description="高亮匹配的括号对">
+                <CustomToggle
+                  checked={settings.bracketMatching}
+                  onChange={(v) => set('bracketMatching', v)}
+                />
+              </SettingRow>
+            </>
+          )}
+
+          {category === 'sidebar' && (
+            <>
+              <SectionTitle title="字体" />
+
+              <SettingRow label="侧边栏字体" description={fontsLoading ? '正在加载系统字体…' : `共 ${systemFonts.length} 个系统字体`}>
+                <div className="flex items-center gap-1.5">
+                  {fontsLoading && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
+                  <Select
+                    value={settings.sidebarFontFamily}
+                    options={sidebarFontOptions}
+                    onChange={(v) => set('sidebarFontFamily', v)}
+                    searchable
+                  />
+                </div>
+              </SettingRow>
+
+              <SettingRow label="侧边栏字号" description={`当前 ${settings.sidebarFontSize}px（10–24）`}>
+                <CustomNumberInput
+                  min={10}
+                  max={24}
+                  step={1}
+                  value={settings.sidebarFontSize}
+                  onChange={(v) => set('sidebarFontSize', v)}
+                  unit="px"
+                />
+              </SettingRow>
+
+              <SettingRow label="侧边栏行间距" description={`当前 ${settings.sidebarLineHeight.toFixed(1)}（1.0–2.0）`}>
+                <CustomSlider
+                  min={1.0}
+                  max={2.0}
+                  step={0.1}
+                  value={settings.sidebarLineHeight}
+                  onChange={(v) => set('sidebarLineHeight', v)}
+                />
+              </SettingRow>
+
+              <SectionTitle title="布局" />
+
+              <SettingRow label="缩进像素" description={`每层缩进 ${settings.sidebarIndent}px（8–24）`}>
+                <CustomSlider
+                  min={8}
+                  max={24}
+                  step={1}
+                  value={settings.sidebarIndent}
+                  onChange={(v) => set('sidebarIndent', v)}
+                  unit="px"
+                />
+              </SettingRow>
+            </>
+          )}
+
+          {category === 'ui' && (
+            <>
+              <SectionTitle title="字体" />
+
+              <SettingRow label="界面字体" description={fontsLoading ? '正在加载系统字体…' : `共 ${systemFonts.length} 个系统字体`}>
+                <div className="flex items-center gap-1.5">
+                  {fontsLoading && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
+                  <Select
+                    value={settings.uiFontFamily}
+                    options={uiFontOptions}
+                    onChange={(v) => set('uiFontFamily', v)}
+                    searchable
+                  />
+                </div>
+              </SettingRow>
+
+              <SettingRow label="界面字号" description={`当前 ${settings.uiFontSize}px（10–18）`}>
+                <CustomNumberInput
+                  min={10}
+                  max={18}
+                  step={1}
+                  value={settings.uiFontSize}
+                  onChange={(v) => set('uiFontSize', v)}
+                  unit="px"
+                />
+              </SettingRow>
+
+              <div className="mt-3 text-xs text-gray-500 dark:text-gray-500 leading-relaxed">
+                此设置影响工具栏、标签栏、状态栏、右键菜单、欢迎页等界面组件的字体，不影响编辑器和侧边栏。
+              </div>
+            </>
+          )}
+
+          {category === 'appearance' && (
+            <SettingRow label="主题" description="界面与编辑器的整体配色">
+              <RadioGroup<'dark' | 'light'>
+                value={theme}
+                options={[
+                  { label: '深色', value: 'dark' },
+                  { label: '浅色', value: 'light' },
+                ]}
+                onChange={(v) => {
+                  if (v !== theme) toggleTheme();
+                }}
+              />
+            </SettingRow>
+          )}
+
+          {category === 'files' && (
+            <>
+              <SettingRow label="自动保存" description="编辑后自动写入磁盘的时机">
+                <Select
+                  value={settings.autoSave}
+                  options={[
+                    { label: '关闭', value: 'off' },
+                    { label: '延迟 1 秒', value: '1s' },
+                    { label: '延迟 5 秒', value: '5s' },
+                  ]}
+                  onChange={(v) => set('autoSave', v as 'off' | '1s' | '5s')}
+                />
+              </SettingRow>
+
+              <SettingRow
+                label="默认工作目录"
+                description={
+                  settings.defaultFolder
+                    ? settings.defaultFolder
+                    : '未设置；启动时若无上次会话会引导设置'
+                }
+              >
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handlePickDefaultFolder}
+                    className="flex items-center gap-1.5 px-3 py-1 text-xs rounded bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    {settings.defaultFolder ? '更改' : '选择'}
+                  </button>
+                  {settings.defaultFolder && (
+                    <button
+                      type="button"
+                      onClick={() => set('defaultFolder', null)}
+                      className="px-3 py-1 text-xs rounded border border-gray-300 dark:border-[#3a3a3a] text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors"
+                    >
+                      清除
+                    </button>
+                  )}
+                </div>
+              </SettingRow>
+            </>
+          )}
+
+          {category === 'shortcuts' && (
+            <>
+              <div className="flex items-start justify-between gap-3 pt-1 pb-1">
+                <p className="text-xs text-gray-500 dark:text-gray-500 leading-relaxed flex-1">
+                  点击快捷键进行录制，直接按下新组合键；Esc 取消，删除键清除绑定。
+                </p>
+                <button
+                  type="button"
+                  onClick={handleShortcutResetAll}
+                  className="shrink-0 px-3 py-1 text-xs rounded border border-gray-300 dark:border-[#3a3a3a] text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors"
+                >
+                  全部恢复默认
+                </button>
+              </div>
+
+              {SHORTCUT_GROUPS.map((group) => (
+                <div key={group}>
+                  <SectionTitle title={group} />
+                  {SHORTCUT_DEFS.filter((d) => d.group === group).map((d) => {
+                    const current = settings.shortcuts[d.id] ?? d.defaultAccel;
+                    return (
+                      <div
+                        key={d.id}
+                        className="flex items-center justify-between gap-4 py-2 border-b border-gray-100 dark:border-[#2d2d2d]"
+                      >
+                        <span className="text-sm text-gray-700 dark:text-gray-300">{d.label}</span>
+                        <ShortcutRecorder
+                          value={current}
+                          isModified={current !== d.defaultAccel}
+                          onChange={(accel) => handleShortcutChange(d.id, accel)}
+                          onReset={() => handleShortcutReset(d.id)}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+
+              <SectionTitle title="编辑器内置（不可修改）" />
+              {EDITOR_BUILTIN_SHORTCUTS.map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-[#2d2d2d]"
+                >
+                  <span className="text-sm text-gray-700 dark:text-gray-300">{item.label}</span>
+                  <kbd className="px-2 py-0.5 text-xs font-mono bg-gray-100 dark:bg-[#2a2a2a] border border-gray-200 dark:border-[#3a3a3a] rounded text-gray-600 dark:text-gray-400">
+                    {formatAccel(item.accel)}
+                  </kbd>
+                </div>
+              ))}
+            </>
+          )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default Settings;

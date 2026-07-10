@@ -1,0 +1,505 @@
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { listen, emit } from '@tauri-apps/api/event';
+import { useEditorStore, saveSession } from './store/editorStore';
+import { useSettingsStore } from './store/settingsStore';
+import { restoreSession } from './utils/sessionRestore';
+import { preloadAllLanguages } from './utils/languages';
+import { setSplashStatus } from './utils/splash';
+import { toggleThemeAnimated } from './utils/theme';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { syncMenuShortcuts } from './utils/shortcuts';
+import { detectLanguage } from './utils/languages';
+import {
+  pickFileToOpen,
+  pickFileToSave,
+  openFile,
+  saveFile,
+  createFile,
+  pickFolder,
+  listDirectory,
+  ensureDefaultFolder,
+} from './utils/fileOps';
+import TabBar from './components/TabBar';
+import Toolbar from './components/Toolbar';
+import Editor from './components/Editor';
+import StatusBar from './components/StatusBar';
+import WelcomeScreen from './components/WelcomeScreen';
+import FileTree from './components/FileTree';
+import Settings from './components/Settings';
+import GlobalSearch from './components/GlobalSearch';
+import NewFileDialog from './components/NewFileDialog';
+import DefaultFolderDialog from './components/DefaultFolderDialog';
+
+// Module-level guard so the one-time startup sequence (grammar preload +
+// session restore + app-ready) is not run twice under React StrictMode.
+let startupStarted = false;
+
+/**
+ * 解析默认工作目录：优先使用已配置的值；未配置时回退到用户主目录下的
+ * `binbot_editor`（自动创建），并将其持久化为默认值。始终保证默认工作目录已设置。
+ * 无法获取/创建时返回 null。
+ */
+async function prepareDefaultFolder(): Promise<string | null> {
+  const configured = useSettingsStore.getState().settings.defaultFolder;
+  if (configured) return configured;
+  try {
+    const path = await ensureDefaultFolder();
+    useSettingsStore.getState().updateSetting('defaultFolder', path);
+    return path;
+  } catch (e) {
+    console.error('Failed to prepare default folder:', e);
+    return null;
+  }
+}
+
+function App() {
+  const tabs = useEditorStore((s) => s.tabs);
+  const theme = useEditorStore((s) => s.theme);
+  const addTab = useEditorStore((s) => s.addTab);
+  const closeTab = useEditorStore((s) => s.closeTab);
+  const markSaved = useEditorStore((s) => s.markSaved);
+  const openFolderState = useEditorStore((s) => s.openFolder);
+  const folderPath = useEditorStore((s) => s.folderPath);
+  const sidebarVisible = useEditorStore((s) => s.sidebarVisible);
+
+  const activeTabId = useEditorStore((s) => s.activeTabId);
+  const globalSearchOpen = useEditorStore((s) => s.globalSearchOpen);
+  const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
+
+  const autoSave = useSettingsStore((s) => s.settings.autoSave);
+  const uiFontSize = useSettingsStore((s) => s.settings.uiFontSize);
+  const uiFontFamily = useSettingsStore((s) => s.settings.uiFontFamily);
+  const showHidden = useSettingsStore((s) => s.settings.showHidden);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
+  const settingsOpen = useSettingsStore((s) => s.isOpen);
+
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = localStorage.getItem('sidebarWidth');
+    return saved ? Number(saved) : 240;
+  });
+  const isResizing = useRef(false);
+
+  // 新建文件弹框
+  const [newFileOpen, setNewFileOpen] = useState(false);
+  // 新建文件的默认存放目录（已打开的文件夹或设置中的默认工作目录）
+  const [newFileDir, setNewFileDir] = useState<string | null>(null);
+
+  // 默认工作目录引导弹窗（首次启动且未设置默认目录时显示）
+  const [defaultFolderGuideOpen, setDefaultFolderGuideOpen] = useState(false);
+
+  // ---- File drop state ----
+  const [isDragging, setIsDragging] = useState(false);
+  const dragCounterRef = useRef(0);
+
+  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    isResizing.current = true;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const onMouseMove = (ev: MouseEvent) => {
+      if (!isResizing.current) return;
+      const newWidth = Math.max(150, Math.min(500, ev.clientX));
+      setSidebarWidth(newWidth);
+    };
+    const onMouseUp = () => {
+      isResizing.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+      setSidebarWidth((w) => {
+        localStorage.setItem('sidebarWidth', String(w));
+        return w;
+      });
+    };
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }, []);
+
+  // ---- File drop handlers ----
+  const handleDragEnter = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current += 1;
+    if (e.dataTransfer.types.includes('Files')) {
+      setIsDragging(true);
+    }
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current -= 1;
+    if (dragCounterRef.current === 0) {
+      setIsDragging(false);
+    }
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+  }, []);
+
+  const handleDrop = useCallback(async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    dragCounterRef.current = 0;
+
+    const files = Array.from(e.dataTransfer.files);
+    for (const file of files) {
+      // Skip directories (kind may be empty string for dirs on some systems)
+      if (!file.type && file.size === 0) continue;
+      try {
+        const content = await file.text();
+        const language = detectLanguage(file.name, content);
+        addTab({ name: file.name, path: null, content, language });
+      } catch (err) {
+        console.error(`Failed to read dropped file "${file.name}":`, err);
+      }
+    }
+  }, [addTab]);
+
+  useKeyboardShortcuts();
+
+  // 启动时将用户自定义的（菜单类）快捷键同步到原生菜单，
+  // 覆盖 Rust 启动时构建的默认加速键。
+  useEffect(() => {
+    syncMenuShortcuts(useSettingsStore.getState().settings.shortcuts);
+  }, []);
+
+  // Notify the Rust backend that the UI has finished rendering.
+  // This triggers the window to become visible, avoiding the transparent
+  // shell flash on startup. Runs only once after the first paint.
+  useEffect(() => {
+    // Guard against React StrictMode double-invocation in dev so the startup
+    // sequence (preload + session restore) runs exactly once.
+    if (startupStarted) return;
+    startupStarted = true;
+
+    (async () => {
+      // 1) Preload every language grammar up front while the splash is shown,
+      //    reporting real-time progress. This warms the cache so opening any
+      //    file afterwards is instant and never triggers an extra import.
+      setSplashStatus('正在加载语言语法…');
+      await preloadAllLanguages((loaded, total, name) => {
+        setSplashStatus(`加载语法 ${loaded}/${total}：${name}`);
+      });
+
+      // 2) Restore the previous session (folder tree, tabs, cursor).
+      setSplashStatus('正在恢复上次会话…');
+      await restoreSession();
+
+      // 2.5) Working-directory resolution (session takes priority):
+      //   - If the session already restored a folder, keep it.
+      //   - Else open the configured default folder; when none is configured,
+      //     fall back to ~/binbot_editor (auto-created) and persist it as default.
+      if (!useEditorStore.getState().folderPath) {
+        const hidden = useSettingsStore.getState().settings.showHidden;
+        const target = await prepareDefaultFolder();
+        if (target) {
+          try {
+            const tree = await listDirectory(target, hidden);
+            useEditorStore.getState().openFolder(target, tree);
+          } catch {
+            // 已配置的默认目录已失效（被删除/移动），回退到 ~/binbot_editor（重新创建）。
+            try {
+              const recreated = await ensureDefaultFolder();
+              useSettingsStore.getState().updateSetting('defaultFolder', recreated);
+              const tree = await listDirectory(recreated, hidden);
+              useEditorStore.getState().openFolder(recreated, tree);
+            } catch {
+              // 仍失败（极端情况，如无法获取主目录），引导用户手动选择。
+              setDefaultFolderGuideOpen(true);
+            }
+          }
+        } else {
+          // 无法准备默认目录，引导用户手动选择。
+          setDefaultFolderGuideOpen(true);
+        }
+      }
+
+      // 3) Everything is ready — reveal the main window and close the splash.
+      setSplashStatus('就绪');
+      await emit('app-ready', {});
+    })();
+  }, []);
+
+  // 窗口关闭前做一次最终保存（含最新光标与内容状态）。
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      saveSession(useEditorStore.getState());
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, []);
+
+  // Sync UI font CSS variables onto :root
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--ui-font-size', `${uiFontSize}px`);
+    root.style.setProperty('--ui-font-family', uiFontFamily);
+  }, [uiFontSize, uiFontFamily]);
+
+  // Sync theme class onto <html>.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [theme]);
+
+  // 自动保存：内容变更后按设置的延迟去抖写盘（仅对已有路径且未保存的文件生效）。
+  useEffect(() => {
+    if (autoSave === 'off') return;
+    const tab = useEditorStore.getState().getActiveTab();
+    if (!tab || !tab.isDirty || !tab.path) return;
+    const delay = autoSave === '1s' ? 1000 : 5000;
+    const timer = setTimeout(async () => {
+      const t = useEditorStore.getState().getActiveTab();
+      if (t && t.isDirty && t.path) {
+        await saveFile(t.path, t.content);
+        markSaved(t.id);
+      }
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [tabs, activeTabId, autoSave, markSaved]);
+
+  // ---- Menu action handlers ----
+  const handleNewFile = async () => {
+    // 存放目录：已打开文件夹时默认存到该文件夹；否则回退到设置中的默认工作目录。
+    const openedFolder = useEditorStore.getState().folderPath;
+    const dir = openedFolder ?? (await prepareDefaultFolder());
+    setNewFileDir(dir);
+    setNewFileOpen(true);
+  };
+
+  const handleNewFileConfirm = async (name: string, language: string, dir: string | null) => {
+    setNewFileOpen(false);
+    // 未选择目录时，回退到旧行为：创建未保存的内存文件。
+    if (!dir) {
+      addTab({ name, path: null, content: '', language });
+      return;
+    }
+    const path = `${dir.replace(/\/$/, '')}/${name}`;
+    try {
+      await createFile(path, '');
+      const fileData = await openFile(path);
+      addTab(fileData);
+      // 若新文件位于当前打开的文件夹内，刷新文件树使其出现。
+      const fp = useEditorStore.getState().folderPath;
+      if (fp && path.startsWith(fp)) {
+        const tree = await listDirectory(fp, showHidden);
+        openFolderState(fp, tree);
+      }
+    } catch (err) {
+      console.error('Failed to create file:', err);
+      // 创建失败（如文件已存在），回退到未保存的内存文件。
+      addTab({ name, path: null, content: '', language });
+    }
+  };
+
+  const handleOpenFile = async () => {
+    const path = await pickFileToOpen();
+    if (!path) return;
+    const fileData = await openFile(path);
+    addTab(fileData);
+  };
+
+  const handleOpenFolder = async () => {
+    const path = await pickFolder();
+    if (!path) return;
+    try {
+      const tree = await listDirectory(path, showHidden);
+      openFolderState(path, tree);
+    } catch (err) {
+      console.error('Failed to open folder:', err);
+    }
+  };
+
+  // 切换侧边栏：若当前没有打开文件夹，则打开默认工作目录（未配置时回退到 ~/binbot_editor）。
+  const handleToggleSidebar = async () => {
+    const { folderPath: currentFolder, toggleSidebar } = useEditorStore.getState();
+    if (!currentFolder) {
+      const target = await prepareDefaultFolder();
+      if (target) {
+        try {
+          const tree = await listDirectory(target, showHidden);
+          openFolderState(target, tree); // openFolder 会同时将侧边栏置为可见
+          return;
+        } catch {
+          // 默认目录已失效（被删除/移动），回退到引导用户重新选择。
+          setDefaultFolderGuideOpen(true);
+          return;
+        }
+      }
+      setDefaultFolderGuideOpen(true);
+      return;
+    }
+    toggleSidebar();
+  };
+
+  // 引导弹窗：选择并保存默认工作目录，同时立即打开。
+  const handleSelectDefaultFolder = async () => {
+    const path = await pickFolder();
+    if (!path) return; // 用户取消选择，保持弹窗以便重试
+    updateSetting('defaultFolder', path);
+    try {
+      const tree = await listDirectory(path, showHidden);
+      openFolderState(path, tree);
+    } catch (err) {
+      console.error('Failed to open default folder:', err);
+    }
+    setDefaultFolderGuideOpen(false);
+  };
+
+  const handleSaveFile = async () => {
+    const tab = useEditorStore.getState().getActiveTab();
+    if (!tab) return;
+    if (tab.path) {
+      await saveFile(tab.path, tab.content);
+      markSaved(tab.id);
+    } else {
+      await handleSaveAs();
+    }
+  };
+
+  const handleSaveAs = async () => {
+    const tab = useEditorStore.getState().getActiveTab();
+    if (!tab) return;
+    const path = await pickFileToSave(tab.name);
+    if (!path) return;
+    await saveFile(path, tab.content);
+    markSaved(tab.id, path);
+  };
+
+  const handleCloseTab = () => {
+    const activeId = useEditorStore.getState().activeTabId;
+    if (activeId) closeTab(activeId);
+  };
+
+  // ---- Register Tauri menu event listeners ----
+  useEffect(() => {
+    const unlistenFns: Array<() => void> = [];
+
+    const register = async () => {
+      unlistenFns.push(await listen('menu-new-file', () => handleNewFile()));
+      unlistenFns.push(await listen('menu-open-file', () => handleOpenFile()));
+      unlistenFns.push(await listen('menu-open-folder', () => handleOpenFolder()));
+      unlistenFns.push(await listen('menu-save-file', () => handleSaveFile()));
+      unlistenFns.push(await listen('menu-save-as', () => handleSaveAs()));
+      unlistenFns.push(await listen('menu-close-tab', () => handleCloseTab()));
+      unlistenFns.push(await listen('menu-find-in-files', () => openGlobalSearch()));
+      unlistenFns.push(await listen('menu-toggle-theme', () => toggleThemeAnimated()));
+    };
+    register();
+
+    return () => {
+      unlistenFns.forEach((fn) => fn());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div
+      className="h-screen flex flex-col bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-gray-100 overflow-hidden transition-colors duration-300 relative"
+      onDragEnter={handleDragEnter}
+      onDragLeave={handleDragLeave}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      {/* 拖拽文件覆盖层 */}
+      {isDragging && (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none"
+          style={{
+            background: 'rgba(59, 130, 246, 0.15)',
+            backdropFilter: 'blur(2px)',
+            border: '2px dashed rgba(59, 130, 246, 0.6)',
+            borderRadius: '8px',
+          }}
+        >
+          <div
+            className="px-6 py-3 rounded-lg text-sm font-medium"
+            style={{
+              background: 'rgba(59, 130, 246, 0.85)',
+              color: '#fff',
+              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
+            }}
+          >
+            松开鼠标以打开文件
+          </div>
+        </div>
+      )}
+
+      {/* 新建文件弹框 */}
+      {newFileOpen && (
+        <NewFileDialog
+          onConfirm={handleNewFileConfirm}
+          onCancel={() => setNewFileOpen(false)}
+          defaultDir={newFileDir}
+        />
+      )}
+
+      {/* 默认工作目录引导弹窗 */}
+      {defaultFolderGuideOpen && (
+        <DefaultFolderDialog
+          onSelectFolder={handleSelectDefaultFolder}
+          onSkip={() => setDefaultFolderGuideOpen(false)}
+        />
+      )}
+
+      {/* 顶部工具栏 */}
+      <Toolbar
+        onOpenFolder={handleOpenFolder}
+        onNewFile={handleNewFile}
+        onToggleSidebar={handleToggleSidebar}
+      />
+
+      <div className="flex-1 min-h-0 flex">
+        {/* 侧边栏 */}
+        {folderPath && sidebarVisible && (
+          <>
+            <FileTree width={sidebarWidth} />
+            {/* 可拖拽的分隔条 */}
+            <div
+              onMouseDown={handleResizeStart}
+              className="shrink-0 w-1 h-full cursor-col-resize bg-gray-200 dark:bg-[#2d2d2d] hover:bg-blue-400 dark:hover:bg-blue-500 active:bg-blue-500 transition-colors duration-100"
+            />
+          </>
+        )}
+
+        {/* 主编辑区 */}
+        <div className="flex-1 min-w-0 flex flex-col relative">
+          {/* 有打开文件时才显示标签栏（加号跟在标签之后） */}
+          {tabs.length > 0 && <TabBar onNewFile={handleNewFile} onCloseTab={closeTab} />}
+
+          <div
+            key={tabs.length > 0 ? 'editor' : 'welcome'}
+            className="flex-1 min-h-0 flex flex-col animate-fade-in"
+          >
+            {tabs.length > 0 ? (
+              <Editor />
+            ) : (
+              <WelcomeScreen />
+            )}
+          </div>
+
+          <StatusBar />
+        </div>
+      </div>
+
+      {/* 设置面板（居中模态对话框，自带遮罩） */}
+      {settingsOpen && <Settings />}
+
+      {/* 全局搜索弹窗（fixed overlay） */}
+      {globalSearchOpen && <GlobalSearch />}
+    </div>
+  );
+}
+
+export default App;

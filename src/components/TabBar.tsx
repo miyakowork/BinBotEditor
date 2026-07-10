@@ -1,0 +1,139 @@
+import { useState } from 'react';
+import { X, Plus } from 'lucide-react';
+import { useEditorStore } from '../store/editorStore';
+import { getFileIcon } from '../utils/fileIcons';
+import { revealInFileManager } from '../utils/fileOps';
+import ContextMenu, { MenuItem } from './ContextMenu';
+import Tooltip from './ui/Tooltip';
+
+interface TabBarProps {
+  onNewFile: () => void;
+  onCloseTab: (id: string) => void;
+}
+
+interface ContextMenuState {
+  x: number;
+  y: number;
+  tabId: string;
+}
+
+function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
+  const tabs = useEditorStore((s) => s.tabs);
+  const activeTabId = useEditorStore((s) => s.activeTabId);
+  const setActiveTab = useEditorStore((s) => s.setActiveTab);
+  const closeOtherTabs = useEditorStore((s) => s.closeOtherTabs);
+  const closeAllTabs = useEditorStore((s) => s.closeAllTabs);
+  const closeSavedTabs = useEditorStore((s) => s.closeSavedTabs);
+  const closeTabsToRight = useEditorStore((s) => s.closeTabsToRight);
+
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+
+  const handleContextMenu = (e: React.MouseEvent, tabId: string) => {
+    e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY, tabId });
+  };
+
+  const buildMenuItems = (tabId: string): MenuItem[] => {
+    const idx = tabs.findIndex((t) => t.id === tabId);
+    const hasTabsToRight = idx > -1 && idx < tabs.length - 1;
+    const hasSavedTabs = tabs.some((t) => !t.isDirty);
+    const tabPath = tabs.find((t) => t.id === tabId)?.path ?? null;
+    return [
+      { label: '关闭', shortcut: '⌘W', onClick: () => onCloseTab(tabId) },
+      { label: '关闭其他标签', onClick: () => closeOtherTabs(tabId), disabled: tabs.length <= 1 },
+      { label: '关闭所有标签', onClick: () => closeAllTabs() },
+      { label: '关闭已保存标签', onClick: () => closeSavedTabs(), disabled: !hasSavedTabs },
+      { label: '关闭右侧标签', onClick: () => closeTabsToRight(tabId), disabled: !hasTabsToRight },
+      { label: '', separator: true },
+      {
+        label: '在文件系统中打开',
+        onClick: () => {
+          if (tabPath) revealInFileManager(tabPath).catch((err) => console.error('Failed to reveal in file manager:', err));
+        },
+        disabled: !tabPath,
+      },
+      { label: '', separator: true },
+      { label: '向右拆分', shortcut: '⌥⌘2', disabled: true },
+      { label: '向下拆分', shortcut: '⌥⌘3', disabled: true },
+      { label: '', separator: true },
+      { label: '固定', disabled: true },
+    ];
+  };
+
+  return (
+    <div className="flex items-stretch h-9 bg-gray-100 dark:bg-[#252526] border-b border-gray-200 dark:border-[#2d2d2d] select-none transition-colors duration-200">
+      {/* Tabs (horizontally scrollable, shrink-wrap to content) */}
+      <div className="flex items-stretch overflow-x-auto scrollbar-none">
+        {tabs.map((tab) => {
+          const isActive = tab.id === activeTabId;
+          const { Icon: FileIcon, color: fileIconColor } = getFileIcon(tab.name);
+          return (
+            <div
+              key={tab.id}
+              title={tab.path || tab.name}
+              onClick={() => setActiveTab(tab.id)}
+              onContextMenu={(e) => handleContextMenu(e, tab.id)}
+              className={`group relative flex items-center gap-1.5 pl-3 pr-2 h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-gray-200 dark:border-[#2d2d2d] text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-gradient-to-r after:from-blue-400 after:to-blue-600 after:transition-all after:duration-200 ${
+                isActive
+                  ? 'bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-gray-100 after:opacity-100 after:scale-x-100'
+                  : 'bg-gray-100 dark:bg-[#252526] text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-[#2a2a2b] after:opacity-0 after:scale-x-0'
+              }`}
+            >
+              {/* 文件类型彩色图标 */}
+              <FileIcon className={`shrink-0 w-3.5 h-3.5 ${fileIconColor}`} />
+
+              <span className="truncate flex-1">{tab.name}</span>
+
+              {/* Close button / dirty dot */}
+              <Tooltip content="关闭标签">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCloseTab(tab.id);
+                  }}
+                  className="shrink-0 flex items-center justify-center w-4 h-4 rounded transition-transform duration-100 hover:scale-110 hover:bg-gray-300 dark:hover:bg-[#3a3a3a]"
+                >
+                  {tab.isDirty ? (
+                    <>
+                      <span className="w-2 h-2 rounded-full bg-current animate-pulse-dot group-hover:hidden" />
+                      <X className="hidden group-hover:block w-3 h-3" />
+                    </>
+                  ) : (
+                    <X className="w-3 h-3 opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+                  )}
+                </button>
+              </Tooltip>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* New file button — 紧贴标签右侧 */}
+      <div className="shrink-0 flex items-center">
+        <Tooltip content="新建文件">
+          <button
+            onClick={onNewFile}
+            className="flex items-center justify-center w-8 h-full text-gray-500 dark:text-gray-400 transition-colors duration-150 hover:bg-gray-200 dark:hover:bg-[#2d2d2d]"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+        </Tooltip>
+      </div>
+
+      {/* Remaining draggable area */}
+      <div data-tauri-drag-region className="flex-1 min-w-[40px] h-full" />
+
+      {/* 右键上下文菜单 */}
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          items={buildMenuItems(contextMenu.tabId)}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default TabBar;

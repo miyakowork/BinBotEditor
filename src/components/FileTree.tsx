@@ -1,0 +1,245 @@
+import { useState } from 'react';
+import {
+  ChevronRight,
+  ChevronDown,
+  Folder,
+  FolderOpen,
+  X,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
+import { useEditorStore } from '../store/editorStore';
+import { useSettingsStore } from '../store/settingsStore';
+import { DirEntry } from '../types';
+import { openFile, listDirectory } from '../utils/fileOps';
+import { getFileIcon } from '../utils/fileIcons';
+import Tooltip from './ui/Tooltip';
+
+interface SidebarStyleProps {
+  fontSize: number;
+  fontFamily: string;
+  lineHeight: number;
+  indent: number;
+}
+
+interface TreeNodeProps {
+  entry: DirEntry;
+  depth: number;
+  style: SidebarStyleProps;
+  showHidden: boolean;
+}
+
+function TreeNode({ entry, depth, style, showHidden }: TreeNodeProps) {
+  const [expanded, setExpanded] = useState(false);
+  const [children, setChildren] = useState<DirEntry[] | null>(
+    entry.children && entry.children.length > 0 ? entry.children : null
+  );
+  const [loading, setLoading] = useState(false);
+  const tabs = useEditorStore((s) => s.tabs);
+  const activeTabId = useEditorStore((s) => s.activeTabId);
+  const addTab = useEditorStore((s) => s.addTab);
+
+  const activeTab = tabs.find((t) => t.id === activeTabId);
+  const isActive = !entry.is_dir && activeTab?.path === entry.path;
+  const isHidden = entry.is_dir && entry.name.startsWith('.');
+  const isCompact = !!entry.compact_name;
+  // 紧凑包显示名（com.example.project），普通目录显示 name
+  const displayName = entry.compact_name || entry.name;
+  // 加载子级时使用 deep_path（紧凑链最深层），否则用 entry.path
+  const loadPath = entry.deep_path || entry.path;
+
+  const handleClick = async () => {
+    if (entry.is_dir) {
+      if (!expanded && children === null && !loading) {
+        // 懒加载子级
+        setLoading(true);
+        try {
+          const loaded = await listDirectory(loadPath, showHidden);
+          setChildren(loaded);
+        } catch (err) {
+          console.error('Failed to load directory:', err);
+        } finally {
+          setLoading(false);
+        }
+      }
+      setExpanded((v) => !v);
+    } else {
+      try {
+        const fileData = await openFile(entry.path);
+        addTab(fileData);
+      } catch (err) {
+        console.error('Failed to open file:', err);
+      }
+    }
+  };
+
+  // 缩进：每层 sidebarIndent px，基础左内边距 8px
+  const paddingLeft = 8 + depth * style.indent;
+
+  return (
+    <div>
+      <div
+        onClick={handleClick}
+        title={entry.path}
+        style={{
+          paddingLeft,
+          fontSize: `${style.fontSize}px`,
+          fontFamily: style.fontFamily,
+          lineHeight: style.lineHeight,
+        }}
+        className={`group flex items-center gap-1.5 pr-2 cursor-pointer select-none transition-colors duration-150 ${
+          isActive
+            ? 'bg-blue-100 dark:bg-[#37373d] text-gray-900 dark:text-gray-100'
+            : isHidden
+              ? 'text-gray-400 dark:text-gray-500 hover:bg-gray-200/50 dark:hover:bg-[#2a2a2b]/70'
+              : 'text-gray-600 dark:text-gray-400 hover:bg-gray-200/70 dark:hover:bg-[#2a2a2b]'
+        }`}
+      >
+        {/* 展开/折叠箭头（仅目录） */}
+        <span className="shrink-0 w-4 h-4 flex items-center justify-center">
+          {entry.is_dir ? (
+            expanded ? (
+              <ChevronDown className="w-3.5 h-3.5 transition-transform duration-150" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5 transition-transform duration-150" />
+            )
+          ) : null}
+        </span>
+
+        {/* 图标：目录用文件夹图标，文件按类型显示彩色图标 */}
+        <span className="shrink-0 flex items-center justify-center">
+          {entry.is_dir ? (
+            expanded ? (
+              <FolderOpen className={`w-4 h-4 ${isHidden ? 'text-gray-400 dark:text-gray-500' : 'text-blue-500 dark:text-blue-400'}`} />
+            ) : (
+              <Folder className={`w-4 h-4 ${isHidden ? 'text-gray-400 dark:text-gray-500' : 'text-blue-500 dark:text-blue-400'}`} />
+            )
+          ) : (
+            (() => {
+              const { Icon, color } = getFileIcon(entry.name);
+              return <Icon className={`w-4 h-4 ${color}`} />;
+            })()
+          )}
+        </span>
+
+        {/* 名称 */}
+        <span className={`truncate flex-1 ${isCompact ? 'font-medium' : ''}`}>
+          {isCompact ? (
+            <>
+              {entry.compact_name!.split('.').map((part, i) => (
+                <span key={i}>
+                  {i > 0 && <span className="text-gray-400 dark:text-gray-500">/</span>}
+                  {part}
+                </span>
+              ))}
+            </>
+          ) : (
+            displayName
+          )}
+        </span>
+        {loading && <span className="text-xs text-gray-400 animate-pulse">…</span>}
+      </div>
+
+      {/* 子项：条件渲染 */}
+      {entry.is_dir && expanded && children && children.length > 0 && (
+        <div>
+          {children.map((child) => (
+            <TreeNode key={child.path} entry={child} depth={depth + 1} style={style} showHidden={showHidden} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface FileTreeProps {
+  width?: number;
+}
+
+function FileTree({ width }: FileTreeProps) {
+  const folderPath = useEditorStore((s) => s.folderPath);
+  const folderTree = useEditorStore((s) => s.folderTree);
+  const closeFolder = useEditorStore((s) => s.closeFolder);
+  const openFolder = useEditorStore((s) => s.openFolder);
+
+  // 在顶层读取侧边栏设置，通过 props 传递给 TreeNode，避免每个节点都订阅 store。
+  const sidebarFontSize = useSettingsStore((s) => s.settings.sidebarFontSize);
+  const sidebarFontFamily = useSettingsStore((s) => s.settings.sidebarFontFamily);
+  const sidebarLineHeight = useSettingsStore((s) => s.settings.sidebarLineHeight);
+  const sidebarIndent = useSettingsStore((s) => s.settings.sidebarIndent);
+  const showHidden = useSettingsStore((s) => s.settings.showHidden);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
+
+  const sidebarStyle: SidebarStyleProps = {
+    fontSize: sidebarFontSize,
+    fontFamily: sidebarFontFamily,
+    lineHeight: sidebarLineHeight,
+    indent: sidebarIndent,
+  };
+
+  const handleToggleHidden = async () => {
+    if (!folderPath) return;
+    const nextValue = !showHidden;
+    updateSetting('showHidden', nextValue);
+    try {
+      const tree = await listDirectory(folderPath, nextValue);
+      openFolder(folderPath, tree);
+    } catch (err) {
+      console.error('Failed to refresh folder tree:', err);
+    }
+  };
+
+  if (!folderPath || !folderTree) return null;
+
+  const folderName = folderPath.split('/').filter(Boolean).pop() || folderPath;
+
+  return (
+    <div
+      style={{ width: width ?? 240 }}
+      className="shrink-0 h-full flex flex-col bg-gray-100 dark:bg-[#252526] select-none transition-colors duration-200"
+    >
+      {/* 标题栏 */}
+      <div
+        className="flex items-center justify-between h-9 px-3 shrink-0 border-b border-gray-200 dark:border-[#2d2d2d]"
+      >
+        <span
+          title={folderPath}
+          className="truncate text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+        >
+          {folderName}
+        </span>
+        <div className="flex items-center gap-1">
+          <Tooltip content={showHidden ? '隐藏隐藏文件夹' : '显示隐藏文件夹'}>
+            <button
+              onClick={handleToggleHidden}
+              className={`shrink-0 flex items-center justify-center w-5 h-5 rounded transition-colors duration-100 hover:bg-gray-300 dark:hover:bg-[#3a3a3a] ${
+                showHidden
+                  ? 'text-blue-500 dark:text-blue-400'
+                  : 'text-gray-400 dark:text-gray-500'
+              }`}
+            >
+              {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            </button>
+          </Tooltip>
+          <Tooltip content="关闭文件夹">
+            <button
+              onClick={closeFolder}
+              className="shrink-0 flex items-center justify-center w-5 h-5 rounded transition-transform duration-100 hover:scale-110 hover:bg-gray-300 dark:hover:bg-[#3a3a3a] text-gray-500 dark:text-gray-400"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+
+      {/* 文件树（纵向滚动） */}
+      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin py-1">
+        {folderTree.map((entry) => (
+          <TreeNode key={entry.path} entry={entry} depth={0} style={sidebarStyle} showHidden={showHidden} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default FileTree;
