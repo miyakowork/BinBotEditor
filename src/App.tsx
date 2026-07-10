@@ -395,6 +395,9 @@ function App() {
       unlistenFns.push(await listen('menu-close-tab', () => handleCloseTab()));
       unlistenFns.push(await listen('menu-find-in-files', () => openGlobalSearch()));
       unlistenFns.push(await listen('menu-toggle-theme', () => toggleThemeAnimated()));
+      unlistenFns.push(
+        await listen('menu-settings', () => useSettingsStore.getState().openSettings()),
+      );
     };
     register();
 

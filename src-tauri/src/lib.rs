@@ -161,6 +161,8 @@ fn build_menu<R: Runtime, M: Manager<R>>(
 ) -> tauri::Result<Menu<R>> {
     // App submenu
     let about = MenuItem::with_id(m, "about", "关于 BinBot Editor", true, None::<&str>)?;
+    let sep_about = PredefinedMenuItem::separator(m)?;
+    let settings = MenuItem::with_id(m, "settings", "设置…", true, Some("CmdOrCtrl+,"))?;
     let sep1 = PredefinedMenuItem::separator(m)?;
     let hide = PredefinedMenuItem::hide(m, Some("隐藏 BinBot Editor"))?;
     let sep2 = PredefinedMenuItem::separator(m)?;
@@ -169,7 +171,7 @@ fn build_menu<R: Runtime, M: Manager<R>>(
         m,
         "BinBot Editor",
         true,
-        &[&about, &sep1, &hide, &sep2, &quit],
+        &[&about, &sep_about, &settings, &sep1, &hide, &sep2, &quit],
     )?;
 
     // File submenu (customizable accelerators)
@@ -287,6 +289,9 @@ fn setup_menu(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
         "toggle-theme" => {
             app_handle.emit("menu-toggle-theme", ()).ok();
+        }
+        "settings" => {
+            app_handle.emit("menu-settings", ()).ok();
         }
         "about" => {
             app_handle.emit("menu-about", ()).ok();
