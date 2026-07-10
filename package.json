@@ -11,7 +11,7 @@
     "test:fe": "node --test tests/*.test.mjs",
     "build:fe": "tsc -b && vite build",
     "tauri": "tauri",
-    "dev": "tauri dev",
+    "dev": "node scripts/dev.mjs",
     "build": "tauri build"
   },
   "dependencies": {

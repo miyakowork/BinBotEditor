@@ -1,0 +1,15 @@
+# macOS metadata
+.DS_Store
+
+# Node.js and frontend build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Rust and Swift build output
+src-tauri/target/
+native/.build/
+dist-native/
+
+# Project-local Git worktrees
+.worktrees/
