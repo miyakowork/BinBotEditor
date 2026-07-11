@@ -1,4 +1,5 @@
 mod commands;
+mod format_kotlin;
 
 use std::collections::HashMap;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -145,6 +146,7 @@ pub fn run() {
             commands::ensure_default_folder,
             commands::list_system_fonts,
             commands::search_files,
+            format_kotlin::format_kotlin,
             apply_shortcuts,
         ])
         .run(tauri::generate_context!())

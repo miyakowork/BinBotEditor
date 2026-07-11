@@ -8,6 +8,7 @@ dist/
 
 # Rust and Swift build output
 src-tauri/target/
+src-tauri/resources/formatters/
 native/.build/
 dist-native/
 
