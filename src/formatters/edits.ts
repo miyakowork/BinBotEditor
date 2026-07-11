@@ -104,6 +104,18 @@ export function buildFormatEdits(
   if (range.from === range.to) return [];
 
   return hunks.flatMap((hunk) => {
+    if (hunk.from === hunk.to) {
+      if (hunk.from < range.from || hunk.from >= range.to) return [];
+
+      const formattedFrom = lineStart(after, hunk.formattedFrom);
+      const formattedTo = lineEndForSpan(after, hunk.formattedFrom, hunk.formattedTo);
+      return [{
+        from: hunk.from,
+        to: hunk.to,
+        insert: after.slice(formattedFrom, formattedTo),
+      }];
+    }
+
     const from = lineStart(before, hunk.from);
     const to = lineEndForSpan(before, hunk.from, hunk.to);
     if (from >= range.to || to <= range.from) return [];

@@ -59,6 +59,17 @@ test('selection mode excludes a deletion ending exactly at the selection start',
   );
 });
 
+test('selection mode preserves existing text for insertion-only hunks', () => {
+  const before = 'a\nc\n';
+  const after = 'a\nb\nc\n';
+  const edits = buildFormatEdits(before, after, { from: 2, to: 3 });
+  assert.deepEqual(edits, [{ from: 2, to: 2, insert: 'b\n' }]);
+
+  const [edit] = edits;
+  const applied = before.slice(0, edit.from) + edit.insert + before.slice(edit.to);
+  assert.equal(applied, after);
+});
+
 test('format ranges reject invalid and non-finite offsets', () => {
   const before = 'abc';
   const after = 'ABC';
