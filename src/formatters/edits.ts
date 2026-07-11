@@ -7,7 +7,8 @@ interface DiffHunk extends TextEdit {
 }
 
 function validateRange(range: FormatRange, textLength: number): void {
-  if (range.from < 0 || range.from > range.to || range.to > textLength) {
+  if (!Number.isFinite(range.from) || !Number.isFinite(range.to)
+    || range.from < 0 || range.from > range.to || range.to > textLength) {
     throw new RangeError(`Invalid format range ${range.from}..${range.to}`);
   }
 }
@@ -19,6 +20,10 @@ function lineStart(text: string, offset: number): number {
 function lineEnd(text: string, offset: number): number {
   const newline = text.indexOf('\n', offset);
   return newline === -1 ? text.length : newline + 1;
+}
+
+function lineEndForSpan(text: string, from: number, to: number): number {
+  return lineEnd(text, to > from ? to - 1 : to);
 }
 
 function minimizeEdit(edit: TextEdit, before: string): TextEdit {
@@ -100,11 +105,15 @@ export function buildFormatEdits(
 
   return hunks.flatMap((hunk) => {
     const from = lineStart(before, hunk.from);
-    const to = lineEnd(before, hunk.to);
+    const to = lineEndForSpan(before, hunk.from, hunk.to);
     if (from >= range.to || to <= range.from) return [];
 
+    if (hunk.formattedFrom === hunk.formattedTo) {
+      return [{ from, to, insert: '' }];
+    }
+
     const formattedFrom = lineStart(after, hunk.formattedFrom);
-    const formattedTo = lineEnd(after, hunk.formattedTo);
+    const formattedTo = lineEndForSpan(after, hunk.formattedFrom, hunk.formattedTo);
     return [{ from, to, insert: after.slice(formattedFrom, formattedTo) }];
   });
 }

@@ -21,6 +21,18 @@ test('extension detection keeps unsupported lookalikes out of formatter routes',
   assert.equal(detectLanguage('/tmp/script.fish'), 'fish');
 });
 
+test('shebang detection routes only approved shells to the shell formatter language', () => {
+  assert.equal(detectLanguage('/tmp/script', '#!/bin/bash\n'), 'shell');
+  assert.equal(detectLanguage('/tmp/script', '#!/usr/bin/env sh\n'), 'shell');
+  assert.equal(detectLanguage('/tmp/script', '#!/bin/zsh\n'), 'shell');
+  assert.equal(detectLanguage('/tmp/script', '#!/usr/bin/env fish\n'), 'fish');
+  assert.equal(detectLanguage('/tmp/script', '#!/bin/csh\n'), 'plaintext');
+  assert.equal(detectLanguage('/tmp/script', '#!/usr/bin/env tcsh\n'), 'plaintext');
+  assert.equal(detectLanguage('/tmp/script', '#!/bin/ksh\n'), 'plaintext');
+  assert.equal(detectLanguage('/tmp/script', '#!/bin/ash\n'), 'plaintext');
+  assert.equal(detectLanguage('/tmp/script', '#!/bin/dash\n'), 'plaintext');
+});
+
 test('whole-document edits collapse to one replacement and no-op stays empty', () => {
   assert.deepEqual(buildFormatEdits('const x=1', 'const x = 1;\n'), [
     { from: 7, to: 9, insert: ' = 1;\n' },
@@ -34,4 +46,25 @@ test('selection mode includes intersecting complete line hunks only', () => {
   assert.deepEqual(buildFormatEdits(before, after, { from: 10, to: 20 }), [
     { from: 10, to: 20, insert: 'const b = 2;\n' },
   ]);
+});
+
+test('selection mode excludes a deletion ending exactly at the selection start', () => {
+  assert.deepEqual(
+    buildFormatEdits('a\nb\nc\n', 'a\nc\n', { from: 4, to: 5 }),
+    [],
+  );
+  assert.deepEqual(
+    buildFormatEdits('a\nb\nc\n', 'a\nc\n', { from: 2, to: 3 }),
+    [{ from: 2, to: 4, insert: '' }],
+  );
+});
+
+test('format ranges reject invalid and non-finite offsets', () => {
+  const before = 'abc';
+  const after = 'ABC';
+  assert.throws(() => buildFormatEdits(before, after, { from: -1, to: 1 }), RangeError);
+  assert.throws(() => buildFormatEdits(before, after, { from: 2, to: 1 }), RangeError);
+  assert.throws(() => buildFormatEdits(before, after, { from: 0, to: 4 }), RangeError);
+  assert.throws(() => buildFormatEdits(before, after, { from: Number.NaN, to: 1 }), RangeError);
+  assert.throws(() => buildFormatEdits(before, after, { from: 0, to: Number.NaN }), RangeError);
 });
