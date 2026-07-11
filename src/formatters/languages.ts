@@ -23,5 +23,5 @@ export const FORMATTER_SPECS = {
 } satisfies Record<SupportedFormatLanguage, FormatterSpec>;
 
 export function isFormatLanguage(language: string): language is SupportedFormatLanguage {
-  return Object.hasOwn(FORMATTER_SPECS, language);
+  return Object.prototype.hasOwnProperty.call(FORMATTER_SPECS, language);
 }

@@ -38,9 +38,8 @@ export class FormatterError extends Error {
   constructor(
     public readonly code: FormatterErrorCode,
     message: string,
-    options?: ErrorOptions,
   ) {
-    super(message, options);
+    super(message);
     this.name = 'FormatterError';
   }
 }
