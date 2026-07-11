@@ -70,6 +70,17 @@ test('selection mode preserves existing text for insertion-only hunks', () => {
   assert.equal(applied, after);
 });
 
+test('selection mode includes an EOF newline for the selected final line', () => {
+  assert.deepEqual(
+    buildFormatEdits('a', 'a\n', { from: 0, to: 1 }),
+    [{ from: 1, to: 1, insert: '\n' }],
+  );
+  assert.deepEqual(
+    buildFormatEdits('a\nb', 'a\nb\n', { from: 2, to: 3 }),
+    [{ from: 3, to: 3, insert: '\n' }],
+  );
+});
+
 test('format ranges reject invalid and non-finite offsets', () => {
   const before = 'abc';
   const after = 'ABC';
