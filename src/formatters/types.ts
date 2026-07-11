@@ -1,0 +1,46 @@
+export type SupportedFormatLanguage =
+  | 'json' | 'markdown' | 'yaml' | 'javascript' | 'css' | 'html'
+  | 'python' | 'typescript' | 'shell' | 'dockerfile' | 'java'
+  | 'scss' | 'php' | 'kotlin';
+
+export interface FormatRange {
+  from: number;
+  to: number;
+}
+
+export interface TextEdit {
+  from: number;
+  to: number;
+  insert: string;
+}
+
+export interface FormatRequest {
+  language: string;
+  text: string;
+  filePath?: string;
+  range?: FormatRange;
+}
+
+export interface FormatResult {
+  edits: TextEdit[];
+  effectiveRange?: FormatRange;
+}
+
+export type FormatterErrorCode =
+  | 'unsupported'
+  | 'selection-required'
+  | 'parse'
+  | 'timeout'
+  | 'engine'
+  | 'stale';
+
+export class FormatterError extends Error {
+  constructor(
+    public readonly code: FormatterErrorCode,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = 'FormatterError';
+  }
+}

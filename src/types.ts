@@ -5,6 +5,7 @@ export interface Tab {
   content: string;      // 文件内容
   language: string;     // 语言标识（如 'javascript', 'python'）
   isDirty: boolean;     // 是否有未保存修改
+  isMissing: boolean;   // 对应的磁盘文件是否已被外部删除
   cursorLine: number;   // 光标行号
   cursorCol: number;    // 光标列号
 }

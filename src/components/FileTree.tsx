@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronRight,
   ChevronDown,
@@ -27,14 +27,16 @@ interface TreeNodeProps {
   depth: number;
   style: SidebarStyleProps;
   showHidden: boolean;
+  refreshVersion: number;
 }
 
-function TreeNode({ entry, depth, style, showHidden }: TreeNodeProps) {
+function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeProps) {
   const [expanded, setExpanded] = useState(false);
   const [children, setChildren] = useState<DirEntry[] | null>(
     entry.children && entry.children.length > 0 ? entry.children : null
   );
   const [loading, setLoading] = useState(false);
+  const lastRefreshVersion = useRef(refreshVersion);
   const tabs = useEditorStore((s) => s.tabs);
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const addTab = useEditorStore((s) => s.addTab);
@@ -47,6 +49,30 @@ function TreeNode({ entry, depth, style, showHidden }: TreeNodeProps) {
   const displayName = entry.compact_name || entry.name;
   // 加载子级时使用 deep_path（紧凑链最深层），否则用 entry.path
   const loadPath = entry.deep_path || entry.path;
+
+  // 已展开的目录在文件树刷新后重新读取子项，保留展开状态的同时移除已删除文件。
+  useEffect(() => {
+    if (refreshVersion === lastRefreshVersion.current) return;
+    lastRefreshVersion.current = refreshVersion;
+    if (!entry.is_dir || !expanded) return;
+
+    let cancelled = false;
+    setLoading(true);
+    listDirectory(loadPath, showHidden)
+      .then((loaded) => {
+        if (!cancelled) setChildren(loaded);
+      })
+      .catch((err) => {
+        console.error('Failed to refresh directory:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [entry.is_dir, expanded, loadPath, refreshVersion, showHidden]);
 
   const handleClick = async () => {
     if (entry.is_dir) {
@@ -144,7 +170,14 @@ function TreeNode({ entry, depth, style, showHidden }: TreeNodeProps) {
       {entry.is_dir && expanded && children && children.length > 0 && (
         <div>
           {children.map((child) => (
-            <TreeNode key={child.path} entry={child} depth={depth + 1} style={style} showHidden={showHidden} />
+            <TreeNode
+              key={child.path}
+              entry={child}
+              depth={depth + 1}
+              style={style}
+              showHidden={showHidden}
+              refreshVersion={refreshVersion}
+            />
           ))}
         </div>
       )}
@@ -159,6 +192,7 @@ interface FileTreeProps {
 function FileTree({ width }: FileTreeProps) {
   const folderPath = useEditorStore((s) => s.folderPath);
   const folderTree = useEditorStore((s) => s.folderTree);
+  const folderTreeVersion = useEditorStore((s) => s.folderTreeVersion);
   const closeFolder = useEditorStore((s) => s.closeFolder);
   const openFolder = useEditorStore((s) => s.openFolder);
 
@@ -235,7 +269,14 @@ function FileTree({ width }: FileTreeProps) {
       {/* 文件树（纵向滚动） */}
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin py-1">
         {folderTree.map((entry) => (
-          <TreeNode key={entry.path} entry={entry} depth={0} style={sidebarStyle} showHidden={showHidden} />
+          <TreeNode
+            key={entry.path}
+            entry={entry}
+            depth={0}
+            style={sidebarStyle}
+            showHidden={showHidden}
+            refreshVersion={folderTreeVersion}
+          />
         ))}
       </div>
     </div>

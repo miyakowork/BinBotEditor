@@ -1,5 +1,17 @@
 import { useState, useEffect } from 'react';
-import { X, Type, Palette, FileText, PanelLeft, Monitor, Loader2, Keyboard, FolderOpen, SlidersHorizontal } from 'lucide-react';
+import {
+  X,
+  Type,
+  Palette,
+  FileText,
+  PanelLeft,
+  Monitor,
+  Loader2,
+  Keyboard,
+  FolderOpen,
+  SlidersHorizontal,
+  Info,
+} from 'lucide-react';
 import { useSettingsStore, EditorSettings } from '../store/settingsStore';
 import { useEditorStore } from '../store/editorStore';
 import { listSystemFonts, pickFolder, listDirectory } from '../utils/fileOps';
@@ -18,7 +30,7 @@ import {
   syncMenuShortcuts,
 } from '../utils/shortcuts';
 
-type Category = 'editor' | 'sidebar' | 'ui' | 'appearance' | 'files' | 'shortcuts';
+type Category = 'editor' | 'sidebar' | 'ui' | 'appearance' | 'files' | 'shortcuts' | 'about';
 
 const CATEGORIES: { id: Category; label: string; icon: React.ReactNode }[] = [
   { id: 'editor', label: '编辑器', icon: <Type className="w-4 h-4" /> },
@@ -27,7 +39,10 @@ const CATEGORIES: { id: Category; label: string; icon: React.ReactNode }[] = [
   { id: 'appearance', label: '外观', icon: <Palette className="w-4 h-4" /> },
   { id: 'files', label: '文件', icon: <FileText className="w-4 h-4" /> },
   { id: 'shortcuts', label: '快捷键', icon: <Keyboard className="w-4 h-4" /> },
+  { id: 'about', label: '关于', icon: <Info className="w-4 h-4" /> },
 ];
+
+const APP_ICON_URL = new URL('../../icon-source.svg', import.meta.url).href;
 
 // 快捷键分组顺序（取自注册表定义顺序）。
 const SHORTCUT_GROUPS: string[] = SHORTCUT_DEFS.reduce<string[]>((groups, d) => {
@@ -568,6 +583,39 @@ function Settings() {
                 </div>
               ))}
             </>
+          )}
+
+          {category === 'about' && (
+            <section
+              className="flex min-h-[500px] flex-col items-center justify-center px-8 pb-8 text-center"
+              aria-labelledby="about-title"
+            >
+              <div className="relative mb-5">
+                <div
+                  className="absolute inset-3 rounded-[22px] bg-violet-500/20 blur-2xl dark:bg-violet-400/15"
+                  aria-hidden="true"
+                />
+                <img
+                  src={APP_ICON_URL}
+                  alt="BinBot Editor 图标"
+                  className="relative h-24 w-24 drop-shadow-[0_12px_20px_rgba(15,23,42,0.20)] dark:drop-shadow-[0_12px_20px_rgba(0,0,0,0.45)]"
+                />
+              </div>
+
+              <h2
+                id="about-title"
+                className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100"
+              >BinBot Editor</h2>
+              <p className="mt-1.5 text-xs font-medium tracking-wide text-blue-600 dark:text-blue-400">版本 0.1.0-beta</p>
+              <p className="mt-5 max-w-sm text-sm leading-6 text-gray-500 dark:text-gray-400">
+                一款支持语法高亮与多标签页的现代代码编辑器
+              </p>
+
+              <div className="mt-8 flex w-full max-w-xs items-center justify-between border-t border-gray-200/80 px-1 pt-4 text-xs dark:border-white/10">
+                <span className="text-gray-400 dark:text-gray-500">作者</span>
+                <span className="font-medium text-gray-700 dark:text-gray-300">BinBot</span>
+              </div>
+            </section>
           )}
             </div>
           </div>

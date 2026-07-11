@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getLanguageName, languages } from '../utils/languages';
@@ -48,7 +48,16 @@ function StatusBar() {
     <>
       <div className="flex items-center justify-between h-6 px-3 text-xs bg-gray-100 dark:bg-[#252526] text-gray-600 dark:text-gray-400 border-t border-gray-200 dark:border-[#2d2d2d] select-none transition-colors duration-200">
         {/* Left: 当前文件名 */}
-        <div className="flex items-center min-w-0">
+        <div className="flex items-center min-w-0 gap-2">
+          {activeTab.isMissing && (
+            <span
+              className="shrink-0 flex items-center gap-1 text-amber-600 dark:text-amber-400"
+              title={activeTab.path || activeTab.name}
+            >
+              <FileWarning className="w-3.5 h-3.5" />
+              文件已删除
+            </span>
+          )}
           <span className="truncate" title={activeTab.path || activeTab.name}>
             {activeTab.name}
           </span>

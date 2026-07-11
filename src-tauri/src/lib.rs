@@ -6,6 +6,14 @@ use tauri::{Emitter, Listener, Manager, Runtime, WebviewUrl, WebviewWindowBuilde
 use tauri::utils::TitleBarStyle;
 use tauri_plugin_window_state::StateFlags;
 
+// Keep the native macOS window controls on the same center line as the
+// 44px React toolbar. Tauri treats this y value as the logical top inset
+// used to position the standard traffic-light button group.
+#[cfg(target_os = "macos")]
+const MACOS_TRAFFIC_LIGHT_X: f64 = 14.0;
+#[cfg(target_os = "macos")]
+const MACOS_TOOLBAR_CENTER_Y: f64 = 22.0;
+
 /// Set the Dock icon early in the app lifecycle on macOS to prevent the default
 /// terminal icon from briefly appearing during startup.
 #[cfg(target_os = "macos")]
@@ -38,14 +46,11 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(
-            // Do NOT let the window-state plugin manage position or visibility.
-            // The main window is centered after its saved size is restored. We
-            // also control visibility via the "app-ready" event below, avoiding
-            // the transparent shell flash from restoring visible=true too early.
+            // Let the window-state plugin restore the last valid position, but
+            // keep visibility under the "app-ready" flow below to avoid the
+            // transparent shell flash from restoring visible=true too early.
             tauri_plugin_window_state::Builder::new()
-                .with_state_flags(
-                    StateFlags::all() & !StateFlags::POSITION & !StateFlags::VISIBLE,
-                )
+                .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
                 .build(),
         )
         .setup(|app| {
@@ -83,17 +88,23 @@ pub fn run() {
                     .inner_size(1200.0, 800.0)
                     .min_inner_size(800.0, 600.0)
                     .title_bar_style(TitleBarStyle::Overlay)
+                    .traffic_light_position(tauri::LogicalPosition::new(
+                        MACOS_TRAFFIC_LIGHT_X,
+                        MACOS_TOOLBAR_CENTER_Y,
+                    ))
+                    .accept_first_mouse(true)
                     .hidden_title(true)
                     .decorations(true)
                     .resizable(true)
                     .fullscreen(false)
                     .transparent(true)
                     .visible(false)
+                    // This is the fallback for first launch or when a saved
+                    // position belongs to a display that is no longer present.
+                    // The window-state plugin overrides it during creation only
+                    // when the saved bounds intersect an available display.
+                    .center()
                     .build()?;
-
-            // The window-state plugin restores size during window creation. Center only
-            // after that restore so placement uses the user's saved dimensions.
-            main_window.center().ok();
 
             // Listen for the frontend "app-ready" signal to close the splash
             // and reveal the main window only after React has fully rendered.
@@ -125,6 +136,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::file_read,
+            commands::file_exists,
             commands::reveal_in_file_manager,
             commands::file_save,
             commands::create_file,

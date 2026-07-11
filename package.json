@@ -1,7 +1,7 @@
 {
   "name": "binbot-editor",
   "productName": "BinBot Editor",
-  "version": "1.0.0",
+  "version": "0.1.0-beta",
   "description": "A modern code editor with syntax highlighting and multi-tab support",
   "author": "Binbot",
   "license": "MIT",
@@ -9,6 +9,7 @@
   "scripts": {
     "dev:fe": "vite",
     "test:fe": "node --test tests/*.test.mjs",
+    "test:formatters": "node --experimental-strip-types --test tests/formatters/*.test.ts",
     "build:fe": "tsc -b && vite build",
     "tauri": "tauri",
     "dev": "node scripts/dev.mjs",
@@ -36,6 +37,7 @@
     "@tauri-apps/plugin-fs": "^2.5.1",
     "@tauri-apps/plugin-window-state": "^2.4.1",
     "codemirror": "^6.0",
+    "diff": "9.0.0",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

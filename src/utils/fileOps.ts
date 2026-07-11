@@ -77,6 +77,13 @@ export async function getFileInfo(path: string): Promise<FileInfo> {
 }
 
 /**
+ * Check whether a file path still exists on disk.
+ */
+export async function fileExists(path: string): Promise<boolean> {
+  return await invoke<boolean>('file_exists', { path });
+}
+
+/**
  * Open a file and return its data ready for a new tab
  */
 export async function openFile(path: string) {

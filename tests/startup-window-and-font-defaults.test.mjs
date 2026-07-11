@@ -6,25 +6,33 @@ import test from 'node:test';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-test('main window restores size without position and centers before display', () => {
+test('main window restores a valid saved position and otherwise starts centered', () => {
   const source = readFileSync(resolve(repoRoot, 'src-tauri/src/lib.rs'), 'utf8');
   const flagsStart = source.indexOf('.with_state_flags(');
   const flagsEnd = source.indexOf('.build(),', flagsStart);
   const flags = source.slice(flagsStart, flagsEnd);
 
   assert.ok(flagsStart >= 0, 'window-state flags must be configured');
+  assert.match(flags, /StateFlags::all\(\)/);
   assert.match(flags, /!StateFlags::VISIBLE/);
-  assert.match(flags, /!StateFlags::POSITION/);
+  assert.doesNotMatch(flags, /!StateFlags::POSITION/);
 
   const bindingIndex = source.indexOf('let main_window =');
   const buildIndex = source.indexOf('WebviewWindowBuilder::new(app, "main"', bindingIndex);
-  const centerIndex = source.indexOf('main_window.center().ok();', buildIndex);
+  const builderEndIndex = source.indexOf('.build()?;', buildIndex);
+  const mainBuilder = source.slice(buildIndex, builderEndIndex);
   const readyIndex = source.indexOf('app.listen_any("app-ready"', buildIndex);
 
   assert.ok(bindingIndex >= 0, 'main window builder result must be bound');
   assert.ok(buildIndex > bindingIndex, 'main window builder must produce the bound handle');
-  assert.ok(centerIndex > buildIndex, 'main window must be centered after it is built');
-  assert.ok(readyIndex > centerIndex, 'main window must be centered before it can be shown');
+  assert.ok(builderEndIndex > buildIndex, 'main window builder must finish building');
+  assert.match(mainBuilder, /\.center\(\)/, 'main window must default to centered placement');
+  assert.doesNotMatch(
+    source.slice(builderEndIndex, readyIndex),
+    /main_window\.center\(\)/,
+    'restored placement must not be overwritten after the window is built',
+  );
+  assert.ok(readyIndex > builderEndIndex, 'main window placement must finish before it can be shown');
 });
 
 function numericDefault(source, key) {

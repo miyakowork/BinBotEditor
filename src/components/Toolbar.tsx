@@ -1,4 +1,4 @@
-import { Sun, Moon, Settings, PanelLeft, FolderOpen, FileSearch, Plus } from 'lucide-react';
+import { Sun, Moon, Settings, PanelLeft, FolderOpen, Search, Plus } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { toggleThemeAnimated } from '../utils/theme';
@@ -12,7 +12,6 @@ interface ToolbarProps {
 
 function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
   const theme = useEditorStore((s) => s.theme);
-  const folderPath = useEditorStore((s) => s.folderPath);
   const tabs = useEditorStore((s) => s.tabs);
   const openSettings = useSettingsStore((s) => s.openSettings);
   const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
@@ -27,10 +26,6 @@ function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
       y: rect.top + rect.height / 2,
     });
   };
-
-  const folderName = folderPath
-    ? folderPath.split('/').filter(Boolean).pop() || 'Editor'
-    : 'BinBot Editor';
 
   return (
     <div
@@ -73,12 +68,8 @@ function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
         )}
       </div>
 
-      {/* Center title (drag region) */}
-      <div data-tauri-drag-region className="flex-1 h-full flex items-center justify-center">
-        <span className="text-xs font-medium text-gray-500 dark:text-gray-400 pointer-events-none">
-          {folderName}
-        </span>
-      </div>
+      {/* Center drag region */}
+      <div data-tauri-drag-region className="flex-1 h-full flex items-center justify-center" />
 
       {/* Right toolbar icons */}
       <div className="flex items-center gap-0.5 pr-3">
@@ -87,7 +78,7 @@ function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
             onClick={openGlobalSearch}
             className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
           >
-            <FileSearch className="w-3.5 h-3.5" />
+            <Search className="w-3.5 h-3.5" />
           </button>
         </Tooltip>
         <Tooltip content="切换主题">

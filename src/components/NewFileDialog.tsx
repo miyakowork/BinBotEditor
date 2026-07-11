@@ -220,8 +220,8 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
             <div className="flex items-stretch w-full rounded-md border border-gray-200 dark:border-[#3c3c3c] bg-gray-50 dark:bg-[#1e1e1e] overflow-hidden">
               <span
                 title={targetDir || undefined}
-                className="flex-1 min-w-0 truncate px-3 py-2 text-sm text-gray-700 dark:text-gray-300"
-                dir="rtl"
+                className="flex-1 min-w-0 truncate px-3 py-2 text-left text-sm text-gray-700 dark:text-gray-300"
+                dir="ltr"
               >
                 {targetDir || '未选择（将作为未保存文件创建）'}
               </span>

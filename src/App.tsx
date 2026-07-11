@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { listen, emit } from '@tauri-apps/api/event';
+import { message } from '@tauri-apps/plugin-dialog';
 import { useEditorStore, saveSession } from './store/editorStore';
 import { useSettingsStore } from './store/settingsStore';
 import { restoreSession } from './utils/sessionRestore';
@@ -18,6 +19,7 @@ import {
   pickFolder,
   listDirectory,
   ensureDefaultFolder,
+  fileExists,
 } from './utils/fileOps';
 import TabBar from './components/TabBar';
 import Toolbar from './components/Toolbar';
@@ -60,7 +62,9 @@ function App() {
   const markSaved = useEditorStore((s) => s.markSaved);
   const openFolderState = useEditorStore((s) => s.openFolder);
   const folderPath = useEditorStore((s) => s.folderPath);
+  const folderTree = useEditorStore((s) => s.folderTree);
   const sidebarVisible = useEditorStore((s) => s.sidebarVisible);
+  const shouldShowSidebar = Boolean(folderPath && folderTree?.length && sidebarVisible);
 
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const globalSearchOpen = useEditorStore((s) => s.globalSearchOpen);
@@ -78,6 +82,7 @@ function App() {
     return saved ? Number(saved) : 240;
   });
   const isResizing = useRef(false);
+  const isFocusSyncing = useRef(false);
 
   // 新建文件弹框
   const [newFileOpen, setNewFileOpen] = useState(false);
@@ -236,6 +241,72 @@ function App() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, []);
 
+  // 应用重新获得焦点时，检查所有已打开的磁盘文件是否仍然存在。
+  useEffect(() => {
+    let disposed = false;
+
+    const handleFocus = async () => {
+      if (isFocusSyncing.current) return;
+      isFocusSyncing.current = true;
+
+      try {
+        const { tabs: currentTabs, setMissingFiles } = useEditorStore.getState();
+        const diskTabs = currentTabs.filter((tab) => tab.path);
+        const results = await Promise.all(
+          diskTabs.map(async (tab) => {
+            try {
+              return { id: tab.id, isMissing: !(await fileExists(tab.path!)) };
+            } catch (err) {
+              console.error(`Failed to check file existence: ${tab.path}`, err);
+              return null;
+            }
+          }),
+        );
+
+        if (disposed) return;
+
+        const fileResults = results.filter(
+          (result): result is { id: string; isMissing: boolean } => result !== null,
+        );
+        const missingIds = new Set(
+          fileResults.filter((result) => result.isMissing).map((result) => result.id),
+        );
+        const newlyMissingTabs = currentTabs.filter((tab) => missingIds.has(tab.id) && !tab.isMissing);
+        setMissingFiles(fileResults);
+
+        if (newlyMissingTabs.length === 0) return;
+
+        const currentFolder = useEditorStore.getState().folderPath;
+        if (currentFolder) {
+          try {
+            const showHidden = useSettingsStore.getState().settings.showHidden;
+            const tree = await listDirectory(currentFolder, showHidden);
+            if (!disposed && useEditorStore.getState().folderPath === currentFolder) {
+              useEditorStore.getState().refreshFolderTree(tree);
+            }
+          } catch (err) {
+            console.error('Failed to refresh folder tree:', err);
+          }
+        }
+
+        if (!disposed) {
+          await message(
+            `以下文件已在文件系统中被删除：\n${newlyMissingTabs.map((tab) => `• ${tab.name}`).join('\n')}`,
+            { title: '文件已删除', kind: 'warning' },
+          );
+        }
+      } finally {
+        isFocusSyncing.current = false;
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      disposed = true;
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, []);
+
   // Sync UI font CSS variables onto :root
   useEffect(() => {
     const root = document.documentElement;
@@ -257,11 +328,11 @@ function App() {
   useEffect(() => {
     if (autoSave === 'off') return;
     const tab = useEditorStore.getState().getActiveTab();
-    if (!tab || !tab.isDirty || !tab.path) return;
+    if (!tab || !tab.isDirty || !tab.path || tab.isMissing) return;
     const delay = autoSave === '1s' ? 1000 : 5000;
     const timer = setTimeout(async () => {
       const t = useEditorStore.getState().getActiveTab();
-      if (t && t.isDirty && t.path) {
+      if (t && t.isDirty && t.path && !t.isMissing) {
         await saveFile(t.path, t.content);
         markSaved(t.id);
       }
@@ -465,7 +536,7 @@ function App() {
 
       <div className="flex-1 min-h-0 flex">
         {/* 侧边栏 */}
-        {folderPath && sidebarVisible && (
+        {shouldShowSidebar && (
           <>
             <FileTree width={sidebarWidth} />
             {/* 可拖拽的分隔条 */}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Plus } from 'lucide-react';
+import { X, Plus, FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { getFileIcon } from '../utils/fileIcons';
 import { revealInFileManager } from '../utils/fileOps';
@@ -70,7 +70,7 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
           return (
             <div
               key={tab.id}
-              title={tab.path || tab.name}
+              title={tab.isMissing ? `文件已删除：${tab.path || tab.name}` : (tab.path || tab.name)}
               onClick={() => setActiveTab(tab.id)}
               onContextMenu={(e) => handleContextMenu(e, tab.id)}
               className={`group relative flex items-center gap-1.5 pl-3 pr-2 h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-gray-200 dark:border-[#2d2d2d] text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-gradient-to-r after:from-blue-400 after:to-blue-600 after:transition-all after:duration-200 ${
@@ -80,9 +80,15 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
               }`}
             >
               {/* 文件类型彩色图标 */}
-              <FileIcon className={`shrink-0 w-3.5 h-3.5 ${fileIconColor}`} />
+              {tab.isMissing ? (
+                <FileWarning className="shrink-0 w-3.5 h-3.5 text-amber-500" />
+              ) : (
+                <FileIcon className={`shrink-0 w-3.5 h-3.5 ${fileIconColor}`} />
+              )}
 
-              <span className="truncate flex-1">{tab.name}</span>
+              <span className={`truncate flex-1 ${tab.isMissing ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                {tab.name}
+              </span>
 
               {/* Close button / dirty dot */}
               <Tooltip content="关闭标签">

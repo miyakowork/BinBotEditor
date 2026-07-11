@@ -16,10 +16,11 @@ interface EditorState {
   theme: ThemeMode;
   folderPath: string | null;        // 当前打开的文件夹路径
   folderTree: DirEntry[] | null;    // 文件夹树结构
+  folderTreeVersion: number;        // 文件夹树刷新版本
   sidebarVisible: boolean;          // 侧边栏是否可见
 
   // Tab actions
-  addTab: (tab: Omit<Tab, 'id' | 'isDirty' | 'cursorLine' | 'cursorCol'>) => void;
+  addTab: (tab: Omit<Tab, 'id' | 'isDirty' | 'isMissing' | 'cursorLine' | 'cursorCol'>) => void;
   closeTab: (id: string) => void;
   closeOtherTabs: (id: string) => void;    // 关闭除指定 tab 外的所有
   closeAllTabs: () => void;                // 关闭全部
@@ -30,9 +31,11 @@ interface EditorState {
   markSaved: (id: string, path?: string) => void;
   updateCursor: (id: string, line: number, col: number) => void;
   setLanguage: (id: string, language: string) => void;
+  setMissingFiles: (results: Array<{ id: string; isMissing: boolean }>) => void;
 
   // Folder actions
   openFolder: (path: string, tree: DirEntry[]) => void;
+  refreshFolderTree: (tree: DirEntry[]) => void;
   closeFolder: () => void;
   toggleSidebar: () => void;
 
@@ -91,6 +94,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   theme: (localStorage.getItem('theme') as ThemeMode) || 'dark',
   folderPath: null,
   folderTree: null,
+  folderTreeVersion: 0,
   sidebarVisible: true,
 
   // Global Search
@@ -112,7 +116,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (tabData.path) {
       const existing = tabs.find(t => t.path === tabData.path);
       if (existing) {
-        set({ activeTabId: existing.id });
+        set({
+          activeTabId: existing.id,
+          tabs: tabs.map(t => t.id === existing.id ? { ...t, isMissing: false } : t),
+        });
         saveSession(get());
         return;
       }
@@ -121,6 +128,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       ...tabData,
       id: generateId(),
       isDirty: false,
+      isMissing: false,
       cursorLine: 1,
       cursorCol: 1,
     };
@@ -200,6 +208,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           ? {
               ...t,
               isDirty: false,
+              isMissing: false,
               ...(path ? { path, name: path.split('/').pop() || t.name, language: detectLanguage(path) } : {}),
             }
           : t
@@ -225,6 +234,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     saveSession(get());
   },
 
+  setMissingFiles: (results) => {
+    const missingById = new Map(results.map(({ id, isMissing }) => [id, isMissing]));
+    set((state) => ({
+      tabs: state.tabs.map((tab) => {
+        const isMissing = missingById.get(tab.id);
+        return isMissing === undefined || isMissing === tab.isMissing
+          ? tab
+          : { ...tab, isMissing };
+      }),
+    }));
+  },
+
   toggleTheme: () => {
     set((state) => {
       const newTheme = state.theme === 'dark' ? 'light' : 'dark';
@@ -234,8 +255,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   openFolder: (path, tree) => {
-    set({ folderPath: path, folderTree: tree, sidebarVisible: true });
+    set((state) => ({
+      folderPath: path,
+      folderTree: tree,
+      folderTreeVersion: state.folderTreeVersion + 1,
+      sidebarVisible: true,
+    }));
     saveSession(get());
+  },
+
+  refreshFolderTree: (tree) => {
+    set((state) => ({
+      folderTree: tree,
+      folderTreeVersion: state.folderTreeVersion + 1,
+    }));
   },
 
   closeFolder: () => {

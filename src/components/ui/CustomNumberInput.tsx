@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 interface NumberInputProps {
   value: number;
   onChange: (v: number) => void;
@@ -8,17 +10,43 @@ interface NumberInputProps {
 }
 
 export default function CustomNumberInput({ value, onChange, min, max, step = 1, unit }: NumberInputProps) {
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const commitDraft = () => {
+    const parsed = Number(draft);
+    if (draft === '' || !Number.isFinite(parsed)) {
+      setDraft(String(value));
+      return;
+    }
+
+    const normalized = Math.min(max, Math.max(min, parsed));
+    setDraft(String(normalized));
+    if (normalized !== value) onChange(normalized);
+  };
+
   return (
     <div className="flex items-center gap-1">
       <input
         type="number"
-        value={value}
+        value={draft}
         min={min}
         max={max}
         step={step}
         onChange={(e) => {
-          const v = Number(e.target.value);
-          if (v >= min && v <= max) onChange(v);
+          const raw = e.target.value;
+          setDraft(raw);
+          if (raw === '') return;
+
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed) && parsed >= min && parsed <= max) onChange(parsed);
+        }}
+        onBlur={commitDraft}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
         }}
         className="w-16 px-2 py-1 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 focus:border-blue-500 dark:focus:border-blue-400 focus:outline-none transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
       />

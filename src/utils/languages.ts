@@ -96,7 +96,25 @@ export const languages: LanguageConfig[] = [
   {
     id: 'css',
     name: 'CSS',
-    extensions: ['.css', '.scss', '.less'],
+    extensions: ['.css'],
+    load: async () => {
+      const { css } = await import('@codemirror/lang-css');
+      return () => css();
+    },
+  },
+  {
+    id: 'scss',
+    name: 'SCSS',
+    extensions: ['.scss'],
+    load: async () => {
+      const { css } = await import('@codemirror/lang-css');
+      return () => css();
+    },
+  },
+  {
+    id: 'less',
+    name: 'Less',
+    extensions: ['.less'],
     load: async () => {
       const { css } = await import('@codemirror/lang-css');
       return () => css();
@@ -159,7 +177,25 @@ export const languages: LanguageConfig[] = [
   {
     id: 'shell',
     name: 'Shell',
-    extensions: ['.sh', '.bash', '.zsh', '.fish'],
+    extensions: ['.sh', '.bash', '.zsh'],
+    load: async () => {
+      const { shell } = await import('@codemirror/legacy-modes/mode/shell');
+      return () => legacy(shell);
+    },
+  },
+  {
+    id: 'fish',
+    name: 'Fish',
+    extensions: ['.fish'],
+    load: async () => {
+      const { shell } = await import('@codemirror/legacy-modes/mode/shell');
+      return () => legacy(shell);
+    },
+  },
+  {
+    id: 'makefile',
+    name: 'Makefile',
+    extensions: [],
     load: async () => {
       const { shell } = await import('@codemirror/legacy-modes/mode/shell');
       return () => legacy(shell);
@@ -297,7 +333,7 @@ export function detectLanguage(filePath: string, content?: string): string {
   const fileName = filePath.split('/').pop()?.toLowerCase() || '';
   // Special filenames without extension
   if (fileName === 'dockerfile' || fileName.startsWith('dockerfile.')) return 'dockerfile';
-  if (fileName === 'makefile' || fileName === 'gnumakefile') return 'shell';
+  if (fileName === 'makefile' || fileName === 'gnumakefile') return 'makefile';
 
   const ext = '.' + (filePath.split('.').pop()?.toLowerCase() || '');
   for (const lang of languages) {
@@ -321,7 +357,7 @@ const SHEBANG_MAP: Record<string, string> = {
   bash: 'shell',
   sh: 'shell',
   zsh: 'shell',
-  fish: 'shell',
+  fish: 'fish',
   ksh: 'shell',
   csh: 'shell',
   tcsh: 'shell',

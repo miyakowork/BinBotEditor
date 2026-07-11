@@ -266,6 +266,13 @@ pub fn file_read(path: String) -> Result<String, String> {
     fs::read_to_string(&path).map_err(|e| format!("Failed to read file: {}", e))
 }
 
+#[tauri::command]
+pub fn file_exists(path: String) -> Result<bool, String> {
+    Path::new(&path)
+        .try_exists()
+        .map_err(|e| format!("Failed to check file existence: {}", e))
+}
+
 /// 在系统文件管理器中显示指定文件（并选中该文件）。
 /// macOS 使用 `open -R`，Windows 使用 `explorer /select,`，Linux 回退到打开所在目录。
 #[tauri::command]
