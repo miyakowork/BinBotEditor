@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { PositionEncoding, Workspace } from '@astral-sh/ruff-wasm-nodejs';
+import { formatWithPrettier } from '../../src/formatters/prettierEngine.ts';
+import { createRuffEngine } from '../../src/formatters/ruffEngine.ts';
+import { FormatterWorkerClient } from '../../src/formatters/workerClient.ts';
+import type { FormatRequest } from '../../src/formatters/types.ts';
+
+const prettierCases = [
+  ['javascript', 'const x={a:1,b:2}', 'const x = { a: 1, b: 2 };\n'],
+  ['typescript', 'const x:{a:number}={a:1}', 'const x: { a: number } = { a: 1 };\n'],
+  ['json', '{"a":1,"b":[2,3]}', '{ "a": 1, "b": [2, 3] }\n'],
+  ['css', 'a{color:red}', 'a {\n  color: red;\n}\n'],
+  ['scss', '$c:red;a{color:$c}', '$c: red;\na {\n  color: $c;\n}\n'],
+  ['html', '<div><span>x</span></div>', '<div><span>x</span></div>\n'],
+  ['markdown', '# title\n\n-   one', '# title\n\n- one\n'],
+  ['yaml', 'a:  1\nb: [2,3]', 'a: 1\nb: [2, 3]\n'],
+  ['shell', 'if true;then echo hi;fi', 'if true; then\n  echo hi\nfi\n'],
+  ['dockerfile', 'FROM alpine\nRUN echo hi&&echo bye', 'FROM alpine\nRUN echo hi && echo bye\n'],
+  ['java', 'class A{int x=1;}', 'class A {\n  int x = 1;\n}\n'],
+  ['php', '<?php $x=[1,2];', '<?php\n\n$x = [1, 2];\n'],
+] as const;
+
+for (const [language, input, expected] of prettierCases) {
+  test(`formats ${language} with its embedded Prettier parser`, async () => {
+    assert.equal(await formatWithPrettier(input, language), expected);
+  });
+}
+
+test('formats Python with the pinned Ruff engine settings', async () => {
+  const engine = await createRuffEngine({
+    initialize: async () => undefined,
+    Workspace,
+    positionEncoding: PositionEncoding.Utf16,
+  });
+
+  assert.equal(engine.format('x={"a":1,"b":2}'), 'x = {"a": 1, "b": 2}\n');
+});
+
+class FakeWorker {
+  readonly posted: unknown[] = [];
+  terminated = false;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onerror: ((event: ErrorEvent) => void) | null = null;
+
+  postMessage(message: unknown): void {
+    this.posted.push(message);
+  }
+
+  terminate(): void {
+    this.terminated = true;
+  }
+
+  respond(data: unknown): void {
+    this.onmessage?.({ data } as MessageEvent);
+  }
+
+  crash(message: string): void {
+    this.onerror?.({ message } as ErrorEvent);
+  }
+}
+
+const javascriptRequest: FormatRequest = {
+  language: 'javascript',
+  text: 'const x=1',
+};
+
+test('Worker client sends request envelopes and resolves matching responses', async () => {
+  const worker = new FakeWorker();
+  const client = new FormatterWorkerClient(() => worker as unknown as Worker, 100);
+  const pending = client.format(javascriptRequest);
+
+  assert.deepEqual(worker.posted, [{ id: 1, request: javascriptRequest }]);
+  worker.respond({ id: 1, ok: true, formatted: 'const x = 1;\n' });
+
+  assert.equal(await pending, 'const x = 1;\n');
+});
+
+test('Worker client rejects requests that exceed its timeout', async () => {
+  const worker = new FakeWorker();
+  const client = new FormatterWorkerClient(() => worker as unknown as Worker, 5);
+
+  await assert.rejects(client.format(javascriptRequest), { code: 'timeout' });
+});
+
+test('Worker client rejects pending work and recreates a crashed Worker', async () => {
+  const firstWorker = new FakeWorker();
+  const secondWorker = new FakeWorker();
+  const workers = [firstWorker, secondWorker];
+  const client = new FormatterWorkerClient(
+    () => workers.shift() as unknown as Worker,
+    100,
+  );
+  const interrupted = client.format(javascriptRequest);
+
+  firstWorker.crash('worker crashed');
+  await assert.rejects(interrupted, { code: 'engine' });
+  assert.equal(firstWorker.terminated, true);
+
+  const retried = client.format(javascriptRequest);
+  assert.deepEqual(secondWorker.posted, [{ id: 2, request: javascriptRequest }]);
+  secondWorker.respond({ id: 2, ok: true, formatted: 'const x = 1;\n' });
+  assert.equal(await retried, 'const x = 1;\n');
+});
+
+test('formatter Worker routes registry-backed requests and rejects other engines', async () => {
+  const responses: unknown[] = [];
+  const workerScope: {
+    onmessage?: (event: MessageEvent) => Promise<void>;
+    postMessage: (message: unknown) => void;
+  } = {
+    postMessage: (message) => responses.push(message),
+  };
+  const previousSelf = Object.getOwnPropertyDescriptor(globalThis, 'self');
+  Object.defineProperty(globalThis, 'self', {
+    configurable: true,
+    value: workerScope,
+  });
+
+  try {
+    await import('../../src/formatters/formatter.worker.ts');
+    await workerScope.onmessage?.({
+      data: { id: 41, request: javascriptRequest },
+    } as MessageEvent);
+    await workerScope.onmessage?.({
+      data: { id: 42, request: { language: 'kotlin', text: 'class A' } },
+    } as MessageEvent);
+
+    assert.deepEqual(responses, [
+      { id: 41, ok: true, formatted: 'const x = 1;\n' },
+      { id: 42, ok: false, message: 'Unsupported embedded formatter: kotlin' },
+    ]);
+  } finally {
+    if (previousSelf === undefined) {
+      Reflect.deleteProperty(globalThis, 'self');
+    } else {
+      Object.defineProperty(globalThis, 'self', previousSelf);
+    }
+  }
+});

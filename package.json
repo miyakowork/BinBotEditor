@@ -16,6 +16,7 @@
     "build": "tauri build"
   },
   "dependencies": {
+    "@astral-sh/ruff-wasm-web": "0.15.20",
     "@codemirror/lang-cpp": "^6.0.3",
     "@codemirror/lang-css": "^6.0",
     "@codemirror/lang-html": "^6.0",
@@ -32,6 +33,7 @@
     "@codemirror/legacy-modes": "^6.5.3",
     "@codemirror/theme-one-dark": "^6.0",
     "@lezer/markdown": "^1.6.4",
+    "@prettier/plugin-php": "0.25.0",
     "@tauri-apps/api": "^2.11.1",
     "@tauri-apps/plugin-dialog": "^2.7.1",
     "@tauri-apps/plugin-fs": "^2.5.1",
@@ -39,11 +41,15 @@
     "codemirror": "^6.0",
     "diff": "9.0.0",
     "lucide-react": "^0.460.0",
+    "prettier": "3.9.4",
+    "prettier-plugin-java": "2.10.2",
+    "prettier-plugin-sh": "0.18.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "zustand": "^5.0.1"
   },
   "devDependencies": {
+    "@astral-sh/ruff-wasm-nodejs": "0.15.20",
     "@tauri-apps/cli": "^2.11.3",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
