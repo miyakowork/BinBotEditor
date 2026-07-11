@@ -25,6 +25,8 @@ The first release supports exactly these 14 language identifiers:
 
 Makefile, PowerShell, CMake, C, C++, C#, and Ruby are explicitly out of scope for this release. Unsupported and plain-text tabs must never be routed to a guessed formatter.
 
+`shell` covers POSIX sh, Bash, and Zsh. Fish remains a separately detected, unsupported language because the embedded Shell formatter does not parse Fish syntax. SCSS is detected as its own `scss` id instead of sharing the existing `css` id. Makefile is likewise detected as `makefile` instead of the current Shell fallback, so it stays disabled as required.
+
 ## Product behavior
 
 Two commands are available while a supported tab is active:
@@ -72,10 +74,10 @@ All engines and required runtimes are pinned application dependencies or signed 
 | Shell, Dockerfile | `prettier-plugin-sh` and its bundled WASM parser/printer |
 | Java | `prettier-plugin-java` |
 | PHP | `@prettier/plugin-php` |
-| Python | Ruff macOS sidecar |
+| Python | `@astral-sh/ruff-wasm-web` |
 | Kotlin | ktfmt plus its bundled runtime |
 
-The application never searches `PATH`, invokes a project dependency, downloads an engine, or falls back to a system installation. Sidecars accept content through standard input or a task-owned temporary file and return formatted content through standard output. Temporary files are removed after each request, including failure paths.
+Prettier and Ruff run in a dedicated frontend Web Worker so formatting does not block editor interaction. Kotlin is the only sidecar-backed language because the available browser-only Kotlin formatter is not mature enough for product use. The application never searches `PATH`, invokes a project dependency, downloads an engine at runtime, or falls back to a system installation. The ktfmt sidecar uses a task-owned temporary file; temporary files are removed after each request, including failure paths.
 
 ### Command flow
 
@@ -110,9 +112,9 @@ Formatter engine versions are pinned in the application lockfiles. Upgrades are 
 
 Formatting is fail-safe:
 
-- Parse errors, sidecar failures, timeouts, invalid UTF-8, or malformed edit ranges leave the document untouched.
+- Parse errors, Worker failures, ktfmt failures, timeouts, invalid UTF-8, or malformed edit ranges leave the document untouched.
 - Errors are converted to concise user-facing messages that name the language and reason without exposing internal stack traces.
-- Sidecar stderr and technical context are logged for diagnostics.
+- Worker errors, ktfmt stderr, and technical context are logged for diagnostics.
 - Requests carry the active tab id and document version. Results are discarded if the user switched tabs or changed the document before the formatter completed.
 - Only one formatting request per mounted editor runs at a time. Starting a new request invalidates the older result.
 
@@ -120,9 +122,9 @@ The UI shows a non-blocking busy state while formatting. Repeated activation of 
 
 ## macOS packaging and security
 
-Bundled sidecars and runtimes live under Tauri resources, are architecture-specific, and are included in code signing and notarization. The initial build targets the same macOS architecture as the existing release pipeline. Adding another macOS architecture later requires matching signed resources for every sidecar.
+The ktfmt runtime lives under Tauri resources, is architecture-specific, and is included in code signing and notarization. Prettier, its plugins, and Ruff WASM are emitted by Vite into the signed frontend assets. The initial build targets the same macOS architecture as the existing release pipeline. Adding another macOS architecture later requires a matching signed ktfmt runtime.
 
-The Rust command used to invoke a sidecar accepts an engine id from a closed allowlist rather than an executable path. Arguments are constructed by Rust, not concatenated into a shell command. Input size and execution time are bounded. Project files are never executed.
+The Rust command used to invoke ktfmt does not accept an executable path. Arguments are constructed by Rust, not concatenated into a shell command. Input size and execution time are bounded. Project files are never executed.
 
 Third-party licenses for every embedded engine and runtime are recorded in the distribution notices.
 
@@ -134,12 +136,12 @@ Automated coverage includes:
 - Representative whole-document fixtures for every supported language.
 - Selection formatting fixtures, including partial-line selections and hunks that cross selection boundaries.
 - No-op formatting producing no edits.
-- Parse and sidecar failures preserving original text.
+- Parse, Worker, and ktfmt failures preserving original text.
 - Stale-result rejection after document edits or tab switches.
 - One-transaction application and single-step undo behavior in CodeMirror.
 - Menu events, context-menu enablement, and both keyboard commands.
-- Tauri allowlist validation and resource lookup that cannot execute arbitrary paths.
-- macOS packaging checks confirming every required sidecar/runtime is present in the app bundle.
+- Tauri resource lookup that cannot execute arbitrary paths.
+- macOS packaging checks confirming the ktfmt runtime and Ruff WASM asset are present in the app bundle.
 
 Verification for the completed implementation runs focused formatter tests, the full frontend test suite, the frontend production build, Rust tests/checks, and the macOS application build.
 
