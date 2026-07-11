@@ -12,6 +12,8 @@ test('registry exposes exactly the approved languages', () => {
   assert.equal(isFormatLanguage('ruby'), false);
   assert.equal(isFormatLanguage('cpp'), false);
   assert.equal(isFormatLanguage('plaintext'), false);
+  assert.equal(isFormatLanguage('zsh'), false);
+  assert.equal(isFormatLanguage('shell'), true);
 });
 
 test('extension detection keeps unsupported lookalikes out of formatter routes', () => {
@@ -19,12 +21,16 @@ test('extension detection keeps unsupported lookalikes out of formatter routes',
   assert.equal(detectLanguage('/tmp/theme.less'), 'less');
   assert.equal(detectLanguage('/tmp/Makefile'), 'makefile');
   assert.equal(detectLanguage('/tmp/script.fish'), 'fish');
+  assert.equal(detectLanguage('/tmp/script.sh'), 'shell');
+  assert.equal(detectLanguage('/tmp/script.bash'), 'shell');
+  assert.equal(detectLanguage('/tmp/script.zsh'), 'zsh');
 });
 
-test('shebang detection routes only approved shells to the shell formatter language', () => {
+test('shebang detection separates formatter-supported shells from other dialects', () => {
   assert.equal(detectLanguage('/tmp/script', '#!/bin/bash\n'), 'shell');
+  assert.equal(detectLanguage('/tmp/script', '#!/bin/sh\n'), 'shell');
   assert.equal(detectLanguage('/tmp/script', '#!/usr/bin/env sh\n'), 'shell');
-  assert.equal(detectLanguage('/tmp/script', '#!/bin/zsh\n'), 'shell');
+  assert.equal(detectLanguage('/tmp/script', '#!/bin/zsh\n'), 'zsh');
   assert.equal(detectLanguage('/tmp/script', '#!/usr/bin/env fish\n'), 'fish');
   assert.equal(detectLanguage('/tmp/script', '#!/bin/csh\n'), 'plaintext');
   assert.equal(detectLanguage('/tmp/script', '#!/usr/bin/env tcsh\n'), 'plaintext');

@@ -177,7 +177,16 @@ export const languages: LanguageConfig[] = [
   {
     id: 'shell',
     name: 'Shell',
-    extensions: ['.sh', '.bash', '.zsh'],
+    extensions: ['.sh', '.bash'],
+    load: async () => {
+      const { shell } = await import('@codemirror/legacy-modes/mode/shell');
+      return () => legacy(shell);
+    },
+  },
+  {
+    id: 'zsh',
+    name: 'Zsh',
+    extensions: ['.zsh'],
     load: async () => {
       const { shell } = await import('@codemirror/legacy-modes/mode/shell');
       return () => legacy(shell);
@@ -356,7 +365,7 @@ export function detectLanguage(filePath: string, content?: string): string {
 const SHEBANG_MAP: Record<string, string> = {
   bash: 'shell',
   sh: 'shell',
-  zsh: 'shell',
+  zsh: 'zsh',
   fish: 'fish',
   ksh: 'plaintext',
   csh: 'plaintext',
