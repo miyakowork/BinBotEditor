@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - Supported language ids are exactly `json`, `markdown`, `yaml`, `javascript`, `css`, `html`, `python`, `typescript`, `shell`, `dockerfile`, `java`, `scss`, `php`, and `kotlin`.
-- Shell formatting covers POSIX sh, Bash, and Zsh; Fish is detected separately and remains unsupported.
+- Shell formatting covers POSIX sh and Bash; Zsh and Fish are detected separately and remain unsupported.
 - Makefile, PowerShell, CMake, C, C++, C#, Ruby, and plain text must remain unsupported.
 - Both Format Document and Format Selection must work offline after installation.
 - Runtime code must never search `PATH`, load project-installed plugins, execute project configuration, or download formatter assets.

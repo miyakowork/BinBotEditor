@@ -25,7 +25,7 @@ The first release supports exactly these 14 language identifiers:
 
 Makefile, PowerShell, CMake, C, C++, C#, and Ruby are explicitly out of scope for this release. Unsupported and plain-text tabs must never be routed to a guessed formatter.
 
-`shell` covers POSIX sh, Bash, and Zsh. Fish remains a separately detected, unsupported language because the embedded Shell formatter does not parse Fish syntax. SCSS is detected as its own `scss` id instead of sharing the existing `css` id. Makefile is likewise detected as `makefile` instead of the current Shell fallback, so it stays disabled as required.
+`shell` covers POSIX sh and Bash. Zsh and Fish remain separately detected, unsupported languages because the embedded Shell formatter does not reliably parse their language-specific syntax. SCSS is detected as its own `scss` id instead of sharing the existing `css` id. Makefile is likewise detected as `makefile` instead of the current Shell fallback, so it stays disabled as required.
 
 ## Product behavior
 
