@@ -40,7 +40,10 @@ export class FormatterWorkerClient {
     return new Promise<string>((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.pending.delete(id);
-        reject(createFormatterError('timeout', 'Formatting timed out after 10 seconds'));
+        reject(createFormatterError(
+          'timeout',
+          `Formatting timed out after ${this.timeoutMs} ms`,
+        ));
       }, this.timeoutMs);
 
       this.pending.set(id, { resolve, reject, timeout });
@@ -51,6 +54,10 @@ export class FormatterWorkerClient {
   private createWorker(): Worker {
     const worker = this.workerFactory();
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+      if (worker !== this.worker) {
+        return;
+      }
+
       const response = event.data;
       const pending = this.pending.get(response.id);
       if (pending === undefined) {
@@ -66,13 +73,19 @@ export class FormatterWorkerClient {
       }
     };
     worker.onerror = (event) => {
-      this.handleCrash(event.message || 'Formatter Worker crashed');
+      this.handleCrash(worker, event.message || 'Formatter Worker crashed');
     };
     return worker;
   }
 
-  private handleCrash(message: string): void {
-    this.worker.terminate();
+  private handleCrash(worker: Worker, message: string): void {
+    if (worker !== this.worker) {
+      return;
+    }
+
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
     for (const pending of this.pending.values()) {
       clearTimeout(pending.timeout);
       pending.reject(createFormatterError('engine', message));

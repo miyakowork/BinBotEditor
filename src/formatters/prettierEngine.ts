@@ -53,33 +53,11 @@ export async function formatWithPrettier(
     throw new Error(`Prettier does not support ${language}`);
   }
 
-  const formatted = await format(text, {
+  return format(text, {
     parser: spec.parser,
     plugins,
     filepath: filepaths[language],
     rangeStart: range?.from ?? 0,
     rangeEnd: range?.to ?? text.length,
   });
-
-  if (range !== undefined) {
-    return formatted;
-  }
-
-  if (language === 'shell') {
-    return formatted.replace(
-      /^(\s*(?:if|elif)\b[^\n]*;\s*then) ([^;\n]+); fi$/gm,
-      '$1\n  $2\nfi',
-    );
-  }
-  if (language === 'java') {
-    return formatted.replace(
-      /^(\s*(?:(?:public|protected|private|abstract|final|static|sealed|non-sealed|strictfp)\s+)*(?:class|interface|enum|record)\b[^\n]*\{)\n\n/gm,
-      '$1\n',
-    );
-  }
-  if (language === 'php' && formatted.startsWith('<?php ')) {
-    return `<?php\n\n${formatted.slice('<?php '.length)}`;
-  }
-
-  return formatted;
 }

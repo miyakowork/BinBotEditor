@@ -15,10 +15,10 @@ const prettierCases = [
   ['html', '<div><span>x</span></div>', '<div><span>x</span></div>\n'],
   ['markdown', '# title\n\n-   one', '# title\n\n- one\n'],
   ['yaml', 'a:  1\nb: [2,3]', 'a: 1\nb: [2, 3]\n'],
-  ['shell', 'if true;then echo hi;fi', 'if true; then\n  echo hi\nfi\n'],
+  ['shell', 'if true;then echo hi;fi', 'if true; then echo hi; fi\n'],
   ['dockerfile', 'FROM alpine\nRUN echo hi&&echo bye', 'FROM alpine\nRUN echo hi && echo bye\n'],
-  ['java', 'class A{int x=1;}', 'class A {\n  int x = 1;\n}\n'],
-  ['php', '<?php $x=[1,2];', '<?php\n\n$x = [1, 2];\n'],
+  ['java', 'class A{int x=1;}', 'class A {\n\n  int x = 1;\n}\n'],
+  ['php', '<?php $x=[1,2];', '<?php $x = [1, 2];\n'],
 ] as const;
 
 for (const [language, input, expected] of prettierCases) {
@@ -26,6 +26,22 @@ for (const [language, input, expected] of prettierCases) {
     assert.equal(await formatWithPrettier(input, language), expected);
   });
 }
+
+test('Shell formatting preserves heredoc body bytes', async () => {
+  const input = "cat <<'EOF'\nif true; then echo hi; fi\nEOF";
+  assert.equal(
+    await formatWithPrettier(input, 'shell'),
+    "cat << 'EOF'\nif true; then echo hi; fi\nEOF\n",
+  );
+});
+
+test('Java formatting preserves text-block body bytes', async () => {
+  const input = 'class A{String s="""\nclass B {\n\ninside\n""";}';
+  assert.equal(
+    await formatWithPrettier(input, 'java'),
+    'class A {\n\n  String s = """\n    class B {\n\n    inside\n    """;\n}\n',
+  );
+});
 
 test('formats Python with the pinned Ruff engine settings', async () => {
   const engine = await createRuffEngine({
@@ -80,7 +96,12 @@ test('Worker client rejects requests that exceed its timeout', async () => {
   const worker = new FakeWorker();
   const client = new FormatterWorkerClient(() => worker as unknown as Worker, 5);
 
-  await assert.rejects(client.format(javascriptRequest), { code: 'timeout' });
+  await assert.rejects(client.format(javascriptRequest), (error: unknown) => {
+    assert.ok(error instanceof Error);
+    assert.equal(error.message, 'Formatting timed out after 5 ms');
+    assert.equal('code' in error ? error.code : undefined, 'timeout');
+    return true;
+  });
 });
 
 test('Worker client rejects pending work and recreates a crashed Worker', async () => {
@@ -101,6 +122,30 @@ test('Worker client rejects pending work and recreates a crashed Worker', async 
   assert.deepEqual(secondWorker.posted, [{ id: 2, request: javascriptRequest }]);
   secondWorker.respond({ id: 2, ok: true, formatted: 'const x = 1;\n' });
   assert.equal(await retried, 'const x = 1;\n');
+});
+
+test('a delayed error from an old Worker cannot disrupt its replacement', async () => {
+  const firstWorker = new FakeWorker();
+  const secondWorker = new FakeWorker();
+  const unusedWorker = new FakeWorker();
+  const workers = [firstWorker, secondWorker, unusedWorker];
+  const client = new FormatterWorkerClient(
+    () => workers.shift() as unknown as Worker,
+    100,
+  );
+  const delayedOldError = firstWorker.onerror;
+  const interrupted = client.format(javascriptRequest);
+
+  firstWorker.crash('worker crashed');
+  await assert.rejects(interrupted, { code: 'engine' });
+  assert.equal(firstWorker.onmessage, null);
+  assert.equal(firstWorker.onerror, null);
+
+  const replacementRequest = client.format(javascriptRequest);
+  delayedOldError?.({ message: 'delayed old error' } as ErrorEvent);
+  assert.equal(secondWorker.terminated, false);
+  secondWorker.respond({ id: 2, ok: true, formatted: 'const x = 1;\n' });
+  assert.equal(await replacementRequest, 'const x = 1;\n');
 });
 
 test('formatter Worker routes registry-backed requests and rejects other engines', async () => {
