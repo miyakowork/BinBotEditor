@@ -188,13 +188,17 @@ function Editor() {
       ],
     });
 
+    const focusIsInFileTree =
+      document.activeElement instanceof Element &&
+      document.activeElement.closest('[data-file-tree-item]') !== null;
+
     const view = new EditorView({
       state,
       parent: hostRef.current,
     });
     viewRef.current = view;
     mountedTabId.current = activeTab.id;
-    view.focus();
+    if (!focusIsInFileTree) view.focus();
 
     // Fade the new document in on the next frame.
     const raf = requestAnimationFrame(() => setIsTransitioning(false));

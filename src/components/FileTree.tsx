@@ -105,6 +105,9 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
   return (
     <div>
       <div
+        data-file-tree-item
+        tabIndex={-1}
+        onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
         onClick={handleClick}
         title={entry.path}
         style={{
