@@ -11,6 +11,7 @@ import {
   FolderOpen,
   SlidersHorizontal,
   Info,
+  Bot,
 } from 'lucide-react';
 import { useSettingsStore, EditorSettings } from '../store/settingsStore';
 import { useEditorStore } from '../store/editorStore';
@@ -24,6 +25,13 @@ import ShortcutRecorder from './ui/ShortcutRecorder';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
 import FocusSafeButton from './ui/FocusSafeButton';
 import {
+  deleteProviderSecret,
+  isProviderConfigured,
+  setProviderSecret,
+  validateProvider,
+} from '../ai/client';
+import type { AiError, AiErrorCode } from '../ai/types';
+import {
   SHORTCUT_DEFS,
   EDITOR_BUILTIN_SHORTCUTS,
   defaultShortcuts,
@@ -32,7 +40,7 @@ import {
   syncMenuShortcuts,
 } from '../utils/shortcuts';
 
-type Category = 'editor' | 'sidebar' | 'ui' | 'appearance' | 'files' | 'shortcuts' | 'about';
+type Category = 'editor' | 'sidebar' | 'ui' | 'appearance' | 'files' | 'ai' | 'shortcuts' | 'about';
 
 const CATEGORIES: { id: Category; label: string; icon: React.ReactNode }[] = [
   { id: 'editor', label: '编辑器', icon: <Type className="w-4 h-4" /> },
@@ -40,6 +48,7 @@ const CATEGORIES: { id: Category; label: string; icon: React.ReactNode }[] = [
   { id: 'ui', label: '界面', icon: <Monitor className="w-4 h-4" /> },
   { id: 'appearance', label: '外观', icon: <Palette className="w-4 h-4" /> },
   { id: 'files', label: '文件', icon: <FileText className="w-4 h-4" /> },
+  { id: 'ai', label: 'AI', icon: <Bot className="w-4 h-4" /> },
   { id: 'shortcuts', label: '快捷键', icon: <Keyboard className="w-4 h-4" /> },
   { id: 'about', label: '关于', icon: <Info className="w-4 h-4" /> },
 ];
@@ -66,6 +75,26 @@ const UI_DEFAULT_FONT = {
   label: '系统默认',
   value: '-apple-system, BlinkMacSystemFont, sans-serif',
 };
+
+const DEEPSEEK_PROVIDER_ID = 'deepseek';
+
+const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
+  not_configured: '请先保存 API Key',
+  authentication_failed: 'API Key 无效',
+  rate_limited: '请求过于频繁，请稍后重试',
+  insufficient_balance: '账户余额不足',
+  timeout: '请求超时，请稍后重试',
+  service_unavailable: 'AI 服务暂不可用',
+  invalid_response: 'AI 返回内容无效',
+  provider_not_found: '未找到 AI 提供商',
+};
+
+function aiErrorMessage(error: unknown): string {
+  const code = (error as Partial<AiError> | null)?.code;
+  return code && code in AI_ERROR_MESSAGES
+    ? AI_ERROR_MESSAGES[code as AiErrorCode]
+    : '操作失败，请稍后重试';
+}
 
 /** Build font options from system font names, with a default option prepended */
 function buildFontOptions(
@@ -194,6 +223,10 @@ function Settings() {
   const [category, setCategory] = useState<Category>('editor');
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
   const [fontsLoading, setFontsLoading] = useState(true);
+  const [configured, setConfigured] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [validating, setValidating] = useState(false);
+  const [secretInput, setSecretInput] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -212,6 +245,21 @@ function Settings() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (category !== 'ai') return;
+    let cancelled = false;
+    isProviderConfigured(DEEPSEEK_PROVIDER_ID)
+      .then((value) => {
+        if (!cancelled) setConfigured(value);
+      })
+      .catch((error) => {
+        if (!cancelled) window.alert(aiErrorMessage(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [category]);
 
   const editorFontOptions = buildFontOptions(systemFonts, EDITOR_DEFAULT_FONT);
   const sidebarFontOptions = buildFontOptions(systemFonts, SIDEBAR_DEFAULT_FONT);
@@ -271,6 +319,49 @@ function Settings() {
     const defaults = defaultShortcuts();
     resetAllShortcuts();
     syncMenuShortcuts(defaults);
+  };
+
+  const handleSecretSave = async () => {
+    if (!secretInput.trim() || saving) return;
+    setSaving(true);
+    try {
+      await setProviderSecret(DEEPSEEK_PROVIDER_ID, secretInput.trim());
+      setSecretInput('');
+      setConfigured(true);
+    } catch (error) {
+      window.alert(aiErrorMessage(error));
+    } finally {
+      setSecretInput('');
+      setSaving(false);
+    }
+  };
+
+  const handleSecretDelete = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await deleteProviderSecret(DEEPSEEK_PROVIDER_ID);
+      setConfigured(false);
+      set('aiAutoFilename', false);
+    } catch (error) {
+      window.alert(aiErrorMessage(error));
+    } finally {
+      setSecretInput('');
+      setSaving(false);
+    }
+  };
+
+  const handleProviderValidate = async () => {
+    if (validating) return;
+    setValidating(true);
+    try {
+      await validateProvider(DEEPSEEK_PROVIDER_ID);
+      window.alert('连接验证成功');
+    } catch (error) {
+      window.alert(aiErrorMessage(error));
+    } finally {
+      setValidating(false);
+    }
   };
 
   return (
@@ -528,6 +619,79 @@ function Settings() {
                     </FocusSafeButton>
                   )}
                 </div>
+              </SettingRow>
+            </>
+          )}
+
+          {category === 'ai' && (
+            <>
+              <SectionTitle title="DeepSeek" />
+              <SettingRow
+                label="DeepSeek API Key"
+                description={configured ? '已安全保存到系统凭据存储，可输入新 Key 替换' : '仅保存到系统凭据存储，不写入编辑器设置'}
+              >
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="password"
+                    value={secretInput}
+                    autoComplete="new-password"
+                    placeholder={configured ? '输入新 Key 以替换' : '输入 API Key'}
+                    onChange={(event) => setSecretInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') void handleSecretSave();
+                    }}
+                    className="w-44 rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 outline-none transition-colors focus:border-blue-500 dark:border-[#3a3a3a] dark:bg-[#2a2a2a] dark:text-gray-200"
+                  />
+                  <FocusSafeButton
+                    onClick={() => void handleSecretSave()}
+                    disabled={saving || !secretInput.trim()}
+                    className="rounded bg-blue-500 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {saving ? '保存中…' : '保存'}
+                  </FocusSafeButton>
+                </div>
+              </SettingRow>
+
+              <div className="flex justify-end gap-1.5 py-3">
+                <FocusSafeButton
+                  onClick={() => void handleProviderValidate()}
+                  disabled={!configured || validating}
+                  className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-400 dark:hover:bg-[#333]"
+                >
+                  {validating ? '验证中…' : '验证连接'}
+                </FocusSafeButton>
+                <FocusSafeButton
+                  onClick={() => void handleSecretDelete()}
+                  disabled={!configured || saving}
+                  className="rounded border border-red-300 px-3 py-1 text-xs text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
+                >
+                  删除
+                </FocusSafeButton>
+              </div>
+
+              <SectionTitle title="自动命名" />
+              <SettingRow
+                label="保存 untitled 文件时自动生成文件名"
+                description="仅发送文件开头的内容用于生成文件名；未配置 API Key 时不可启用"
+              >
+                <fieldset disabled={!configured} className={!configured ? 'opacity-50' : ''}>
+                  <CustomToggle
+                    checked={settings.aiAutoFilename}
+                    onChange={(value) => set('aiAutoFilename', value)}
+                  />
+                </fieldset>
+              </SettingRow>
+              <SettingRow
+                label="最大发送字符数"
+                description="限制仅发送文件开头的字符数量（128–16384）"
+              >
+                <CustomNumberInput
+                  min={128}
+                  max={16384}
+                  step={128}
+                  value={settings.aiFilenameMaxChars}
+                  onChange={(value) => set('aiFilenameMaxChars', value)}
+                />
               </SettingRow>
             </>
           )}
