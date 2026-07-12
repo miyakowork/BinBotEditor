@@ -33,6 +33,21 @@ impl AiService {
         })?;
         provider.complete(request, api_key).await
     }
+
+    pub(crate) fn ensure_provider(&self, provider_id: &str) -> Result<(), AiError> {
+        if self.providers.contains_key(provider_id) {
+            Ok(())
+        } else {
+            Err(AiError::new(
+                AiErrorCode::ProviderNotFound,
+                format!("AI provider '{provider_id}' is not registered"),
+            ))
+        }
+    }
+
+    pub(crate) fn provider_ids(&self) -> impl Iterator<Item = &str> {
+        self.providers.keys().map(String::as_str)
+    }
 }
 
 #[derive(Default)]

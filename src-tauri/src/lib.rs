@@ -1,6 +1,5 @@
 mod commands;
 mod format_kotlin;
-#[allow(dead_code)] // Constructed by Task 3 once secure key storage is available.
 mod ai;
 
 use std::collections::HashMap;
@@ -44,7 +43,11 @@ pub fn setup_macos_dock_icon() {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let ai_state = ai::build_ai_service()
+        .map(ai::AiState::keyring)
+        .expect("failed to initialize AI providers");
     tauri::Builder::default()
+        .manage(ai_state)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
@@ -151,6 +154,11 @@ pub fn run() {
             commands::list_system_fonts,
             commands::search_files,
             format_kotlin::format_kotlin,
+            ai::secrets::ai_secret_set,
+            ai::secrets::ai_secret_delete,
+            ai::secrets::ai_secret_is_configured,
+            ai::secrets::ai_provider_validate,
+            ai::secrets::ai_complete,
             apply_shortcuts,
         ])
         .run(tauri::generate_context!())
