@@ -53,7 +53,7 @@ test('new users receive 16px editor, sidebar, and interface defaults', () => {
 test('saved settings continue to override new defaults', () => {
   const settings = readFileSync(resolve(repoRoot, 'src/store/settingsStore.ts'), 'utf8');
   const defaultsIndex = settings.indexOf('...DEFAULT_SETTINGS');
-  const persistedIndex = settings.indexOf('...parsed', defaultsIndex);
+  const persistedIndex = settings.indexOf('...safeParsed', defaultsIndex);
 
   assert.ok(defaultsIndex >= 0, 'loadSettings must start with defaults');
   assert.ok(persistedIndex > defaultsIndex, 'persisted settings must be merged after defaults');

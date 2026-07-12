@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { clampFilenameMaxChars, DEFAULT_AI_FILENAME_MAX_CHARS } from '../ai/filename';
-import { defaultShortcuts, shortcutDef } from '../utils/shortcuts';
+import { clampFilenameMaxChars, DEFAULT_AI_FILENAME_MAX_CHARS } from '../ai/filename.ts';
+import { defaultShortcuts, shortcutDef } from '../utils/shortcuts.ts';
 
 export interface EditorSettings {
   // 编辑器
@@ -77,10 +77,13 @@ function loadSettings(): EditorSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const safeParsed = { ...parsed };
+    delete safeParsed.apiKey;
+    delete safeParsed.api_key;
     return {
       ...DEFAULT_SETTINGS,
-      ...parsed,
+      ...safeParsed,
       aiFilenameMaxChars: clampFilenameMaxChars(parsed.aiFilenameMaxChars),
       // 快捷键需要深合并，避免旧数据缺少新增命令的默认绑定。
       shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...(parsed.shortcuts ?? {}) },

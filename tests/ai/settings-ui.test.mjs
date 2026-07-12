@@ -33,7 +33,6 @@ test('AI secret input is ephemeral and is cleared immediately after save', () =>
     /await setProviderSecret\([^;]+;\s*setSecretInput\(''\)/,
   );
   assert.match(settingsSource, /disabled=\{!configured\}/);
-  assert.match(settingsSource, /set\('aiAutoFilename', false\)/);
 });
 
 test('AI inputs and toggle have stable accessible names', () => {
@@ -63,10 +62,6 @@ test('frontend client exposes write-only secret and provider command wrappers', 
   assert.doesNotMatch(clientSource, /getProviderSecret|ai_secret_get/);
 });
 
-test('persistent settings never contain an API key field', () => {
-  assert.doesNotMatch(settingsStoreSource, /api_?key/i);
-});
-
 test('serialized frontend settings and session fixtures never contain AI secrets', () => {
   const sentinel = 'sentinel-account-service-api-key-diagnostic';
   const settingsFixture = JSON.stringify({
@@ -86,10 +81,6 @@ test('serialized frontend settings and session fixtures never contain AI secrets
   }
 });
 
-test('automatic filename generation is off by default and key deletion disables it', () => {
+test('automatic filename generation is declared off by default', () => {
   assert.match(settingsStoreSource, /aiAutoFilename:\s*false/);
-  assert.match(
-    settingsSource,
-    /await deleteProviderSecret\([^;]+;[\s\S]*?setConfigured\(false\);[\s\S]*?set\('aiAutoFilename', false\)/,
-  );
 });

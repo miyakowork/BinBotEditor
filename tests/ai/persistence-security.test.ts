@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+const sentinel = 'sentinel-account-service-api-key-diagnostic';
+const storage = new Map<string, string>([
+  ['editorSettings', JSON.stringify({ aiAutoFilename: true, aiFilenameMaxChars: 2048, apiKey: sentinel })],
+]);
+
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  },
+});
+
+const { useSettingsStore } = await import('../../src/store/settingsStore.ts');
+const { saveSession } = await import('../../src/store/editorStore.ts');
+
+test('real settings load and update persistence discard legacy secret fields', () => {
+  const loaded = useSettingsStore.getState().settings as Record<string, unknown>;
+  assert.equal(loaded.aiAutoFilename, true);
+  assert.equal(loaded.aiFilenameMaxChars, 2048);
+  assert.equal(loaded.apiKey, undefined);
+
+  useSettingsStore.getState().updateSetting('aiAutoFilename', false);
+  const serialized = storage.get('editorSettings')!;
+  assert.equal(JSON.parse(serialized).aiAutoFilename, false);
+  assert.doesNotMatch(serialized, /apiKey|api_key/);
+  assert.doesNotMatch(serialized, new RegExp(sentinel));
+});
+
+test('real editor saveSession persists only the session projection without secrets', () => {
+  saveSession({
+    tabs: [{
+      id: 'tab-1', name: 'untitled.ts', path: null, language: 'typescript',
+      content: 'export const value = 1', cursorLine: 1, cursorCol: 1,
+      isDirty: true, isMissing: false, apiKey: sentinel,
+    }],
+    activeTabId: 'tab-1', folderPath: '/work', apiKey: sentinel,
+  } as never);
+
+  const serialized = storage.get('editorSession')!;
+  assert.deepEqual(Object.keys(JSON.parse(serialized)).sort(), ['activeTabIndex', 'folderPath', 'tabs']);
+  assert.doesNotMatch(serialized, /apiKey|api_key/);
+  assert.doesNotMatch(serialized, new RegExp(sentinel));
+});

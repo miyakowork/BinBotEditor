@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { Tab, ThemeMode, DirEntry } from '../types';
-import { detectLanguage } from '../utils/languages';
-import { migrateRenamedPath } from '../utils/pathRename';
+import type { Tab, ThemeMode, DirEntry } from '../types.ts';
+import { detectLanguage } from '../utils/languages.ts';
+import { migrateRenamedPath } from '../utils/pathRename.ts';
 
 export interface SearchResultItem {
   file_path: string;

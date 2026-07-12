@@ -30,6 +30,7 @@ import {
   setProviderSecret,
   validateProvider,
 } from '../ai/client';
+import { deleteProviderCredential } from '../ai/providerCredential';
 import type { AiError, AiErrorCode } from '../ai/types';
 import {
   SHORTCUT_DEFS,
@@ -340,9 +341,8 @@ function Settings() {
     if (saving) return;
     setSaving(true);
     try {
-      await deleteProviderSecret(DEEPSEEK_PROVIDER_ID);
+      await deleteProviderCredential(deleteProviderSecret, set, DEEPSEEK_PROVIDER_ID);
       setConfigured(false);
-      set('aiAutoFilename', false);
     } catch (error) {
       window.alert(aiErrorMessage(error));
     } finally {

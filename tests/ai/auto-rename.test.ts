@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createAutoFilenameCoordinator } from '../../src/ai/autoRename.ts';
+import { generateFilenameSuggestion } from '../../src/ai/generateFilename.ts';
 
 type Tab = { id: string; path: string | null; name: string };
 
@@ -120,7 +121,12 @@ test('completion rejection does not reject the completed save', async () => {
 });
 
 test('completion JSON parsing rejection does not reject the completed save', async () => {
-  const h = harness({ generateFilenameSuggestion: async () => { throw new SyntaxError('invalid JSON'); } });
+  const h = harness({
+    generateFilenameSuggestion: (input: Parameters<typeof generateFilenameSuggestion>[0]) =>
+      generateFilenameSuggestion(input, async () => ({
+        content: 'invalid JSON', providerId: 'deepseek', modelId: 'fixture',
+      })),
+  });
   await assert.doesNotReject(h.coordinator.afterSuccessfulSave(h.snapshot));
   assert.equal(h.notices.length, 1);
 });
