@@ -43,3 +43,12 @@ This report is included in the commit titled `feat: add secure AI provider setti
 
 - The static UI contract tests verify source-level security boundaries and wiring; no mounted component test simulates a real OS keyring or Tauri runtime.
 - The existing build warnings listed above are unchanged and outside Task 4 scope.
+
+## Accessibility Follow-up
+
+- Review finding: the AI password and numeric inputs had no accessible name, while `CustomToggle` rendered an unnamed button without switch semantics.
+- RED: expanded `tests/ai/settings-ui.test.mjs`; the focused run failed on missing stable input names, `accessibleLabel`, `role="switch"`, and `aria-checked`.
+- GREEN: added stable AI input IDs/names, optional `inputId`/`ariaLabel` support to `CustomNumberInput`, and optional `accessibleLabel` plus switch semantics to `CustomToggle`. Existing callers remain source-compatible.
+- Final focused result: 6 passed, 0 failed.
+- Final frontend result: 72 `.mjs` tests and 32 TypeScript tests passed, 0 failed.
+- Final TypeScript/Vite production build succeeded; `git diff --check` passed.

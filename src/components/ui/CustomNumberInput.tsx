@@ -7,9 +7,20 @@ interface NumberInputProps {
   max: number;
   step?: number;
   unit?: string;
+  inputId?: string;
+  ariaLabel?: string;
 }
 
-export default function CustomNumberInput({ value, onChange, min, max, step = 1, unit }: NumberInputProps) {
+export default function CustomNumberInput({
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+  unit,
+  inputId,
+  ariaLabel,
+}: NumberInputProps) {
   const [draft, setDraft] = useState(String(value));
 
   useEffect(() => {
@@ -31,6 +42,8 @@ export default function CustomNumberInput({ value, onChange, min, max, step = 1,
   return (
     <div className="flex items-center gap-1">
       <input
+        id={inputId}
+        aria-label={ariaLabel}
         type="number"
         value={draft}
         min={min}

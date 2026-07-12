@@ -12,6 +12,10 @@ const settingsStoreSource = readFileSync(
 );
 const clientUrl = new URL('../../src/ai/client.ts', import.meta.url);
 const clientSource = existsSync(clientUrl) ? readFileSync(clientUrl, 'utf8') : '';
+const toggleSource = readFileSync(
+  new URL('../../src/components/ui/CustomToggle.tsx', import.meta.url),
+  'utf8',
+);
 
 test('settings exposes the AI category and approved privacy controls', () => {
   assert.match(settingsSource, /type Category = [^;]*'ai'/);
@@ -30,6 +34,20 @@ test('AI secret input is ephemeral and is cleared immediately after save', () =>
   );
   assert.match(settingsSource, /disabled=\{!configured\}/);
   assert.match(settingsSource, /set\('aiAutoFilename', false\)/);
+});
+
+test('AI inputs and toggle have stable accessible names', () => {
+  assert.match(settingsSource, /id="deepseek-api-key"/);
+  assert.match(settingsSource, /aria-label="DeepSeek API Key"/);
+  assert.match(settingsSource, /ariaLabel="最大发送字符数"/);
+  assert.match(settingsSource, /accessibleLabel="保存 untitled 文件时自动生成文件名"/);
+});
+
+test('shared toggle exposes switch semantics without breaking existing callers', () => {
+  assert.match(toggleSource, /accessibleLabel\?: string/);
+  assert.match(toggleSource, /role="switch"/);
+  assert.match(toggleSource, /aria-checked=\{checked\}/);
+  assert.match(toggleSource, /aria-label=\{accessibleLabel\}/);
 });
 
 test('frontend client exposes write-only secret and provider command wrappers', () => {

@@ -632,6 +632,8 @@ function Settings() {
               >
                 <div className="flex items-center gap-1.5">
                   <input
+                    id="deepseek-api-key"
+                    aria-label="DeepSeek API Key"
                     type="password"
                     value={secretInput}
                     autoComplete="new-password"
@@ -678,6 +680,7 @@ function Settings() {
                   <CustomToggle
                     checked={settings.aiAutoFilename}
                     onChange={(value) => set('aiAutoFilename', value)}
+                    accessibleLabel="保存 untitled 文件时自动生成文件名"
                   />
                 </fieldset>
               </SettingRow>
@@ -686,6 +689,8 @@ function Settings() {
                 description="限制仅发送文件开头的字符数量（128–16384）"
               >
                 <CustomNumberInput
+                  inputId="ai-filename-max-chars"
+                  ariaLabel="最大发送字符数"
                   min={128}
                   max={16384}
                   step={128}
