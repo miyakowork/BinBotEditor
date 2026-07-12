@@ -1,0 +1,124 @@
+import { conflictCandidate, splitFileName } from './filename.ts';
+
+export interface AutoFilenameSnapshot {
+  tabId: string;
+  path: string | null;
+  name: string;
+  content: string;
+  language: string;
+}
+
+export interface AutoFilenameSettings {
+  enabled: boolean;
+  configured: boolean;
+  providerId: string;
+  maxChars: number;
+}
+
+interface CurrentTab {
+  id: string;
+  path: string | null;
+  name: string;
+}
+
+export interface AutoFilenameDependencies<Tree = unknown> {
+  getSettings(): AutoFilenameSettings | Promise<AutoFilenameSettings>;
+  getTab(tabId: string): CurrentTab | undefined;
+  generateFilenameSuggestion(input: {
+    providerId: string;
+    language: string;
+    currentName: string;
+    content: string;
+    maxChars: number;
+  }): Promise<string>;
+  fileExists(path: string): Promise<boolean>;
+  renamePath(path: string, newName: string): Promise<string>;
+  renameOpenPaths(oldPath: string, newPath: string, renamedDirectory: boolean): void;
+  getOpenedFolder(): string | null;
+  getShowHidden(): boolean;
+  listDirectory(path: string, showHidden: boolean): Promise<Tree>;
+  refreshFolderTree(tree: Tree): void;
+  notify(message: string, error?: unknown): void;
+}
+
+function directoryOf(path: string): string {
+  const separator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+  return separator < 0 ? '' : path.slice(0, separator);
+}
+
+function joinPath(directory: string, name: string): string {
+  const separator = directory.includes('\\') && !directory.includes('/') ? '\\' : '/';
+  return directory ? `${directory}${separator}${name}` : name;
+}
+
+function belongsToFolder(path: string, folder: string): boolean {
+  const normalizedFolder = folder.replace(/[\\/]+$/, '');
+  return path === normalizedFolder || path.startsWith(`${normalizedFolder}/`) || path.startsWith(`${normalizedFolder}\\`);
+}
+
+export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: AutoFilenameDependencies<Tree>) {
+  const inFlight = new Map<string, symbol>();
+
+  const isCurrent = (snapshot: AutoFilenameSnapshot, token: symbol): boolean => {
+    if (!snapshot.path || inFlight.get(`${snapshot.tabId}:${snapshot.path}`) !== token) return false;
+    const tab = dependencies.getTab(snapshot.tabId);
+    return Boolean(
+      tab
+      && tab.id === snapshot.tabId
+      && tab.path === snapshot.path
+      && splitFileName(tab.name).base === 'untitled'
+    );
+  };
+
+  return {
+    async afterSuccessfulSave(snapshot: AutoFilenameSnapshot): Promise<void> {
+      if (!snapshot.path || splitFileName(snapshot.name).base !== 'untitled') return;
+
+      const key = `${snapshot.tabId}:${snapshot.path}`;
+      if (inFlight.has(key)) return;
+      const token = Symbol(key);
+      inFlight.set(key, token);
+      let renamed = false;
+
+      try {
+        const settings = await dependencies.getSettings();
+        if (!settings.enabled || !settings.configured) return;
+        const suggestedName = await dependencies.generateFilenameSuggestion({
+          providerId: settings.providerId,
+          language: snapshot.language,
+          currentName: snapshot.name,
+          content: snapshot.content,
+          maxChars: settings.maxChars,
+        });
+        if (!isCurrent(snapshot, token)) return;
+
+        const directory = directoryOf(snapshot.path);
+        let attempt = 1;
+        let candidate = conflictCandidate(suggestedName, attempt);
+        while (await dependencies.fileExists(joinPath(directory, candidate))) {
+          if (!isCurrent(snapshot, token)) return;
+          candidate = conflictCandidate(suggestedName, ++attempt);
+        }
+        if (!isCurrent(snapshot, token)) return;
+
+        const newPath = await dependencies.renamePath(snapshot.path, candidate);
+        renamed = true;
+        dependencies.renameOpenPaths(snapshot.path, newPath, false);
+
+        const folder = dependencies.getOpenedFolder();
+        if (folder && belongsToFolder(newPath, folder)) {
+          const tree = await dependencies.listDirectory(folder, dependencies.getShowHidden());
+          dependencies.refreshFolderTree(tree);
+        }
+      } catch (error) {
+        if (renamed) {
+          dependencies.notify('文件已自动重命名，但文件树刷新失败', error);
+        } else if (isCurrent(snapshot, token)) {
+          dependencies.notify('自动生成文件名失败', error);
+        }
+      } finally {
+        if (inFlight.get(key) === token) inFlight.delete(key);
+      }
+    },
+  };
+}

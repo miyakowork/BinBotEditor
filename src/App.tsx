@@ -21,7 +21,11 @@ import {
   listDirectory,
   ensureDefaultFolder,
   fileExists,
+  renamePath,
 } from './utils/fileOps';
+import { generateFilenameSuggestion } from './ai/generateFilename';
+import { isProviderConfigured } from './ai/client';
+import { createAutoFilenameCoordinator } from './ai/autoRename';
 import TabBar from './components/TabBar';
 import Toolbar from './components/Toolbar';
 import Editor from './components/Editor';
@@ -68,6 +72,8 @@ function App() {
   const addTab = useEditorStore((s) => s.addTab);
   const closeTab = useEditorStore((s) => s.closeTab);
   const markSaved = useEditorStore((s) => s.markSaved);
+  const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
+  const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
   const openFolderState = useEditorStore((s) => s.openFolder);
   const folderPath = useEditorStore((s) => s.folderPath);
   const folderTree = useEditorStore((s) => s.folderTree);
@@ -100,6 +106,33 @@ function App() {
   const isResizing = useRef(false);
   const isFocusSyncing = useRef(false);
   const pasteSaveInProgress = useRef(false);
+  const autoFilenameCoordinator = useRef<ReturnType<typeof createAutoFilenameCoordinator> | null>(null);
+  if (!autoFilenameCoordinator.current) {
+    autoFilenameCoordinator.current = createAutoFilenameCoordinator({
+      getSettings: async () => {
+        const settings = useSettingsStore.getState().settings;
+        return {
+          enabled: settings.aiAutoFilename,
+          configured: await isProviderConfigured('deepseek'),
+          providerId: 'deepseek',
+          maxChars: settings.aiFilenameMaxChars,
+        };
+      },
+      getTab: (tabId) => useEditorStore.getState().tabs.find((tab) => tab.id === tabId),
+      generateFilenameSuggestion,
+      fileExists,
+      renamePath,
+      renameOpenPaths,
+      getOpenedFolder: () => useEditorStore.getState().folderPath,
+      getShowHidden: () => useSettingsStore.getState().settings.showHidden,
+      listDirectory,
+      refreshFolderTree,
+      notify: (text, error) => {
+        console.error(text, error);
+        void message(text, { kind: 'warning' });
+      },
+    });
+  }
 
   // 新建文件弹框
   const [newFileOpen, setNewFileOpen] = useState(false);
@@ -391,6 +424,13 @@ function App() {
       if (t && t.isDirty && t.path && !t.isMissing) {
         await saveFile(t.path, t.content);
         markSaved(t.id);
+        void autoFilenameCoordinator.current?.afterSuccessfulSave({
+          tabId: t.id,
+          path: t.path,
+          name: t.name,
+          content: t.content,
+          language: t.language,
+        });
       }
     }, delay);
     return () => clearTimeout(timer);
@@ -490,6 +530,13 @@ function App() {
     if (tab.path) {
       await saveFile(tab.path, tab.content);
       markSaved(tab.id);
+      void autoFilenameCoordinator.current?.afterSuccessfulSave({
+        tabId: tab.id,
+        path: tab.path,
+        name: tab.name,
+        content: tab.content,
+        language: tab.language,
+      });
     } else {
       await handleSaveAs();
     }
@@ -502,6 +549,13 @@ function App() {
     if (!path) return;
     await saveFile(path, tab.content);
     markSaved(tab.id, path);
+    void autoFilenameCoordinator.current?.afterSuccessfulSave({
+      tabId: tab.id,
+      path,
+      name: path.split(/[\\/]/).pop() || tab.name,
+      content: tab.content,
+      language: detectLanguage(path, tab.content),
+    });
   };
 
   const handleCloseTab = () => {
