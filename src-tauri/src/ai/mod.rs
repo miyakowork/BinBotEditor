@@ -8,7 +8,9 @@ pub(crate) use secrets::AiState;
 
 pub(crate) fn build_ai_service() -> Result<AiService, types::AiError> {
     let deepseek = std::sync::Arc::new(deepseek::DeepSeekProvider::new()?);
-    Ok(AiService::builder().register("deepseek", deepseek).build())
+    Ok(AiService::builder()
+        .register(deepseek::DEEPSEEK_PROVIDER_ID, deepseek)
+        .build())
 }
 
 #[cfg(test)]
@@ -59,6 +61,7 @@ mod secret_tests {
 
     struct CapturingProvider {
         api_key: Mutex<Option<String>>,
+        calls: std::sync::atomic::AtomicUsize,
     }
 
     #[async_trait]
@@ -68,6 +71,7 @@ mod secret_tests {
             _request: &AiRequest,
             api_key: &str,
         ) -> Result<AiResponse, AiError> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             *self.api_key.lock().unwrap() = Some(api_key.to_owned());
             Ok(AiResponse {
                 content: "ok".into(),
@@ -115,6 +119,7 @@ mod secret_tests {
         store.set("deepseek", "stored-fixture").unwrap();
         let provider = Arc::new(CapturingProvider {
             api_key: Mutex::new(None),
+            calls: std::sync::atomic::AtomicUsize::new(0),
         });
         let service = AiService::builder()
             .register("deepseek", provider.clone())
@@ -127,6 +132,44 @@ mod secret_tests {
             provider.api_key.lock().unwrap().as_deref(),
             Some("stored-fixture")
         );
+    }
+
+    #[test]
+    fn rejects_oversized_public_requests_before_provider_access() {
+        let store = Arc::new(FakeSecretStore::default());
+        store.set("deepseek", "stored-fixture").unwrap();
+        let provider = Arc::new(CapturingProvider {
+            api_key: Mutex::new(None),
+            calls: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let service = AiService::builder().register("deepseek", provider.clone()).build();
+        let state = AiState::new(service, store);
+        let mut oversized = request();
+        oversized.user_content = "界".repeat(16_385);
+
+        let error = tauri::async_runtime::block_on(state.complete("deepseek", &oversized)).unwrap_err();
+        assert_eq!(error.code, AiErrorCode::InvalidResponse);
+        assert_eq!(provider.calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn rejects_prompt_and_token_bounds_before_provider_access() {
+        let store = Arc::new(FakeSecretStore::default());
+        store.set("deepseek", "stored-fixture").unwrap();
+        let provider = Arc::new(CapturingProvider {
+            api_key: Mutex::new(None),
+            calls: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let service = AiService::builder().register("deepseek", provider.clone()).build();
+        let state = AiState::new(service, store);
+        for invalid in [
+            AiRequest { system_prompt: "s".repeat(4_097), ..request() },
+            AiRequest { max_output_tokens: 129, ..request() },
+            AiRequest { max_output_tokens: 0, ..request() },
+        ] {
+            assert_eq!(tauri::async_runtime::block_on(state.complete("deepseek", &invalid)).unwrap_err().code, AiErrorCode::InvalidResponse);
+        }
+        assert_eq!(provider.calls.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 
     #[test]

@@ -26,6 +26,8 @@ import {
 import { generateFilenameSuggestion } from './ai/generateFilename';
 import { isProviderConfigured } from './ai/client';
 import { createAutoFilenameCoordinator } from './ai/autoRename';
+import { pathMutationCoordinator } from './ai/pathMutationCoordinator';
+import { DEEPSEEK_PROVIDER_ID } from './ai/providers';
 import TabBar from './components/TabBar';
 import Toolbar from './components/Toolbar';
 import Editor from './components/Editor';
@@ -109,22 +111,23 @@ function App() {
   const autoFilenameCoordinator = useRef<ReturnType<typeof createAutoFilenameCoordinator> | null>(null);
   if (!autoFilenameCoordinator.current) {
     autoFilenameCoordinator.current = createAutoFilenameCoordinator({
+      pathMutations: pathMutationCoordinator,
       getSettings: async () => {
         const { aiAutoFilename } = useSettingsStore.getState().settings;
         if (!aiAutoFilename) {
           return {
             enabled: false,
             configured: false,
-            providerId: 'deepseek',
+            providerId: DEEPSEEK_PROVIDER_ID,
             maxChars: useSettingsStore.getState().settings.aiFilenameMaxChars,
           };
         }
-        const configured = await isProviderConfigured('deepseek');
+        const configured = await isProviderConfigured(DEEPSEEK_PROVIDER_ID);
         const settings = useSettingsStore.getState().settings;
         return {
           enabled: settings.aiAutoFilename,
           configured,
-          providerId: 'deepseek',
+          providerId: DEEPSEEK_PROVIDER_ID,
           maxChars: settings.aiFilenameMaxChars,
         };
       },
@@ -256,7 +259,7 @@ function App() {
         const path = await pickFileToSave(detected.defaultName);
         if (!path) return;
 
-        await saveFile(path, text);
+        await pathMutationCoordinator.write(path, text, saveFile);
         const fileData = await openFile(path);
         addTab(fileData);
 
@@ -432,7 +435,7 @@ function App() {
     const timer = setTimeout(async () => {
       const t = useEditorStore.getState().getActiveTab();
       if (t && t.isDirty && t.path && !t.isMissing) {
-        await saveFile(t.path, t.content);
+        await pathMutationCoordinator.write(t.path, t.content, saveFile);
         const current = useEditorStore.getState().tabs.find((tab) => tab.id === t.id);
         if (!current || current.path !== t.path || current.content !== t.content) return;
         markSaved(t.id);
@@ -540,7 +543,7 @@ function App() {
     const tab = useEditorStore.getState().getActiveTab();
     if (!tab) return;
     if (tab.path) {
-      await saveFile(tab.path, tab.content);
+      await pathMutationCoordinator.write(tab.path, tab.content, saveFile);
       markSaved(tab.id);
       void autoFilenameCoordinator.current?.afterSuccessfulSave({
         tabId: tab.id,
@@ -559,7 +562,7 @@ function App() {
     if (!tab) return;
     const path = await pickFileToSave(tab.name);
     if (!path) return;
-    await saveFile(path, tab.content);
+    await pathMutationCoordinator.write(path, tab.content, saveFile);
     markSaved(tab.id, path);
     void autoFilenameCoordinator.current?.afterSuccessfulSave({
       tabId: tab.id,

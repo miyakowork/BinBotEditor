@@ -17,7 +17,7 @@ test('auto-save marks and names only the exact tab content and path written to d
   const start = appSource.indexOf('// 自动保存：');
   const end = appSource.indexOf('// ---- Menu action handlers ----', start);
   const body = appSource.slice(start, end);
-  assert.match(body, /await saveFile\(t\.path, t\.content\)[\s\S]*?useEditorStore\.getState\(\)\.tabs\.find[\s\S]*?current\.path !== t\.path[\s\S]*?current\.content !== t\.content[\s\S]*?markSaved\(t\.id\)[\s\S]*?afterSuccessfulSave/);
+  assert.match(body, /await pathMutationCoordinator\.write\(t\.path, t\.content, saveFile\)[\s\S]*?useEditorStore\.getState\(\)\.tabs\.find[\s\S]*?current\.path !== t\.path[\s\S]*?current\.content !== t\.content[\s\S]*?markSaved\(t\.id\)[\s\S]*?afterSuccessfulSave/);
 });
 
 test('Save As derives a Windows basename that can trigger automatic naming', () => {

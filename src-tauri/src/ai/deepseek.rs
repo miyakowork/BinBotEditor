@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use super::provider::AiProvider;
 use super::types::{AiError, AiErrorCode, AiRequest, AiResponse, AiResponseFormat, AiUsage};
 
+pub(crate) const DEEPSEEK_PROVIDER_ID: &str = "deepseek";
 const DEEPSEEK_CONFIG: DeepSeekConfig = DeepSeekConfig {
     provider_id: "deepseek",
     base_url: "https://api.deepseek.com",

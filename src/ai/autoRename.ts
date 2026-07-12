@@ -1,4 +1,5 @@
 import { conflictCandidate, splitFileName } from './filename.ts';
+import { createPathMutationCoordinator } from './pathMutationCoordinator.ts';
 
 export interface AutoFilenameSnapshot {
   tabId: string;
@@ -22,6 +23,7 @@ interface CurrentTab {
 }
 
 export interface AutoFilenameDependencies<Tree = unknown> {
+  pathMutations?: ReturnType<typeof createPathMutationCoordinator>;
   getSettings(): AutoFilenameSettings | Promise<AutoFilenameSettings>;
   getTab(tabId: string): CurrentTab | undefined;
   generateFilenameSuggestion(input: {
@@ -58,6 +60,7 @@ function belongsToFolder(path: string, folder: string): boolean {
 
 export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: AutoFilenameDependencies<Tree>) {
   const inFlight = new Map<string, symbol>();
+  const pathMutations = dependencies.pathMutations ?? createPathMutationCoordinator();
 
   const isCurrent = (snapshot: AutoFilenameSnapshot, token: symbol): boolean => {
     if (!snapshot.path || inFlight.get(`${snapshot.tabId}:${snapshot.path}`) !== token) return false;
@@ -101,7 +104,10 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
         }
         if (!isCurrent(snapshot, token)) return;
 
-        const newPath = await dependencies.renamePath(snapshot.path, candidate);
+        const newPath = await pathMutations.rename(
+          snapshot.path,
+          (currentPath) => dependencies.renamePath(currentPath, candidate),
+        );
         renamed = true;
         dependencies.renameOpenPaths(snapshot.path, newPath, false);
 

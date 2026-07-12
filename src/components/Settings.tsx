@@ -32,6 +32,7 @@ import {
 } from '../ai/client';
 import { deleteProviderCredential } from '../ai/providerCredential';
 import type { AiError, AiErrorCode } from '../ai/types';
+import { DEEPSEEK_PROVIDER_ID } from '../ai/providers';
 import {
   SHORTCUT_DEFS,
   EDITOR_BUILTIN_SHORTCUTS,
@@ -76,8 +77,6 @@ const UI_DEFAULT_FONT = {
   label: '系统默认',
   value: '-apple-system, BlinkMacSystemFont, sans-serif',
 };
-
-const DEEPSEEK_PROVIDER_ID = 'deepseek';
 
 const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   not_configured: '请先保存 API Key',
@@ -217,11 +216,12 @@ function Settings() {
   const resetShortcut = useSettingsStore((s) => s.resetShortcut);
   const resetAllShortcuts = useSettingsStore((s) => s.resetAllShortcuts);
   const closeSettings = useSettingsStore((s) => s.closeSettings);
+  const initialCategory = useSettingsStore((s) => s.initialCategory);
   const theme = useEditorStore((s) => s.theme);
   const toggleTheme = useEditorStore((s) => s.toggleTheme);
   const openFolder = useEditorStore((s) => s.openFolder);
 
-  const [category, setCategory] = useState<Category>('editor');
+  const [category, setCategory] = useState<Category>(initialCategory ?? 'editor');
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
   const [fontsLoading, setFontsLoading] = useState(true);
   const [configured, setConfigured] = useState(false);

@@ -124,11 +124,29 @@ impl AiState {
         request: &AiRequest,
     ) -> Result<AiResponse, AiError> {
         self.ensure_provider(provider_id)?;
+        validate_public_request(request)?;
         let api_key = self.secrets.get_for_provider(provider_id)?;
         self.service
             .complete_with_key(provider_id, request, &api_key)
             .await
     }
+}
+
+const MAX_FILENAME_CONTENT_CHARS: usize = 16_384;
+const MAX_FILENAME_SYSTEM_PROMPT_CHARS: usize = 4_096;
+const MAX_FILENAME_OUTPUT_TOKENS: u32 = 128;
+
+fn validate_public_request(request: &AiRequest) -> Result<(), AiError> {
+    let valid = match request.capability {
+        AiCapability::FilenameGeneration => {
+            request.user_content.chars().count() <= MAX_FILENAME_CONTENT_CHARS
+                && request.system_prompt.chars().count() <= MAX_FILENAME_SYSTEM_PROMPT_CHARS
+                && !request.system_prompt.trim().is_empty()
+                && (1..=MAX_FILENAME_OUTPUT_TOKENS).contains(&request.max_output_tokens)
+                && request.response_format == AiResponseFormat::JsonObject
+        }
+    };
+    if valid { Ok(()) } else { Err(AiError::new(AiErrorCode::InvalidResponse, "Invalid AI request")) }
 }
 
 fn provider_not_found(provider_id: &str) -> AiError {

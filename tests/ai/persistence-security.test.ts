@@ -54,6 +54,16 @@ test('real settings load immediately scrubs every legacy secret spelling at rest
   }
 });
 
+test('only literal true enables automatic filename generation and unsafe values migrate immediately', async () => {
+  for (const [index, value] of ['false', null, 1, 0, {}, []].entries()) {
+    storage.clear();
+    storage.set('editorSettings', JSON.stringify({ aiAutoFilename: value }));
+    const { useSettingsStore } = await loadIsolatedSettingsStore(`unsafe-auto-${index}`);
+    assert.equal(useSettingsStore.getState().settings.aiAutoFilename, false);
+    assert.equal(JSON.parse(storage.get('editorSettings')!).aiAutoFilename, false);
+  }
+});
+
 test('real editor saveSession persists only the session projection without secrets', () => {
   saveSession({
     tabs: [{

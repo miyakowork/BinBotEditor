@@ -43,7 +43,8 @@ interface SettingsState {
   resetShortcut: (id: string) => void;
   resetAllShortcuts: () => void;
   isOpen: boolean;
-  openSettings: () => void;
+  initialCategory: 'ai' | null;
+  openSettings: (category?: 'ai') => void;
   closeSettings: () => void;
 }
 
@@ -85,12 +86,14 @@ function loadSettings(): EditorSettings {
       ...DEFAULT_SETTINGS,
       ...safeParsed,
       aiFilenameMaxChars: clampFilenameMaxChars(parsed.aiFilenameMaxChars),
+      aiAutoFilename: parsed.aiAutoFilename === true,
       // 快捷键需要深合并，避免旧数据缺少新增命令的默认绑定。
       shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...(parsed.shortcuts ?? {}) },
     };
     if (
       Object.prototype.hasOwnProperty.call(parsed, 'apiKey')
       || Object.prototype.hasOwnProperty.call(parsed, 'api_key')
+      || parsed.aiAutoFilename !== settings.aiAutoFilename
     ) {
       persistSettings(settings);
     }
@@ -112,6 +115,7 @@ function persistSettings(settings: EditorSettings) {
 export const useSettingsStore = create<SettingsState>((set) => ({
   settings: loadSettings(),
   isOpen: false,
+  initialCategory: null,
 
   updateSetting: (key, value) => {
     set((state) => {
@@ -152,6 +156,6 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     });
   },
 
-  openSettings: () => set({ isOpen: true }),
-  closeSettings: () => set({ isOpen: false }),
+  openSettings: (category) => set({ isOpen: true, initialCategory: category ?? null }),
+  closeSettings: () => set({ isOpen: false, initialCategory: null }),
 }));

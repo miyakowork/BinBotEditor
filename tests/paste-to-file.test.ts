@@ -89,7 +89,7 @@ test('App handles supported plain-text paste through the native save flow', () =
   assert.match(appSource, /window\.removeEventListener\('paste',\s*handlePaste\)/);
   assert.match(appSource, /event\.clipboardData\?\.getData\('text\/plain'\)/);
   assert.match(appSource, /pickFileToSave\(detected\.defaultName\)/);
-  assert.match(appSource, /saveFile\(path,\s*text\)/);
+  assert.match(appSource, /pathMutationCoordinator\.write\(path,\s*text,\s*saveFile\)/);
   assert.match(appSource, /openFile\(path\)/);
   assert.match(appSource, /addTab\(fileData\)/);
 });

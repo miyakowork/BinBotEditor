@@ -36,6 +36,7 @@ import { lintKeymap } from '@codemirror/lint';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { DEEPSEEK_PROVIDER_ID } from '../ai/providers';
 import { getLanguageSupport, loadLanguage } from '../utils/languages';
 import { markdownLivePreview } from '../utils/markdownLivePreview';
 import { markdownInput } from '../editor/markdownInput';
@@ -147,6 +148,7 @@ function Editor() {
   const mdLivePreview = useSettingsStore((s) => s.settings.markdownLivePreview);
   const aiFilenameMaxChars = useSettingsStore((s) => s.settings.aiFilenameMaxChars);
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
+  const openSettings = useSettingsStore((s) => s.openSettings);
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
 
@@ -182,6 +184,7 @@ function Editor() {
     tone: 'error' | 'warning';
     message: string;
     retryTreeRefresh?: boolean;
+    actionLabel?: string;
   } | null>(null);
   const [jsonToolStatus, setJsonToolStatus] = useState<JsonToolStatus>(null);
   const formatRequestId = useRef(0);
@@ -574,7 +577,7 @@ function Editor() {
     setFilenameNotice(null);
     try {
       const suggestion = await generateFilenameSuggestion({
-        providerId: 'deepseek',
+        providerId: DEEPSEEK_PROVIDER_ID,
         language: tab.language,
         currentName: tab.name,
         content: view.state.doc.toString(),
@@ -603,7 +606,12 @@ function Editor() {
         path: currentTab?.path ?? null,
       };
       if (!currentTab || !isAiFilenameResultCurrent(start, current)) return;
-      setFilenameNotice({ tone: 'error', message: aiFilenameErrorMessage(error) });
+      const notConfigured = (error as { code?: string } | null)?.code === 'not_configured';
+      setFilenameNotice({
+        tone: 'error',
+        message: aiFilenameErrorMessage(error),
+        actionLabel: notConfigured ? '前往 AI 设置' : undefined,
+      });
     } finally {
       if (filenameRequestId.current === requestId) setIsGeneratingFilename(false);
     }
@@ -703,6 +711,16 @@ function Editor() {
                 className="font-medium underline underline-offset-2 hover:no-underline"
               >
                 重新刷新文件树
+              </button>
+            )}
+            {filenameNotice.actionLabel && (
+              <button
+                type="button"
+                aria-label={filenameNotice.actionLabel}
+                onClick={() => openSettings('ai')}
+                className="font-medium underline underline-offset-2 hover:no-underline"
+              >
+                {filenameNotice.actionLabel}
               </button>
             )}
             <button

@@ -97,7 +97,7 @@ function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
         </Tooltip>
         <Tooltip content="设置">
           <FocusSafeButton
-            onClick={openSettings}
+            onClick={() => openSettings()}
             className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
           >
             <Settings className="w-3.5 h-3.5" />

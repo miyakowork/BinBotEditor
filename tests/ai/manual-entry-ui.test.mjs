@@ -32,8 +32,14 @@ test('provider-specific URL and model details stay out of filename prompt code',
 });
 
 test('generation failures are shown through a persistent safe status instead of console only', () => {
-  assert.match(editorSource, /setFilenameNotice\(\{ tone: 'error', message: aiFilenameErrorMessage\(error\) \}\)/);
+  assert.match(editorSource, /setFilenameNotice\(\{[\s\S]*?tone: 'error',[\s\S]*?message: aiFilenameErrorMessage\(error\)/);
   assert.match(editorSource, /role="status"[\s\S]*?filenameNotice\.message/);
+});
+
+test('not configured error exposes an accessible action that opens AI settings', () => {
+  assert.match(editorSource, /前往 AI 设置/);
+  assert.match(editorSource, /openSettings\('ai'\)/);
+  assert.match(editorSource, /aria-label=\{filenameNotice\.actionLabel\}/);
 });
 
 test('stale generation failures cannot show a notice on a changed tab or path', () => {
@@ -43,7 +49,7 @@ test('stale generation failures cannot show a notice on a changed tab or path', 
   );
   assert.match(
     generationHandler,
-    /catch \(error\) \{[\s\S]*?const current: AiFilenameRequestSnapshot[\s\S]*?isAiFilenameResultCurrent\(start, current\)[\s\S]*?setFilenameNotice\(\{ tone: 'error'/,
+    /catch \(error\) \{[\s\S]*?const current: AiFilenameRequestSnapshot[\s\S]*?isAiFilenameResultCurrent\(start, current\)[\s\S]*?setFilenameNotice\(\{[\s\S]*?tone: 'error'/,
   );
 });
 
