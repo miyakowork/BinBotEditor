@@ -127,7 +127,7 @@ test('serializes a directory rename with a descendant write', async () => {
   const started = deferred<void>(); const finish = deferred<void>(); const events: string[] = [];
   const rename = coordinator.rename('/work/dir', '/work/moved', async (_source, destination) => {
     events.push('rename:start'); started.resolve(); await finish.promise; events.push('rename:end'); return destination;
-  });
+  }, { isDirectory: true });
   await started.promise;
   const write = coordinator.write('/work/dir/file.ts', 'latest', async () => { events.push('write'); });
   await Promise.resolve();
@@ -148,7 +148,7 @@ test('migrates queued descendant lineages after a successful directory rename', 
   const started = deferred<void>(); const finish = deferred<void>();
   const rename = coordinator.rename('/work/dir', '/work/moved', async (_source, destination) => {
     started.resolve(); await finish.promise; return destination;
-  });
+  }, { isDirectory: true });
   await started.promise;
   const paths: string[] = [];
   const child = coordinator.write('/work/dir/nested/file.ts', 'child', async (path) => { paths.push(path); });
@@ -163,7 +163,7 @@ test('migrates Windows descendant lineages without matching sibling prefixes', a
   const started = deferred<void>(); const finish = deferred<void>();
   const rename = coordinator.rename('C:\\work\\dir', 'C:\\work\\moved', async (_source, destination) => {
     started.resolve(); await finish.promise; return destination;
-  });
+  }, { isDirectory: true });
   await started.promise;
   const paths: string[] = [];
   const child = coordinator.write('C:\\work\\dir\\nested\\file.ts', 'child', async (path) => { paths.push(path); });
@@ -178,7 +178,7 @@ test('does not migrate descendants when the directory rename fails', async () =>
   const started = deferred<void>(); const finish = deferred<void>();
   const rename = coordinator.rename('/work/dir', '/work/moved', async () => {
     started.resolve(); await finish.promise; throw new Error('denied');
-  });
+  }, { isDirectory: true });
   await started.promise;
   const paths: string[] = [];
   const child = coordinator.write('/work/dir/file.ts', 'child', async (path) => { paths.push(path); });
@@ -277,11 +277,101 @@ test('releases a failed delete so later explicit work can proceed', async () => 
 test('retires migrated descendant aliases so a reused old child path stays independent', async () => {
   const coordinator = createPathMutationCoordinator();
   const started = deferred<void>(); const finish = deferred<void>(); const paths: string[] = [];
-  const rename = coordinator.rename('/work/dir', '/work/moved', async (_source, destination) => { started.resolve(); await finish.promise; return destination; });
+  const rename = coordinator.rename('/work/dir', '/work/moved', async (_source, destination) => { started.resolve(); await finish.promise; return destination; }, { isDirectory: true });
   await started.promise;
   const queued = coordinator.write('/work/dir/file.ts', 'queued', async (path) => { paths.push(path); });
   finish.resolve();
   await Promise.all([rename, queued]);
   await coordinator.write('/work/dir/file.ts', 'reused', async (path) => { paths.push(path); });
   assert.deepEqual(paths, ['/work/moved/file.ts', '/work/dir/file.ts']);
+});
+
+for (const [label, root, child] of [
+  ['Unix', '/work/moved', '/work/moved/child.ts'],
+  ['Windows', 'C:\\work\\moved', 'C:\\work\\moved\\child.ts'],
+] as const) {
+  test(`${label} directory destination reservation rejects a later descendant write before rename reaches disk`, async () => {
+    const coordinator = createPathMutationCoordinator();
+    const blockerStarted = deferred<void>(); const finishBlocker = deferred<void>();
+    const blocker = coordinator.write('/unrelated/blocker', '', async () => { blockerStarted.resolve(); await finishBlocker.promise; });
+    await blockerStarted.promise;
+    let renamed = false;
+    const rename = coordinator.rename(root.replace(/moved$/, 'dir'), root, async () => { renamed = true; return root; }, { isDirectory: true });
+    const write = coordinator.write(child, 'independent', async () => undefined);
+    finishBlocker.resolve();
+    await blocker;
+    await assert.rejects(rename, /destination.*active/i);
+    await write;
+    assert.equal(renamed, false);
+  });
+}
+
+test('directory destination reservation rejects later descendant create and rename destinations', async () => {
+  for (const operation of ['create', 'rename'] as const) {
+    const coordinator = createPathMutationCoordinator();
+    const blockerStarted = deferred<void>(); const finishBlocker = deferred<void>();
+    const blocker = coordinator.write('/blocker', '', async () => { blockerStarted.resolve(); await finishBlocker.promise; });
+    await blockerStarted.promise;
+    let directoryRenamed = false;
+    const directoryRename = coordinator.rename('/work/dir', '/work/moved', async () => { directoryRenamed = true; return '/work/moved'; }, { isDirectory: true });
+    const descendant = operation === 'create'
+      ? coordinator.create('/work/moved/child.ts', async () => undefined)
+      : coordinator.rename('/outside/child.ts', '/work/moved/child.ts', async (_source, destination) => destination);
+    finishBlocker.resolve();
+    await blocker;
+    await assert.rejects(directoryRename, /destination.*active/i);
+    await descendant;
+    assert.equal(directoryRenamed, false);
+  }
+});
+
+test('later directory rename rejects an already active destination descendant without corrupting its mapping', async () => {
+  const coordinator = createPathMutationCoordinator();
+  const writeStarted = deferred<void>(); const finishWrite = deferred<void>();
+  const paths: string[] = [];
+  const write = coordinator.write('/work/moved/child.ts', 'active', async (path) => {
+    paths.push(path); writeStarted.resolve(); await finishWrite.promise;
+  });
+  await writeStarted.promise;
+  let renamed = false;
+  const rename = coordinator.rename('/work/dir', '/work/moved', async () => { renamed = true; return '/work/moved'; }, { isDirectory: true });
+  finishWrite.resolve();
+  await write;
+  await assert.rejects(rename, /destination.*active/i);
+  await coordinator.write('/work/moved/child.ts', 'later', async (path) => { paths.push(path); });
+  assert.equal(renamed, false);
+  assert.deepEqual(paths, ['/work/moved/child.ts', '/work/moved/child.ts']);
+});
+
+test('later directory rename rejects already enqueued descendant create and rename reservations', async () => {
+  for (const operation of ['create', 'rename'] as const) {
+    const coordinator = createPathMutationCoordinator();
+    const blockerStarted = deferred<void>(); const finishBlocker = deferred<void>();
+    const blocker = coordinator.write('/blocker', '', async () => { blockerStarted.resolve(); await finishBlocker.promise; });
+    await blockerStarted.promise;
+    const descendant = operation === 'create'
+      ? coordinator.create('/work/moved/child.ts', async () => undefined)
+      : coordinator.rename('/outside/child.ts', '/work/moved/child.ts', async (_source, destination) => destination);
+    let directoryRenamed = false;
+    const directoryRename = coordinator.rename('/work/dir', '/work/moved', async () => { directoryRenamed = true; return '/work/moved'; }, { isDirectory: true });
+    finishBlocker.resolve();
+    await Promise.all([blocker, descendant]);
+    await assert.rejects(directoryRename, /destination.*active/i);
+    assert.equal(directoryRenamed, false);
+  }
+});
+
+test('directory reservation uses path boundaries and releases after conflict', async () => {
+  const coordinator = createPathMutationCoordinator();
+  const blockerStarted = deferred<void>(); const finishBlocker = deferred<void>();
+  const blocker = coordinator.write('/blocker', '', async () => { blockerStarted.resolve(); await finishBlocker.promise; });
+  await blockerStarted.promise;
+  const rename = coordinator.rename('/work/dir', '/work/moved', async (_source, destination) => destination, { isDirectory: true });
+  const sibling = coordinator.write('/work/movedElsewhere/child.ts', '', async () => undefined);
+  const conflict = coordinator.create('/work/moved/child.ts', async () => undefined);
+  finishBlocker.resolve();
+  await blocker;
+  await assert.rejects(rename, /destination.*active/i);
+  await Promise.all([sibling, conflict]);
+  await coordinator.write('/work/moved/new.ts', '', async () => undefined);
 });

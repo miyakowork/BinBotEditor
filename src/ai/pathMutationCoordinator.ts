@@ -10,6 +10,9 @@ export function createPathMutationCoordinator() {
     paths: Set<string>;
   }
   interface DestinationReservation {
+    path: string;
+    subtree: boolean;
+    kind: 'create' | 'rename';
     lineage?: Lineage;
     conflicted: boolean;
   }
@@ -19,29 +22,45 @@ export function createPathMutationCoordinator() {
   }
 
   const activePaths = new Map<string, Lineage>();
-  const destinations = new Map<string, DestinationReservation>();
+  const destinations = new Set<DestinationReservation>();
   const deletes = new Set<DeleteReservation>();
   let diskTail = Promise.resolve();
 
+  const pathKey = (path: string) => path.replace(/\\/g, '/');
+
   const acquire = (path: string): Lineage => {
-    const active = activePaths.get(path);
+    const active = activePaths.get(pathKey(path));
     if (active) {
       active.pending++;
       return active;
     }
     const lineage: Lineage = { currentPath: path, pending: 1, paths: new Set([path]) };
-    activePaths.set(path, lineage);
+    activePaths.set(pathKey(path), lineage);
     return lineage;
   };
 
   const bind = (lineage: Lineage, path: string) => {
     lineage.paths.add(path);
-    activePaths.set(path, lineage);
+    activePaths.set(pathKey(path), lineage);
   };
 
-  const isSameOrDescendant = (path: string, ancestor: string) => (
-    path === ancestor
-    || (path.startsWith(ancestor) && (path[ancestor.length] === '/' || path[ancestor.length] === '\\'))
+  const isSameOrDescendant = (path: string, ancestor: string) => {
+    const candidate = pathKey(path);
+    const root = pathKey(ancestor);
+    return candidate === root || candidate.startsWith(`${root}/`);
+  };
+
+  const overlapsReservation = (reservation: DestinationReservation, path: string, subtree: boolean) => (
+    (reservation.subtree && isSameOrDescendant(path, reservation.path))
+    || (subtree && isSameOrDescendant(reservation.path, path))
+    || pathKey(reservation.path) === pathKey(path)
+  );
+
+  const activeDestinationConflict = (path: string, subtree: boolean, lineage?: Lineage) => (
+    [...activePaths.entries()].some(([activePath, activeLineage]) => (
+      activeLineage !== lineage
+      && (subtree ? isSameOrDescendant(activePath, path) : pathKey(activePath) === pathKey(path))
+    ))
   );
 
   const pendingDeleteFor = (path: string) => (
@@ -64,7 +83,8 @@ export function createPathMutationCoordinator() {
     lineage.pending--;
     if (lineage.pending !== 0) return;
     for (const knownPath of lineage.paths) {
-      if (activePaths.get(knownPath) === lineage) activePaths.delete(knownPath);
+      const key = pathKey(knownPath);
+      if (activePaths.get(key) === lineage) activePaths.delete(key);
     }
   };
 
@@ -84,8 +104,9 @@ export function createPathMutationCoordinator() {
   return {
     write<T>(path: string, content: string, writer: (resolvedPath: string, content: string) => Promise<T>) {
       const blockedByDelete = pendingDeleteFor(path);
-      const destination = destinations.get(path);
-      if (destination) destination.conflicted = true;
+      for (const destination of destinations) {
+        if (overlapsReservation(destination, path, false)) destination.conflicted = true;
+      }
       const lineage = acquire(path);
       return exclusiveDiskMutation(() => {
         if (blockedByDelete) throw new Error(`Path was deleted before this queued write: ${path}`);
@@ -96,18 +117,24 @@ export function createPathMutationCoordinator() {
 
     create<T>(path: string, creator: (path: string) => Promise<T>) {
       const blockedByDelete = pendingDeleteFor(path);
-      const existingReservation = destinations.get(path);
-      if (existingReservation) existingReservation.conflicted = true;
+      const existingReservations = [...destinations].filter((reservation) => overlapsReservation(reservation, path, false));
+      for (const existing of existingReservations) {
+        if (existing.kind === 'rename') existing.conflicted = true;
+      }
       const reservation: DestinationReservation = {
-        conflicted: Boolean(activePaths.get(path)),
+        path,
+        subtree: false,
+        kind: 'create',
+        conflicted: activeDestinationConflict(path, false)
+          || existingReservations.some((existing) => existing.kind === 'create'),
       };
-      destinations.set(path, reservation);
+      destinations.add(reservation);
       return exclusiveDiskMutation(() => {
         if (blockedByDelete) throw new Error(`Path was deleted before this queued create: ${path}`);
         if (reservation.conflicted) throw new Error(`Create destination has an active mutation: ${path}`);
         return creator(path);
       }).finally(() => {
-        if (destinations.get(path) === reservation) destinations.delete(path);
+        destinations.delete(reservation);
       });
     },
 
@@ -123,22 +150,35 @@ export function createPathMutationCoordinator() {
       sourcePath: string,
       destinationPath: string,
       renamer: (resolvedSourcePath: string, resolvedDestinationPath: string) => Promise<string | null>,
+      options: { isDirectory?: boolean } = {},
     ) {
       const blockedByDelete = pendingDeleteFor(sourcePath) ?? pendingDeleteFor(destinationPath);
       const lineage = acquire(sourcePath);
-      const existingDestination = activePaths.get(destinationPath);
-      const existingReservation = destinations.get(destinationPath);
-      if (existingReservation && existingReservation.lineage !== lineage) {
-        existingReservation.conflicted = true;
+      const subtree = options.isDirectory === true;
+      const existingReservations = [...destinations].filter((existing) => (
+        existing.lineage !== lineage && overlapsReservation(existing, destinationPath, subtree)
+      ));
+      for (const existing of existingReservations) {
+        if (existing.kind === 'rename'
+          && existing.subtree
+          && isSameOrDescendant(destinationPath, existing.path)
+          && pathKey(destinationPath) !== pathKey(existing.path)) {
+          existing.conflicted = true;
+        }
       }
       const reservation: DestinationReservation = {
+        path: destinationPath,
+        subtree,
+        kind: 'rename',
         lineage,
-        conflicted: Boolean(
-          (existingDestination && existingDestination !== lineage)
-          || (existingReservation && existingReservation.lineage !== lineage)
-        ),
+        conflicted: activeDestinationConflict(destinationPath, subtree, lineage)
+          || existingReservations.some((existing) => (
+            existing.kind === 'create'
+            || !existing.subtree
+            || pathKey(existing.path) === pathKey(destinationPath)
+          )),
       };
-      destinations.set(destinationPath, reservation);
+      destinations.add(reservation);
 
       return exclusiveDiskMutation(async () => {
         if (blockedByDelete) throw new Error(`Path was deleted before this queued rename: ${sourcePath}`);
@@ -152,10 +192,10 @@ export function createPathMutationCoordinator() {
         bind(lineage, sourcePath);
         bind(lineage, oldPath);
         bind(lineage, newPath);
-        migrateDescendantLineages(oldPath, newPath);
+        if (subtree) migrateDescendantLineages(oldPath, newPath);
         return newPath;
       }).finally(() => {
-        if (destinations.get(destinationPath) === reservation) destinations.delete(destinationPath);
+        destinations.delete(reservation);
         releaseLineage(lineage);
       });
     },

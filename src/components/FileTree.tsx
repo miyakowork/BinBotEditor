@@ -168,6 +168,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
         pendingRename.path,
         renameDestinationPath(pendingRename.path, newName),
         (currentPath) => renamePath(currentPath, newName),
+        { isDirectory: pendingRename.is_dir },
       );
       if (newPath === null) return;
       renameOpenPaths(pendingRename.path, newPath, pendingRename.is_dir);
