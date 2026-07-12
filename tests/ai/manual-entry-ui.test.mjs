@@ -5,6 +5,7 @@ import test from 'node:test';
 const editorSource = readFileSync(new URL('../../src/components/Editor.tsx', import.meta.url), 'utf8');
 const dialogSource = readFileSync(new URL('../../src/components/RenamePathDialog.tsx', import.meta.url), 'utf8');
 const storeSource = readFileSync(new URL('../../src/store/editorStore.ts', import.meta.url), 'utf8');
+const clientSource = readFileSync(new URL('../../src/ai/client.ts', import.meta.url), 'utf8');
 
 test('editor menu exposes AI filename generation near Format and disables it while loading', () => {
   assert.match(editorSource, /label: '格式化'[\s\S]*?label: 'AI 生成文件名'/);
@@ -50,4 +51,10 @@ test('a post-rename tree refresh failure is reported as partial success with a s
   assert.match(editorSource, /renameOpenPaths\([\s\S]*?setPendingFilenameRename\(null\)[\s\S]*?try \{[\s\S]*?refreshFolderTree[\s\S]*?catch[\s\S]*?已重命名，文件树刷新失败/);
   assert.match(editorSource, /已重命名，文件树刷新失败[\s\S]*?重新刷新文件树/);
   assert.match(editorSource, /onClick=\{\(\) => void handleRefreshFolderTree\(\)\}/);
+});
+
+test('public frontend command response types expose no secret field', () => {
+  const typesSource = readFileSync(new URL('../../src/ai/types.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(typesSource, /(?:apiKey|api_key)\s*[?:]/);
+  assert.doesNotMatch(clientSource, /ai_secret_get|getProviderSecret/);
 });

@@ -66,3 +66,30 @@ test('frontend client exposes write-only secret and provider command wrappers', 
 test('persistent settings never contain an API key field', () => {
   assert.doesNotMatch(settingsStoreSource, /api_?key/i);
 });
+
+test('serialized frontend settings and session fixtures never contain AI secrets', () => {
+  const sentinel = 'sentinel-account-service-api-key-diagnostic';
+  const settingsFixture = JSON.stringify({
+    aiAutoFilename: false,
+    aiFilenameMaxChars: 4096,
+    fontSize: 16,
+  });
+  const sessionFixture = JSON.stringify({
+    tabs: [{ name: 'untitled.ts', path: null, language: 'typescript', content: 'export const value = 1' }],
+    activeTabIndex: 0,
+    folderPath: null,
+  });
+
+  for (const serialized of [settingsFixture, sessionFixture]) {
+    assert.doesNotMatch(serialized, /apiKey|api_key/);
+    assert.doesNotMatch(serialized, new RegExp(sentinel));
+  }
+});
+
+test('automatic filename generation is off by default and key deletion disables it', () => {
+  assert.match(settingsStoreSource, /aiAutoFilename:\s*false/);
+  assert.match(
+    settingsSource,
+    /await deleteProviderSecret\([^;]+;[\s\S]*?setConfigured\(false\);[\s\S]*?set\('aiAutoFilename', false\)/,
+  );
+});

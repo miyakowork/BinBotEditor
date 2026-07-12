@@ -113,14 +113,29 @@ test('uses name-2 then name-3 when targets already exist', async () => {
   assert.deepEqual(h.renamed, [['/work/untitled.ts', 'user-service-3.ts']]);
 });
 
-test('AI and rename failures do not reject the completed save', async () => {
-  const ai = harness({ generateFilenameSuggestion: async () => { throw new Error('AI down'); } });
-  await assert.doesNotReject(ai.coordinator.afterSuccessfulSave(ai.snapshot));
-  assert.equal(ai.notices.length, 1);
+test('completion rejection does not reject the completed save', async () => {
+  const h = harness({ generateFilenameSuggestion: async () => { throw new Error('AI down'); } });
+  await assert.doesNotReject(h.coordinator.afterSuccessfulSave(h.snapshot));
+  assert.equal(h.notices.length, 1);
+});
 
-  const rename = harness({ renamePath: async () => { throw new Error('rename denied'); } });
-  await assert.doesNotReject(rename.coordinator.afterSuccessfulSave(rename.snapshot));
-  assert.equal(rename.notices.length, 1);
+test('completion JSON parsing rejection does not reject the completed save', async () => {
+  const h = harness({ generateFilenameSuggestion: async () => { throw new SyntaxError('invalid JSON'); } });
+  await assert.doesNotReject(h.coordinator.afterSuccessfulSave(h.snapshot));
+  assert.equal(h.notices.length, 1);
+});
+
+test('target probing rejection does not reject the completed save', async () => {
+  const h = harness({ fileExists: async () => { throw new Error('probe denied'); } });
+  await assert.doesNotReject(h.coordinator.afterSuccessfulSave(h.snapshot));
+  assert.equal(h.notices.length, 1);
+  assert.equal(h.renamed.length, 0);
+});
+
+test('rename rejection does not reject the completed save', async () => {
+  const h = harness({ renamePath: async () => { throw new Error('rename denied'); } });
+  await assert.doesNotReject(h.coordinator.afterSuccessfulSave(h.snapshot));
+  assert.equal(h.notices.length, 1);
 });
 
 test('releases the in-flight key so a later real save can retry', async () => {

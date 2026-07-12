@@ -235,6 +235,15 @@ mod tests {
         captured: Mutex<Option<HttpRequest>>,
     }
 
+    struct TimeoutTransport;
+
+    #[async_trait]
+    impl HttpTransport for TimeoutTransport {
+        async fn post_json(&self, _request: HttpRequest) -> Result<HttpResponse, AiError> {
+            Err(AiError::new(AiErrorCode::Timeout, "The AI request timed out"))
+        }
+    }
+
     #[async_trait]
     impl HttpTransport for FakeTransport {
         async fn post_json(&self, request: HttpRequest) -> Result<HttpResponse, AiError> {
@@ -272,6 +281,22 @@ mod tests {
         (result, transport)
     }
 
+    fn assert_error_is_redacted(error: &AiError) {
+        let serialized = serde_json::to_string(error).unwrap();
+        for forbidden in [
+            "sentinel-account-service-api-key-diagnostic",
+            "Authorization",
+            "Bearer ",
+            "request-body-marker",
+            "raw-response-marker",
+        ] {
+            assert!(
+                !serialized.contains(forbidden),
+                "public error leaked forbidden diagnostic: {forbidden}"
+            );
+        }
+    }
+
     #[test]
     fn maps_a_generic_request_and_parses_a_successful_response() {
         let (response, transport) = complete(
@@ -296,25 +321,29 @@ mod tests {
 
     #[test]
     fn maps_authentication_failure_without_leaking_the_body() {
-        let (result, _) = complete(401, r#"{"error":{"message":"secret provider detail"}}"#);
+        let (result, _) = complete(401, r#"{"error":{"message":"raw-response-marker sentinel-account-service-api-key-diagnostic Authorization: Bearer request-body-marker"}}"#);
         let error = result.unwrap_err();
         assert_eq!(error.code, AiErrorCode::AuthenticationFailed);
-        assert!(!error.message.contains("secret provider detail"));
+        assert_error_is_redacted(&error);
     }
 
     #[test]
     fn maps_rate_limiting() {
-        let (result, _) = complete(429, r#"{"error":{"message":"slow down"}}"#);
-        assert_eq!(result.unwrap_err().code, AiErrorCode::RateLimited);
+        let (result, _) = complete(429, r#"{"error":{"message":"raw-response-marker sentinel-account-service-api-key-diagnostic"}}"#);
+        let error = result.unwrap_err();
+        assert_eq!(error.code, AiErrorCode::RateLimited);
+        assert_error_is_redacted(&error);
     }
 
     #[test]
     fn maps_insufficient_balance_provider_errors() {
         let (result, _) = complete(
             402,
-            r#"{"error":{"code":"insufficient_balance","message":"top up"}}"#,
+            r#"{"error":{"code":"insufficient_balance","message":"raw-response-marker sentinel-account-service-api-key-diagnostic"}}"#,
         );
-        assert_eq!(result.unwrap_err().code, AiErrorCode::InsufficientBalance);
+        let error = result.unwrap_err();
+        assert_eq!(error.code, AiErrorCode::InsufficientBalance);
+        assert_error_is_redacted(&error);
     }
 
     #[test]
@@ -325,7 +354,25 @@ mod tests {
 
     #[test]
     fn rejects_malformed_json() {
-        let (result, _) = complete(200, "not-json");
-        assert_eq!(result.unwrap_err().code, AiErrorCode::InvalidResponse);
+        let (result, _) = complete(200, "raw-response-marker sentinel-account-service-api-key-diagnostic not-json");
+        let error = result.unwrap_err();
+        assert_eq!(error.code, AiErrorCode::InvalidResponse);
+        assert_error_is_redacted(&error);
+    }
+
+    #[test]
+    fn maps_timeout_without_leaking_request_credentials_or_content() {
+        let provider = DeepSeekProvider::with_transport(Arc::new(TimeoutTransport));
+        let error = tauri::async_runtime::block_on(provider.complete(
+            &AiRequest {
+                user_content: "request-body-marker".into(),
+                ..request()
+            },
+            "sentinel-account-service-api-key-diagnostic",
+        ))
+        .unwrap_err();
+
+        assert_eq!(error.code, AiErrorCode::Timeout);
+        assert_error_is_redacted(&error);
     }
 }
