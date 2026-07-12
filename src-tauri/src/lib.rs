@@ -1,5 +1,7 @@
 mod commands;
 mod format_kotlin;
+#[allow(dead_code)] // Constructed by Task 3 once secure key storage is available.
+mod ai;
 
 use std::collections::HashMap;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
