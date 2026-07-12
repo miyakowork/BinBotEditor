@@ -595,6 +595,14 @@ function Editor() {
         suggestion,
       });
     } catch (error) {
+      const currentTabId = mountedTabId.current ?? '';
+      const currentTab = useEditorStore.getState().tabs.find((item) => item.id === currentTabId);
+      const current: AiFilenameRequestSnapshot = {
+        requestId: filenameRequestId.current,
+        tabId: currentTabId,
+        path: currentTab?.path ?? null,
+      };
+      if (!currentTab || !isAiFilenameResultCurrent(start, current)) return;
       setFilenameNotice({ tone: 'error', message: aiFilenameErrorMessage(error) });
     } finally {
       if (filenameRequestId.current === requestId) setIsGeneratingFilename(false);

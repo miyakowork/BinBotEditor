@@ -35,6 +35,17 @@ test('generation failures are shown through a persistent safe status instead of 
   assert.match(editorSource, /role="status"[\s\S]*?filenameNotice\.message/);
 });
 
+test('stale generation failures cannot show a notice on a changed tab or path', () => {
+  const generationHandler = editorSource.slice(
+    editorSource.indexOf('const handleGenerateFilename'),
+    editorSource.indexOf('const handleRefreshFolderTree'),
+  );
+  assert.match(
+    generationHandler,
+    /catch \(error\) \{[\s\S]*?const current: AiFilenameRequestSnapshot[\s\S]*?isAiFilenameResultCurrent\(start, current\)[\s\S]*?setFilenameNotice\(\{ tone: 'error'/,
+  );
+});
+
 test('a post-rename tree refresh failure is reported as partial success with a safe retry', () => {
   assert.match(editorSource, /renameOpenPaths\([\s\S]*?setPendingFilenameRename\(null\)[\s\S]*?try \{[\s\S]*?refreshFolderTree[\s\S]*?catch[\s\S]*?已重命名，文件树刷新失败/);
   assert.match(editorSource, /已重命名，文件树刷新失败[\s\S]*?重新刷新文件树/);
