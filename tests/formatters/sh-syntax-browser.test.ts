@@ -11,6 +11,7 @@ test('browser shell formatter constructs processor from the public WASM API', ()
 
   assert.match(adapter, /import \{ getProcessor \} from 'sh-syntax'/);
   assert.match(adapter, /import wasmUrl from 'sh-syntax\/main\.wasm\?url'/);
+  assert.match(adapter, /import 'sh-syntax\/vendors\/wasm_exec\.cjs'/);
   assert.match(adapter, /export \{ LangVariant \} from 'sh-syntax'/);
   assert.match(adapter, /export const processor = getProcessor\(\(\) => fetch\(wasmUrl\)\)/);
 });
@@ -19,8 +20,11 @@ test('Vite redirects only prettier-plugin-sh bare sh-syntax imports', () => {
   const config = readSource('../../vite.config.ts');
 
   assert.match(config, /source !== 'sh-syntax'/);
+  assert.match(config, /const shSyntaxBrowserRuntime = 'sh-syntax\/vendors\/wasm_exec\.cjs'/);
+  assert.match(config, /source === shSyntaxBrowserRuntime/);
   assert.match(config, /prettier-plugin-sh/);
   assert.match(config, /shSyntaxBrowser\.ts/);
+  assert.match(config, /moduleSideEffects: true/);
   assert.match(
     config,
     /worker:\s*\{[\s\S]*?plugins:\s*\(\)\s*=>\s*\[shSyntaxBrowserCompatibility\(\)\]/,
