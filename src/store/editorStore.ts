@@ -238,7 +238,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
               ...t,
               isDirty: false,
               isMissing: false,
-              ...(path ? { path, name: path.split('/').pop() || t.name, language: detectLanguage(path) } : {}),
+              ...(path ? { path, name: path.split(/[\\/]/).pop() || t.name, language: detectLanguage(path) } : {}),
             }
           : t
       ),

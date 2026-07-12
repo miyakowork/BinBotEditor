@@ -110,10 +110,20 @@ function App() {
   if (!autoFilenameCoordinator.current) {
     autoFilenameCoordinator.current = createAutoFilenameCoordinator({
       getSettings: async () => {
+        const { aiAutoFilename } = useSettingsStore.getState().settings;
+        if (!aiAutoFilename) {
+          return {
+            enabled: false,
+            configured: false,
+            providerId: 'deepseek',
+            maxChars: useSettingsStore.getState().settings.aiFilenameMaxChars,
+          };
+        }
+        const configured = await isProviderConfigured('deepseek');
         const settings = useSettingsStore.getState().settings;
         return {
           enabled: settings.aiAutoFilename,
-          configured: await isProviderConfigured('deepseek'),
+          configured,
           providerId: 'deepseek',
           maxChars: settings.aiFilenameMaxChars,
         };
@@ -423,6 +433,8 @@ function App() {
       const t = useEditorStore.getState().getActiveTab();
       if (t && t.isDirty && t.path && !t.isMissing) {
         await saveFile(t.path, t.content);
+        const current = useEditorStore.getState().tabs.find((tab) => tab.id === t.id);
+        if (!current || current.path !== t.path || current.content !== t.content) return;
         markSaved(t.id);
         void autoFilenameCoordinator.current?.afterSuccessfulSave({
           tabId: t.id,
