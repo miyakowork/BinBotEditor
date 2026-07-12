@@ -26,3 +26,7 @@ test('Save As derives a Windows basename that can trigger automatic naming', () 
   const body = storeSource.slice(start, end);
   assert.match(body, /path\.split\(\/\[\\\\\/\]\//);
 });
+
+test('App routes real file creation through the shared disk mutation singleton', () => {
+  assert.match(appSource, /await pathMutationCoordinator\.create\(path, \(currentPath\) => createFile\(currentPath, ''\)\)/);
+});

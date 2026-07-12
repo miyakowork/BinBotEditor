@@ -10,12 +10,17 @@ export function createPathMutationCoordinator() {
     paths: Set<string>;
   }
   interface DestinationReservation {
-    lineage: Lineage;
+    lineage?: Lineage;
     conflicted: boolean;
+  }
+
+  interface DeleteReservation {
+    path: string;
   }
 
   const activePaths = new Map<string, Lineage>();
   const destinations = new Map<string, DestinationReservation>();
+  const deletes = new Set<DeleteReservation>();
   let diskTail = Promise.resolve();
 
   const acquire = (path: string): Lineage => {
@@ -34,6 +39,27 @@ export function createPathMutationCoordinator() {
     activePaths.set(path, lineage);
   };
 
+  const isSameOrDescendant = (path: string, ancestor: string) => (
+    path === ancestor
+    || (path.startsWith(ancestor) && (path[ancestor.length] === '/' || path[ancestor.length] === '\\'))
+  );
+
+  const pendingDeleteFor = (path: string) => (
+    [...deletes].find((reservation) => isSameOrDescendant(path, reservation.path))
+  );
+
+  const migrateDescendantLineages = (sourcePath: string, destinationPath: string) => {
+    const lineages = new Set(activePaths.values());
+    for (const descendant of lineages) {
+      const oldPath = descendant.currentPath;
+      if (!isSameOrDescendant(oldPath, sourcePath) || oldPath === sourcePath) continue;
+      const migratedPath = `${destinationPath}${oldPath.slice(sourcePath.length)}`;
+      descendant.currentPath = migratedPath;
+      bind(descendant, oldPath);
+      bind(descendant, migratedPath);
+    }
+  };
+
   const releaseLineage = (lineage: Lineage) => {
     lineage.pending--;
     if (lineage.pending !== 0) return;
@@ -42,9 +68,9 @@ export function createPathMutationCoordinator() {
     }
   };
 
-  // The global queue intentionally covers only the short, real disk mutation.
-  // It also orders directory renames against descendant writes without keeping
-  // AI requests, conflict probing, or tree refresh in the critical section.
+  // The singleton queue covers only each short, real disk mutation: create,
+  // write, rename, or delete. AI requests, conflict probes, reads, and tree/UI
+  // refreshes remain outside this global critical section.
   const exclusiveDiskMutation = async <T>(operation: () => Promise<T>): Promise<T> => {
     const previous = diskTail;
     let release!: () => void;
@@ -57,11 +83,40 @@ export function createPathMutationCoordinator() {
 
   return {
     write<T>(path: string, content: string, writer: (resolvedPath: string, content: string) => Promise<T>) {
+      const blockedByDelete = pendingDeleteFor(path);
       const destination = destinations.get(path);
       if (destination) destination.conflicted = true;
       const lineage = acquire(path);
-      return exclusiveDiskMutation(() => writer(lineage.currentPath, content))
+      return exclusiveDiskMutation(() => {
+        if (blockedByDelete) throw new Error(`Path was deleted before this queued write: ${path}`);
+        return writer(lineage.currentPath, content);
+      })
         .finally(() => releaseLineage(lineage));
+    },
+
+    create<T>(path: string, creator: (path: string) => Promise<T>) {
+      const blockedByDelete = pendingDeleteFor(path);
+      const existingReservation = destinations.get(path);
+      if (existingReservation) existingReservation.conflicted = true;
+      const reservation: DestinationReservation = {
+        conflicted: Boolean(activePaths.get(path)),
+      };
+      destinations.set(path, reservation);
+      return exclusiveDiskMutation(() => {
+        if (blockedByDelete) throw new Error(`Path was deleted before this queued create: ${path}`);
+        if (reservation.conflicted) throw new Error(`Create destination has an active mutation: ${path}`);
+        return creator(path);
+      }).finally(() => {
+        if (destinations.get(path) === reservation) destinations.delete(path);
+      });
+    },
+
+    delete<T>(path: string, deleter: (path: string) => Promise<T>) {
+      const reservation: DeleteReservation = { path };
+      deletes.add(reservation);
+      return exclusiveDiskMutation(() => deleter(path)).finally(() => {
+        deletes.delete(reservation);
+      });
     },
 
     rename(
@@ -69,6 +124,7 @@ export function createPathMutationCoordinator() {
       destinationPath: string,
       renamer: (resolvedSourcePath: string, resolvedDestinationPath: string) => Promise<string | null>,
     ) {
+      const blockedByDelete = pendingDeleteFor(sourcePath) ?? pendingDeleteFor(destinationPath);
       const lineage = acquire(sourcePath);
       const existingDestination = activePaths.get(destinationPath);
       const existingReservation = destinations.get(destinationPath);
@@ -85,6 +141,7 @@ export function createPathMutationCoordinator() {
       destinations.set(destinationPath, reservation);
 
       return exclusiveDiskMutation(async () => {
+        if (blockedByDelete) throw new Error(`Path was deleted before this queued rename: ${sourcePath}`);
         if (reservation.conflicted) {
           throw new Error(`Rename destination has an active mutation: ${destinationPath}`);
         }
@@ -95,6 +152,7 @@ export function createPathMutationCoordinator() {
         bind(lineage, sourcePath);
         bind(lineage, oldPath);
         bind(lineage, newPath);
+        migrateDescendantLineages(oldPath, newPath);
         return newPath;
       }).finally(() => {
         if (destinations.get(destinationPath) === reservation) destinations.delete(destinationPath);

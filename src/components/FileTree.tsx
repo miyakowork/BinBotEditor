@@ -195,7 +195,10 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
     setDeleting(true);
     setDeleteError(null);
     try {
-      await deletePath(pendingDelete.path);
+      await pathMutationCoordinator.delete(
+        pendingDelete.path,
+        (currentPath) => deletePath(currentPath),
+      );
       affectedTabs.forEach((tab) => closeTab(tab.id));
       setPendingDelete(null);
       try {

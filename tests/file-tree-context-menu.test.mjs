@@ -37,7 +37,7 @@ test('confirmation dialog explains recursive deletion and unsaved changes', () =
 
 test('deletion is disk-first, then closes affected tabs and refreshes the root tree', () => {
   assert.match(fileOpsSource, /export async function deletePath\(path: string\)[\s\S]*?invoke<void>\('delete_path'/);
-  assert.match(treeSource, /await deletePath\(pendingDelete\.path\)[\s\S]*?affectedTabs\.forEach[\s\S]*?closeTab[\s\S]*?await listDirectory\(folderPath, showHidden\)[\s\S]*?refreshFolderTree/);
+  assert.match(treeSource, /await pathMutationCoordinator\.delete\([\s\S]*?pendingDelete\.path[\s\S]*?deletePath\(currentPath\)[\s\S]*?affectedTabs\.forEach[\s\S]*?closeTab[\s\S]*?await listDirectory\(folderPath, showHidden\)[\s\S]*?refreshFolderTree/);
   assert.match(treeSource, /tabs\.some\([\s\S]*?tab\.isDirty[\s\S]*?isPathAffected/);
   assert.match(treeSource, /catch \(error\)[\s\S]*?setDeleteError/);
 });

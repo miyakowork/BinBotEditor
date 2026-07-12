@@ -469,7 +469,7 @@ function App() {
     }
     const path = `${dir.replace(/\/$/, '')}/${name}`;
     try {
-      await createFile(path, '');
+      await pathMutationCoordinator.create(path, (currentPath) => createFile(currentPath, ''));
       const fileData = await openFile(path);
       addTab(fileData);
       // 若新文件位于当前打开的文件夹内，刷新文件树使其出现。
