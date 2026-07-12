@@ -35,11 +35,14 @@ export type FormatterErrorCode =
   | 'stale';
 
 export class FormatterError extends Error {
+  public readonly code: FormatterErrorCode;
+
   constructor(
-    public readonly code: FormatterErrorCode,
+    code: FormatterErrorCode,
     message: string,
   ) {
     super(message);
+    this.code = code;
     this.name = 'FormatterError';
   }
 }
