@@ -1,7 +1,21 @@
 import { createHash } from 'node:crypto';
-import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  access,
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -9,18 +23,17 @@ import { fileURLToPath } from 'node:url';
 const KTFMT_VERSION = '0.64';
 const JAR_NAME = `ktfmt-${KTFMT_VERSION}-with-dependencies.jar`;
 const MAVEN_BASE = `https://repo1.maven.org/maven2/com/facebook/ktfmt/${KTFMT_VERSION}`;
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const PROJECT_ROOT = path.resolve(SCRIPT_DIR, '..');
-const RESOURCE_DIR = path.join(
+const SCRIPT_PATH = fileURLToPath(import.meta.url);
+const PROJECT_ROOT = path.resolve(path.dirname(SCRIPT_PATH), '..');
+const FORMATTERS_DIR = path.join(
   PROJECT_ROOT,
   'src-tauri',
   'resources',
   'formatters',
-  'ktfmt',
 );
-const JAR_PATH = path.join(RESOURCE_DIR, JAR_NAME);
-const RUNTIME_PATH = path.join(RESOURCE_DIR, 'jre');
-const MANIFEST_PATH = path.join(RESOURCE_DIR, 'manifest.json');
+const RESOURCE_DIR = path.join(FORMATTERS_DIR, 'ktfmt');
+const SMOKE_INPUT = 'class A{val x=1}';
+const SMOKE_OUTPUT = 'class A {\n    val x = 1\n}\n';
 
 function fail(message) {
   throw new Error(message);
@@ -73,32 +86,15 @@ async function download(url) {
   return Buffer.from(await response.arrayBuffer());
 }
 
-async function installVerifiedJar() {
-  const temporaryJar = path.join(
-    RESOURCE_DIR,
-    `.${JAR_NAME}.${process.pid}.download`,
-  );
-  try {
-    const [jarBytes, publishedDigestBytes] = await Promise.all([
-      download(`${MAVEN_BASE}/${JAR_NAME}`),
-      download(`${MAVEN_BASE}/${JAR_NAME}.sha1`),
-    ]);
-    const publishedDigest = publishedDigestBytes.toString('utf8').trim().toLowerCase();
-    if (!/^[a-f0-9]{40}$/.test(publishedDigest)) {
-      fail(`Maven Central returned an invalid SHA-1 for ${JAR_NAME}`);
-    }
-    const actualDigest = createHash('sha1').update(jarBytes).digest('hex');
-    if (actualDigest !== publishedDigest) {
-      fail(
-        `SHA-1 mismatch for ${JAR_NAME}: expected ${publishedDigest}, received ${actualDigest}`,
-      );
-    }
-    await writeFile(temporaryJar, jarBytes, { flag: 'wx' });
-    await rename(temporaryJar, JAR_PATH);
-    return actualDigest;
-  } finally {
-    await rm(temporaryJar, { force: true });
+async function publishedSha1() {
+  const digest = (await download(`${MAVEN_BASE}/${JAR_NAME}.sha1`))
+    .toString('utf8')
+    .trim()
+    .toLowerCase();
+  if (!/^[a-f0-9]{40}$/.test(digest)) {
+    fail(`Maven Central returned an invalid SHA-1 for ${JAR_NAME}`);
   }
+  return digest;
 }
 
 function requiredModules(jdeps, jarPath) {
@@ -109,82 +105,266 @@ function requiredModules(jdeps, jarPath) {
     '17',
     jarPath,
   ]);
-  const modules = [...new Set(output.split(',').map((module) => module.trim()).filter(Boolean))]
-    .sort();
+  const modules = [
+    ...new Set(output.split(',').map((module) => module.trim()).filter(Boolean)),
+  ].sort();
   if (modules.length === 0) {
     fail('jdeps did not report any Java runtime modules for ktfmt');
   }
   return modules;
 }
 
+function manifestFor(jarSha1, modules) {
+  return {
+    version: KTFMT_VERSION,
+    jarSha1,
+    architecture: process.arch,
+    modules,
+  };
+}
+
+export function cacheNeedsRebuild({
+  manifest,
+  expectedManifest,
+  actualJarSha1,
+  publishedJarSha1,
+  runtimeFilesPresent,
+  javaVersionOk,
+  smokeFormatOk,
+  resourceTreePackagable,
+}) {
+  return (
+    JSON.stringify(manifest) !== JSON.stringify(expectedManifest)
+    || actualJarSha1 !== publishedJarSha1
+    || expectedManifest.jarSha1 !== publishedJarSha1
+    || !runtimeFilesPresent
+    || !javaVersionOk
+    || !smokeFormatOk
+    || !resourceTreePackagable
+  );
+}
+
+export async function normalizeResourceTree(target) {
+  const metadata = await lstat(target);
+  if (metadata.isSymbolicLink()) {
+    const followed = await stat(target);
+    const contents = await readFile(target);
+    await unlink(target);
+    await writeFile(target, contents, { mode: (followed.mode & 0o777) | 0o200 });
+    return;
+  }
+  if (metadata.isDirectory()) {
+    await chmod(target, (metadata.mode & 0o777) | 0o300);
+    for (const entry of await readdir(target)) {
+      await normalizeResourceTree(path.join(target, entry));
+    }
+    return;
+  }
+  if (metadata.isFile()) {
+    await chmod(target, (metadata.mode & 0o777) | 0o200);
+  }
+}
+
+async function resourceTreeIsPackagable(target) {
+  let metadata;
+  try {
+    metadata = await lstat(target);
+  } catch {
+    return false;
+  }
+  if (metadata.isSymbolicLink()) {
+    return false;
+  }
+  if (metadata.isDirectory()) {
+    if ((metadata.mode & 0o300) !== 0o300) {
+      return false;
+    }
+    for (const entry of await readdir(target)) {
+      if (!(await resourceTreeIsPackagable(path.join(target, entry)))) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return !metadata.isFile() || (metadata.mode & 0o200) === 0o200;
+}
+
+function pathsFor(resourceDir) {
+  const runtimeJava = path.join(
+    resourceDir,
+    'jre',
+    'bin',
+    process.platform === 'win32' ? 'java.exe' : 'java',
+  );
+  return {
+    jar: path.join(resourceDir, JAR_NAME),
+    manifest: path.join(resourceDir, 'manifest.json'),
+    runtimeJava,
+    runtimeRelease: path.join(resourceDir, 'jre', 'release'),
+  };
+}
+
+async function smokeFormat(runtimeJava, jar) {
+  const smokeDir = await mkdtemp(path.join(os.tmpdir(), 'binbot-ktfmt-smoke-'));
+  const input = path.join(smokeDir, 'Smoke.kt');
+  try {
+    await writeFile(input, SMOKE_INPUT);
+    run(runtimeJava, ['-jar', jar, '--kotlinlang-style', input]);
+    return (await readFile(input, 'utf8')) === SMOKE_OUTPUT;
+  } catch {
+    return false;
+  } finally {
+    await rm(smokeDir, { recursive: true, force: true });
+  }
+}
+
+async function cacheIsValid(resourceDir, digest, jdeps) {
+  const paths = pathsFor(resourceDir);
+  const runtimeFilesPresent =
+    (await exists(paths.jar))
+    && (await exists(paths.manifest))
+    && (await exists(paths.runtimeJava))
+    && (await exists(paths.runtimeRelease));
+  if (!runtimeFilesPresent) {
+    return false;
+  }
+
+  let manifest;
+  let actualJarSha1;
+  try {
+    manifest = JSON.parse(await readFile(paths.manifest, 'utf8'));
+    actualJarSha1 = await sha1(paths.jar);
+  } catch {
+    return false;
+  }
+  if (actualJarSha1 !== digest) {
+    return false;
+  }
+
+  let modules;
+  try {
+    modules = requiredModules(jdeps, paths.jar);
+  } catch {
+    return false;
+  }
+  const expectedManifest = manifestFor(digest, modules);
+  const javaVersionOk = spawnSync(paths.runtimeJava, ['-version'], {
+    stdio: 'ignore',
+  }).status === 0;
+  const smokeFormatOk = javaVersionOk && await smokeFormat(paths.runtimeJava, paths.jar);
+  const resourceTreePackagable = await resourceTreeIsPackagable(resourceDir);
+  return !cacheNeedsRebuild({
+    manifest,
+    expectedManifest,
+    actualJarSha1,
+    publishedJarSha1: digest,
+    runtimeFilesPresent,
+    javaVersionOk,
+    smokeFormatOk,
+    resourceTreePackagable,
+  });
+}
+
+async function buildCandidate(candidateDir, digest, jdeps, jlink) {
+  const paths = pathsFor(candidateDir);
+  const jarBytes = await download(`${MAVEN_BASE}/${JAR_NAME}`);
+  const downloadedDigest = createHash('sha1').update(jarBytes).digest('hex');
+  if (downloadedDigest !== digest) {
+    fail(
+      `SHA-1 mismatch for ${JAR_NAME}: expected ${digest}, received ${downloadedDigest}`,
+    );
+  }
+  await writeFile(paths.jar, jarBytes, { flag: 'wx' });
+
+  const modules = requiredModules(jdeps, paths.jar);
+  run(jlink, [
+    '--strip-debug',
+    '--no-header-files',
+    '--no-man-pages',
+    '--add-modules',
+    modules.join(','),
+    '--output',
+    path.join(candidateDir, 'jre'),
+  ]);
+  await writeFile(
+    paths.manifest,
+    `${JSON.stringify(manifestFor(digest, modules), null, 2)}\n`,
+    { flag: 'wx' },
+  );
+  // jlink legal notices are not needed by the offline runtime, and its
+  // read-only linked files cannot be copied repeatedly by Tauri on macOS.
+  await rm(path.join(candidateDir, 'jre', 'legal'), {
+    recursive: true,
+    force: true,
+  });
+  await normalizeResourceTree(candidateDir);
+
+  if (!(await cacheIsValid(candidateDir, digest, jdeps))) {
+    fail('Generated ktfmt candidate failed runtime validation');
+  }
+}
+
+async function replaceCache(candidateDir) {
+  const backupDir = path.join(
+    FORMATTERS_DIR,
+    `.ktfmt-backup-${process.pid}-${Date.now()}`,
+  );
+  const hadExistingCache = await exists(RESOURCE_DIR);
+  if (hadExistingCache) {
+    await rename(RESOURCE_DIR, backupDir);
+  }
+  try {
+    await rename(candidateDir, RESOURCE_DIR);
+  } catch (error) {
+    if (hadExistingCache && await exists(backupDir)) {
+      await rename(backupDir, RESOURCE_DIR);
+    }
+    throw error;
+  }
+  if (hadExistingCache) {
+    await rm(backupDir, { recursive: true, force: true });
+  }
+}
+
 async function prepare() {
   const javaHome = resolveJavaHome();
-  const jdeps = path.join(javaHome, 'bin', process.platform === 'win32' ? 'jdeps.exe' : 'jdeps');
-  const jlink = path.join(javaHome, 'bin', process.platform === 'win32' ? 'jlink.exe' : 'jlink');
+  const executable = (name) => path.join(
+    javaHome,
+    'bin',
+    process.platform === 'win32' ? `${name}.exe` : name,
+  );
+  const jdeps = executable('jdeps');
+  const jlink = executable('jlink');
   for (const tool of [jdeps, jlink]) {
     if (!(await exists(tool))) {
       fail(`Required Java tool is absent: ${tool}`);
     }
   }
 
-  await mkdir(RESOURCE_DIR, { recursive: true });
-  const jarWasCached = await exists(JAR_PATH);
-  const digest = jarWasCached ? await sha1(JAR_PATH) : await installVerifiedJar();
-  const modules = requiredModules(jdeps, JAR_PATH);
-  const expectedManifest = {
-    version: KTFMT_VERSION,
-    jarSha1: digest,
-    architecture: process.arch,
-    modules,
-  };
-
-  const manifestExists = await exists(MANIFEST_PATH);
-  const runtimeJava = path.join(
-    RUNTIME_PATH,
-    'bin',
-    process.platform === 'win32' ? 'java.exe' : 'java',
-  );
-  if (jarWasCached || manifestExists) {
-    let manifest;
-    try {
-      manifest = JSON.parse(await readFile(MANIFEST_PATH, 'utf8'));
-    } catch (error) {
-      fail(`Cached ktfmt manifest is absent or invalid: ${error.message}`);
-    }
-    if (
-      JSON.stringify(manifest) !== JSON.stringify(expectedManifest)
-      || !(await exists(runtimeJava))
-    ) {
-      fail('Cached ktfmt resources do not match manifest.json');
-    }
-    console.log(`ktfmt ${KTFMT_VERSION} resources are already prepared for ${process.arch}`);
+  await mkdir(FORMATTERS_DIR, { recursive: true });
+  const digest = await publishedSha1();
+  if (await cacheIsValid(RESOURCE_DIR, digest, jdeps)) {
+    console.log(`ktfmt ${KTFMT_VERSION} resources are verified for ${process.arch}`);
     return;
   }
 
-  const temporaryRuntime = path.join(RESOURCE_DIR, `.jre.${process.pid}.tmp`);
+  const candidateDir = await mkdtemp(path.join(FORMATTERS_DIR, '.ktfmt-candidate-'));
+  let installed = false;
   try {
-    await rm(temporaryRuntime, { recursive: true, force: true });
-    run(jlink, [
-      '--strip-debug',
-      '--no-header-files',
-      '--no-man-pages',
-      '--add-modules',
-      modules.join(','),
-      '--output',
-      temporaryRuntime,
-    ]);
-    await rename(temporaryRuntime, RUNTIME_PATH);
-    await writeFile(MANIFEST_PATH, `${JSON.stringify(expectedManifest, null, 2)}\n`, {
-      flag: 'wx',
-    });
+    await buildCandidate(candidateDir, digest, jdeps, jlink);
+    await replaceCache(candidateDir);
+    installed = true;
   } finally {
-    await rm(temporaryRuntime, { recursive: true, force: true });
+    if (!installed) {
+      await rm(candidateDir, { recursive: true, force: true });
+    }
   }
-
-  console.log(`Prepared ktfmt ${KTFMT_VERSION} resources for ${process.arch}`);
+  console.log(`Prepared and verified ktfmt ${KTFMT_VERSION} resources for ${process.arch}`);
 }
 
-prepare().catch((error) => {
-  console.error(`prepare:ktfmt failed: ${error.message}`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === SCRIPT_PATH) {
+  prepare().catch((error) => {
+    console.error(`prepare:ktfmt failed: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

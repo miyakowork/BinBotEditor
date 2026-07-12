@@ -188,9 +188,9 @@ function Editor() {
       ],
     });
 
-    const focusIsInFileTree =
+    const focusShouldStayOutsideEditor =
       document.activeElement instanceof Element &&
-      document.activeElement.closest('[data-file-tree-item]') !== null;
+      document.activeElement.closest('[data-file-tree-item], [data-editor-tab]') !== null;
 
     const view = new EditorView({
       state,
@@ -198,7 +198,7 @@ function Editor() {
     });
     viewRef.current = view;
     mountedTabId.current = activeTab.id;
-    if (!focusIsInFileTree) view.focus();
+    if (!focusShouldStayOutsideEditor) view.focus();
 
     // Fade the new document in on the next frame.
     const raf = requestAnimationFrame(() => setIsTransitioning(false));

@@ -10,6 +10,10 @@ const editorSource = readFileSync(
   new URL('../src/components/Editor.tsx', import.meta.url),
   'utf8',
 );
+const tabBarSource = readFileSync(
+  new URL('../src/components/TabBar.tsx', import.meta.url),
+  'utf8',
+);
 
 test('file-tree pointer interaction owns focus before opening a file', () => {
   const treeRow = fileTreeSource.match(/<div\s+[\s\S]*?onClick=\{handleClick\}[\s\S]*?>/)?.[0] ?? '';
@@ -22,15 +26,32 @@ test('file-tree pointer interaction owns focus before opening a file', () => {
   );
 });
 
-test('EditorView preserves file-tree focus but keeps other auto-focus paths', () => {
+test('EditorView preserves document-switcher focus but keeps other auto-focus paths', () => {
   assert.match(
     editorSource,
-    /const focusIsInFileTree =[\s\S]*?document\.activeElement[\s\S]*?closest\('\[data-file-tree-item\]'\)/,
+    /const focusShouldStayOutsideEditor =[\s\S]*?document\.activeElement[\s\S]*?closest\('\[data-file-tree-item\], \[data-editor-tab\]'\)/,
   );
-  assert.match(editorSource, /if \(!focusIsInFileTree\) view\.focus\(\);/);
+  assert.match(editorSource, /if \(!focusShouldStayOutsideEditor\) view\.focus\(\);/);
 
   const lineJumpEffect = editorSource.match(
     /\/\/ 搜索结果点击后跳转到指定行[\s\S]*?\}, \[pendingGoToLine, setPendingGoToLine\]\);/,
   )?.[0] ?? '';
   assert.match(lineJumpEffect, /view\.focus\(\);/);
+});
+
+test('tab pointer interaction owns focus while switching documents', () => {
+  const tab = tabBarSource.match(
+    /<div\s+[\s\S]*?key=\{tab\.id\}[\s\S]*?onClick=\{\(\) => setActiveTab\(tab\.id\)\}[\s\S]*?>/,
+  )?.[0] ?? '';
+
+  assert.match(tab, /data-editor-tab/);
+  assert.match(tab, /tabIndex=\{-1\}/);
+  assert.match(
+    tab,
+    /onPointerDown=\{\(event\) => event\.currentTarget\.focus\(\{ preventScroll: true \}\)\}/,
+  );
+  assert.match(
+    editorSource,
+    /closest\('\[data-file-tree-item\], \[data-editor-tab\]'\)/,
+  );
 });

@@ -1,7 +1,8 @@
 use std::fs;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::thread;
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
@@ -10,6 +11,8 @@ use wait_timeout::ChildExt;
 
 const MAX_INPUT_BYTES: usize = 5 * 1024 * 1024;
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(10);
+const STDERR_CAPTURE_LIMIT: usize = 8 * 1024;
+const STDERR_MESSAGE_LIMIT: usize = 4096;
 const JAVA_RELATIVE_PATH: &str = "formatters/ktfmt/jre/bin/java";
 const JAR_RELATIVE_PATH: &str = "formatters/ktfmt/ktfmt-0.64-with-dependencies.jar";
 
@@ -66,10 +69,68 @@ fn sanitize_stderr(stderr: &[u8]) -> String {
     String::from_utf8_lossy(stderr)
         .chars()
         .filter(|character| !character.is_control() || matches!(character, '\n' | '\r' | '\t'))
-        .take(4096)
+        .take(STDERR_MESSAGE_LIMIT)
         .collect::<String>()
         .trim()
         .to_string()
+}
+
+fn read_stderr_bounded(mut stderr: impl Read) -> std::io::Result<Vec<u8>> {
+    let mut captured = Vec::with_capacity(STDERR_CAPTURE_LIMIT);
+    let mut chunk = [0_u8; 8192];
+    loop {
+        let count = stderr.read(&mut chunk)?;
+        if count == 0 {
+            break;
+        }
+        let remaining = STDERR_CAPTURE_LIMIT.saturating_sub(captured.len());
+        captured.extend_from_slice(&chunk[..count.min(remaining)]);
+    }
+    Ok(captured)
+}
+
+fn wait_with_bounded_stderr(
+    child: &mut Child,
+    timeout: Duration,
+) -> Result<(ExitStatus, Vec<u8>), String> {
+    let stderr = child.stderr.take().ok_or_else(|| {
+        let _ = child.kill();
+        let _ = child.wait();
+        "Bundled Kotlin formatter stderr was not captured".to_string()
+    })?;
+    let reader = thread::spawn(move || read_stderr_bounded(stderr));
+
+    let outcome = match child.wait_timeout(timeout) {
+        Ok(Some(status)) => Ok(status),
+        Ok(None) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err("Kotlin formatting timed out after 10 seconds".to_string())
+        }
+        Err(error) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(format!(
+                "Failed while waiting for Kotlin formatter: {error}"
+            ))
+        }
+    };
+
+    let stderr = reader
+        .join()
+        .map_err(|_| "Kotlin formatter diagnostics reader panicked".to_string())?
+        .map_err(|error| format!("Failed to read Kotlin formatter diagnostics: {error}"))?;
+    match outcome {
+        Ok(status) => Ok((status, stderr)),
+        Err(message) => {
+            let diagnostics = sanitize_stderr(&stderr);
+            if diagnostics.is_empty() {
+                Err(message)
+            } else {
+                Err(format!("{message}: {diagnostics}"))
+            }
+        }
+    }
 }
 
 fn run_formatter(java: &Path, jar: &Path, text: &str) -> Result<String, String> {
@@ -85,27 +146,7 @@ fn run_formatter(java: &Path, jar: &Path, text: &str) -> Result<String, String> 
             .spawn()
             .map_err(|error| format!("Failed to start bundled Kotlin formatter: {error}"))?;
 
-        let status = match child.wait_timeout(FORMAT_TIMEOUT) {
-            Ok(Some(status)) => status,
-            Ok(None) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err("Kotlin formatting timed out after 10 seconds".to_string());
-            }
-            Err(error) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(format!(
-                    "Failed while waiting for Kotlin formatter: {error}"
-                ));
-            }
-        };
-
-        let mut stderr = Vec::new();
-        if let Some(mut pipe) = child.stderr.take() {
-            pipe.read_to_end(&mut stderr)
-                .map_err(|error| format!("Failed to read Kotlin formatter diagnostics: {error}"))?;
-        }
+        let (status, stderr) = wait_with_bounded_stderr(&mut child, FORMAT_TIMEOUT)?;
         if !status.success() {
             let diagnostics = sanitize_stderr(&stderr);
             return if diagnostics.is_empty() {
@@ -143,9 +184,19 @@ fn bundled_paths(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
     }
 }
 
+async fn run_blocking<T, F>(operation: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, String> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(operation)
+        .await
+        .map_err(|error| format!("Kotlin formatter task failed: {error}"))?
+}
+
 #[tauri::command]
-pub fn format_kotlin(app: AppHandle, text: String) -> Result<String, String> {
-    format_kotlin_with_resources(text, || bundled_paths(&app))
+pub async fn format_kotlin(app: AppHandle, text: String) -> Result<String, String> {
+    run_blocking(move || format_kotlin_with_resources(text, || bundled_paths(&app))).await
 }
 
 fn format_kotlin_with_resources(
@@ -163,6 +214,7 @@ fn format_kotlin_with_resources(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     #[test]
     fn rejects_input_larger_than_five_mibibytes() {
@@ -235,5 +287,58 @@ mod tests {
             run_formatter(&java, &jar, "class A{val x=1}").unwrap(),
             "class A {\n    val x = 1\n}\n"
         );
+    }
+
+    #[test]
+    fn tauri_resource_mapping_matches_production_runtime_paths() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(
+            config["bundle"]["resources"]["resources/formatters/"],
+            "formatters/"
+        );
+
+        let package_resource_root = tempfile::tempdir().unwrap();
+        let java = package_resource_root.path().join(JAVA_RELATIVE_PATH);
+        let jar = package_resource_root.path().join(JAR_RELATIVE_PATH);
+        fs::create_dir_all(java.parent().unwrap()).unwrap();
+        fs::write(&java, b"java").unwrap();
+        fs::write(&jar, b"jar").unwrap();
+        assert!(resolve_resource_paths(package_resource_root.path()).is_ok());
+    }
+
+    #[test]
+    fn async_command_boundary_runs_blocking_work_off_the_caller_thread() {
+        let caller = std::thread::current().id();
+        let worker = tauri::async_runtime::block_on(run_blocking(move || {
+            Ok::<_, String>(std::thread::current().id())
+        }))
+        .unwrap();
+
+        assert_ne!(worker, caller);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn drains_large_stderr_concurrently_and_keeps_diagnostics_bounded() {
+        let mut child = Command::new("/bin/sh")
+            .args([
+                "-c",
+                "i=0; while [ \"$i\" -lt 20000 ]; do printf '0123456789abcdef0123456789abcdef\\n' >&2; i=$((i+1)); done; exit 23",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let started = Instant::now();
+
+        let (status, stderr) =
+            wait_with_bounded_stderr(&mut child, Duration::from_secs(3)).unwrap();
+
+        assert_eq!(status.code(), Some(23));
+        assert!(started.elapsed() < Duration::from_secs(3));
+        assert!(stderr.len() <= STDERR_CAPTURE_LIMIT);
+        assert!(sanitize_stderr(&stderr).len() <= STDERR_MESSAGE_LIMIT);
     }
 }

@@ -173,7 +173,7 @@ function GlobalSearch() {
       {/* 遮罩 */}
       <div
         className="absolute inset-0 bg-black/40 dark:bg-black/50"
-        onClick={closeGlobalSearch}
+        onPointerDown={closeGlobalSearch}
       />
 
       {/* 弹窗主体 */}

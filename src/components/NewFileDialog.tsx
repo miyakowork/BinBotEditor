@@ -108,7 +108,7 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/50 animate-fade-in"
-      onClick={(e) => {
+      onPointerDown={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
     >
@@ -149,7 +149,7 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
             <div className="relative" ref={langDropdownRef}>
               <button
                 type="button"
-                onClick={() => setLangDropdownOpen((v) => !v)}
+                onPointerDown={() => setLangDropdownOpen((v) => !v)}
                 className="w-full flex items-center justify-between px-3 py-2 text-sm bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md outline-none text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-[#555] focus:border-blue-400 dark:focus:border-blue-500 transition-colors"
               >
                 <span>{selectedLangName}</span>
