@@ -138,10 +138,10 @@ fn provider_not_found(provider_id: &str) -> AiError {
     )
 }
 
-fn keyring_error(error: keyring::Error) -> AiError {
+fn keyring_error(_error: keyring::Error) -> AiError {
     AiError::new(
         AiErrorCode::ServiceUnavailable,
-        format!("Secure credential storage is unavailable: {error}"),
+        "Secure credential storage is unavailable",
     )
 }
 
@@ -192,4 +192,20 @@ pub(crate) async fn ai_complete(
     state: State<'_, AiState>,
 ) -> Result<AiResponse, AiError> {
     state.complete(&provider_id, &request).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keyring_error;
+
+    #[test]
+    fn keyring_errors_do_not_expose_platform_diagnostics() {
+        const SENTINEL: &str = "sentinel-account-service-api-key-diagnostic";
+        let platform_error = std::io::Error::new(std::io::ErrorKind::Other, SENTINEL);
+
+        let error = keyring_error(keyring::Error::PlatformFailure(Box::new(platform_error)));
+
+        assert_eq!(error.message, "Secure credential storage is unavailable");
+        assert!(!error.message.contains(SENTINEL));
+    }
 }
