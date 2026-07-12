@@ -9,6 +9,7 @@
   "scripts": {
     "dev:fe": "vite",
     "test:fe": "node --test tests/*.test.mjs",
+    "test:editor-menu": "node --experimental-strip-types --test tests/editor-context-menu-actions.test.ts",
     "test:formatters": "node --experimental-strip-types --test tests/formatters/*.test.ts",
     "prepare:ktfmt": "node scripts/prepare-ktfmt.mjs",
     "build:fe": "tsc -b && vite build",
