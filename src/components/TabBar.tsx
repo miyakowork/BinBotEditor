@@ -4,6 +4,7 @@ import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
 import { listDirectory, renamePath, revealInFileManager } from '../utils/fileOps';
+import { pathMutationCoordinator } from '../ai/pathMutationCoordinator';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
@@ -91,7 +92,11 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
     setRenaming(true);
     setRenameError(null);
     try {
-      const newPath = await renamePath(pendingRename.path, newName);
+      const newPath = await pathMutationCoordinator.rename(
+        pendingRename.path,
+        (currentPath) => renamePath(currentPath, newName),
+      );
+      if (newPath === null) return;
       renameOpenPaths(pendingRename.path, newPath, false);
       setPendingRename(null);
       if (folderPath) {

@@ -55,6 +55,7 @@ import {
 import { formatSource } from '../formatters/service';
 import { generateFilenameSuggestion } from '../ai/generateFilename';
 import { listDirectory, renamePath } from '../utils/fileOps';
+import { pathMutationCoordinator } from '../ai/pathMutationCoordinator';
 import RenamePathDialog from './RenamePathDialog';
 import {
   compactJson,
@@ -653,7 +654,11 @@ function Editor() {
     setIsRenamingFilename(true);
     setFilenameRenameError(null);
     try {
-      const newPath = await renamePath(pending.path, newName);
+      const newPath = await pathMutationCoordinator.rename(
+        pending.path,
+        (currentPath) => renamePath(currentPath, newName),
+      );
+      if (newPath === null) return;
       renameOpenPaths(pending.path, newPath, false);
       setPendingFilenameRename(null);
       if (folderPath) {

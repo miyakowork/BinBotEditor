@@ -37,6 +37,6 @@ test('shared rename dialog validates full names and reports backend errors', () 
 test('rename invokes the disk first, synchronizes open paths, and refreshes the tree', () => {
   assert.match(opsSource, /export async function renamePath\(path: string, newName: string\)[\s\S]*?invoke<string>\('rename_path'/);
   assert.match(storeSource, /renameOpenPaths:[\s\S]*?migrateRenamedPath[\s\S]*?detectLanguage/);
-  assert.match(tabSource, /await renamePath\([\s\S]*?renameOpenPaths\([\s\S]*?listDirectory\([\s\S]*?refreshFolderTree/);
-  assert.match(treeSource, /await renamePath\([\s\S]*?renameOpenPaths\([\s\S]*?listDirectory\([\s\S]*?refreshFolderTree/);
+  assert.match(tabSource, /await pathMutationCoordinator\.rename\([\s\S]*?renamePath\(currentPath[\s\S]*?renameOpenPaths\([\s\S]*?listDirectory\([\s\S]*?refreshFolderTree/);
+  assert.match(treeSource, /await pathMutationCoordinator\.rename\([\s\S]*?renamePath\(currentPath[\s\S]*?renameOpenPaths\([\s\S]*?listDirectory\([\s\S]*?refreshFolderTree/);
 });

@@ -1,37 +1,65 @@
 export function createPathMutationCoordinator() {
-  const aliases = new Map<string, string>();
-  const tails = new Map<string, Promise<void>>();
-  const resolve = (path: string): string => {
-    let current = path;
-    const seen = new Set<string>();
-    while (aliases.has(current) && !seen.has(current)) {
-      seen.add(current);
-      current = aliases.get(current)!;
+  interface Lineage {
+    currentPath: string;
+    pending: number;
+    tail: Promise<void>;
+    paths: Set<string>;
+  }
+  const activePaths = new Map<string, Lineage>();
+
+  const acquire = (path: string): Lineage => {
+    const active = activePaths.get(path);
+    if (active) {
+      active.pending++;
+      return active;
     }
-    return current;
+    const lineage: Lineage = {
+      currentPath: path,
+      pending: 1,
+      tail: Promise.resolve(),
+      paths: new Set([path]),
+    };
+    activePaths.set(path, lineage);
+    return lineage;
   };
-  const lineage = (path: string) => resolve(path);
-  const exclusive = async <T>(path: string, operation: () => Promise<T>): Promise<T> => {
-    const key = lineage(path);
-    const previous = tails.get(key) ?? Promise.resolve();
+
+  const bind = (lineage: Lineage, path: string) => {
+    lineage.paths.add(path);
+    activePaths.set(path, lineage);
+  };
+
+  const exclusive = async <T>(lineage: Lineage, operation: () => Promise<T>): Promise<T> => {
+    const previous = lineage.tail;
     let release!: () => void;
     const current = new Promise<void>((done) => { release = done; });
-    const tail = previous.then(() => current);
-    tails.set(key, tail);
+    lineage.tail = previous.then(() => current);
     await previous;
     try { return await operation(); }
-    finally { release(); if (tails.get(key) === tail) tails.delete(key); }
+    finally {
+      release();
+      lineage.pending--;
+      if (lineage.pending === 0) {
+        for (const knownPath of lineage.paths) {
+          if (activePaths.get(knownPath) === lineage) activePaths.delete(knownPath);
+        }
+      }
+    }
   };
   return {
     write<T>(path: string, content: string, writer: (resolvedPath: string, content: string) => Promise<T>) {
-      return exclusive(path, () => writer(resolve(path), content));
+      const lineage = acquire(path);
+      return exclusive(lineage, () => writer(lineage.currentPath, content));
     },
-    rename(path: string, renamer: (resolvedPath: string) => Promise<string>) {
-      return exclusive(path, async () => {
-        const oldPath = resolve(path);
+    rename(path: string, renamer: (resolvedPath: string) => Promise<string | null>) {
+      const lineage = acquire(path);
+      return exclusive(lineage, async () => {
+        const oldPath = lineage.currentPath;
         const newPath = await renamer(oldPath);
-        aliases.set(path, newPath);
-        aliases.set(oldPath, newPath);
+        if (newPath === null) return null;
+        lineage.currentPath = newPath;
+        bind(lineage, path);
+        bind(lineage, oldPath);
+        bind(lineage, newPath);
         return newPath;
       });
     },

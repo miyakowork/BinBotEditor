@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { createAutoFilenameCoordinator } from '../../src/ai/autoRename.ts';
 import { generateFilenameSuggestion } from '../../src/ai/generateFilename.ts';
+import { createPathMutationCoordinator } from '../../src/ai/pathMutationCoordinator.ts';
 
 type Tab = { id: string; path: string | null; name: string };
 
@@ -164,4 +165,53 @@ test('tree refresh failure is notified after one successful rename without retry
   await assert.doesNotReject(h.coordinator.afterSuccessfulSave(h.snapshot));
   assert.equal(h.renamed.length, 1);
   assert.equal(h.notices.length, 1);
+});
+
+test('rechecks tab identity inside the exclusive rename callback after waiting for a save', async () => {
+  const pathMutations = createPathMutationCoordinator();
+  const writeStarted = deferred<void>();
+  const finishWrite = deferred<void>();
+  const blocker = pathMutations.write('/work/untitled.ts', 'saved', async () => {
+    writeStarted.resolve(); await finishWrite.promise;
+  });
+  await writeStarted.promise;
+  const probeReached = deferred<void>();
+  const h = harness({ pathMutations, fileExists: async () => { probeReached.resolve(); return false; } });
+  const task = h.coordinator.afterSuccessfulSave(h.snapshot);
+  await probeReached.promise;
+  h.setTab(undefined);
+  finishWrite.resolve();
+  await Promise.all([blocker, task]);
+  assert.deepEqual(h.renamed, []);
+});
+
+test('rename and save interleaving keeps content and dirty state attached to the migrated tab', async () => {
+  const pathMutations = createPathMutationCoordinator();
+  const disk = new Map([['/work/untitled.ts', 'old']]);
+  let tab = { id: 'tab-1', path: '/work/untitled.ts', name: 'untitled.ts', content: 'latest', dirty: true };
+  const renameStarted = deferred<void>(); const finishRename = deferred<void>();
+  const auto = createAutoFilenameCoordinator({
+    pathMutations,
+    getSettings: () => ({ enabled: true, configured: true, providerId: 'deepseek', maxChars: 1024 }),
+    getTab: () => tab,
+    generateFilenameSuggestion: async () => 'user-service.ts',
+    fileExists: async () => false,
+    renamePath: async (path: string, name: string) => {
+      renameStarted.resolve(); await finishRename.promise;
+      const next = `/work/${name}`; disk.set(next, disk.get(path)!); disk.delete(path); return next;
+    },
+    renameOpenPaths: (_old: string, next: string) => { tab = { ...tab, path: next, name: 'user-service.ts' }; },
+    getOpenedFolder: () => null, getShowHidden: () => false,
+    listDirectory: async () => [], refreshFolderTree: () => {}, notify: () => {},
+  });
+  const naming = auto.afterSuccessfulSave({ tabId: tab.id, path: tab.path, name: tab.name, content: tab.content, language: 'typescript' });
+  await renameStarted.promise;
+  const save = pathMutations.write('/work/untitled.ts', tab.content, async (path, content) => {
+    disk.set(path, content); tab = { ...tab, dirty: false };
+  });
+  finishRename.resolve();
+  await Promise.all([naming, save]);
+  assert.deepEqual(tab, { id: 'tab-1', path: '/work/user-service.ts', name: 'user-service.ts', content: 'latest', dirty: false });
+  assert.equal(disk.get('/work/user-service.ts'), 'latest');
+  assert.equal(disk.has('/work/untitled.ts'), false);
 });
