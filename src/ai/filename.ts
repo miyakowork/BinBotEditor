@@ -42,5 +42,7 @@ export function buildGeneratedFileName(base: string, currentName: string): strin
 
 export function conflictCandidate(name: string, attempt: number): string {
   const { base, extension } = splitFileName(name);
-  return attempt <= 1 ? name : `${base}-${attempt}${extension}`;
+  if (attempt <= 1) return name;
+  const suffix = `-${attempt}`;
+  return `${base.slice(0, Math.max(0, 80 - suffix.length))}${suffix}${extension}`;
 }

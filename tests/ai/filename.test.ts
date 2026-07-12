@@ -28,3 +28,8 @@ test('preserves the current extension and increments conflicts', () => {
   assert.equal(buildGeneratedFileName('user_service.py', 'untitled.py'), 'user_service.py');
   assert.equal(conflictCandidate('user_service.py', 2), 'user_service-2.py');
 });
+
+test('reserves basename space for the conflict suffix', () => {
+  const base = 'a'.repeat(80);
+  assert.equal(conflictCandidate(`${base}.ts`, 2), `${'a'.repeat(78)}-2.ts`);
+});
