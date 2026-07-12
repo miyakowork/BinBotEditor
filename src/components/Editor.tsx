@@ -12,7 +12,7 @@ import {
   rectangularSelection,
   crosshairCursor,
 } from '@codemirror/view';
-import { EditorState, Compartment } from '@codemirror/state';
+import { EditorState, Compartment, Transaction } from '@codemirror/state';
 import {
   foldGutter,
   foldKeymap,
@@ -35,6 +35,15 @@ import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getLanguageSupport } from '../utils/languages';
 import { markdownLivePreview } from '../utils/markdownLivePreview';
+import ContextMenu, { type MenuItem } from './ContextMenu';
+import {
+  cursorTargetForContextMenu,
+  getContextMenuAvailability,
+  isFormatResultCurrent,
+  replacementForSelection,
+  type FormatRequestSnapshot,
+} from '../editor/contextMenuActions';
+import { formatSource } from '../formatters/service';
 
 /** 当前 tab 是否应启用 Markdown 实时预览。 */
 function shouldLivePreview(language: string | undefined, enabled: boolean) {
@@ -125,9 +134,16 @@ function Editor() {
 
   // Drives the fade-in transition when switching documents.
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [isFormatting, setIsFormatting] = useState(false);
+  const formatRequestId = useRef(0);
 
   // Create / recreate the editor when the active tab changes.
   useEffect(() => {
+    formatRequestId.current += 1;
+    setIsFormatting(false);
+    setContextMenu(null);
+
     if (!hostRef.current || !activeTab) {
       // No active tab: destroy any existing view.
       if (viewRef.current) {
@@ -297,6 +313,7 @@ function Editor() {
   // Cleanup on unmount.
   useEffect(() => {
     return () => {
+      formatRequestId.current += 1;
       if (viewRef.current) {
         viewRef.current.destroy();
         viewRef.current = null;
@@ -305,13 +322,158 @@ function Editor() {
     };
   }, []);
 
+  const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
+    const view = viewRef.current;
+    if (!view) return;
+    event.preventDefault();
+    const position = view.posAtCoords({ x: event.clientX, y: event.clientY });
+    if (position === null) return;
+    const target = cursorTargetForContextMenu(view.state.selection.main, position);
+    if (target !== null) view.dispatch({ selection: { anchor: target } });
+    setContextMenu({ x: event.clientX, y: event.clientY });
+  };
+
+  const handleCopy = async () => {
+    const view = viewRef.current;
+    if (!view) return;
+    const { from, to } = view.state.selection.main;
+    if (from === to) return;
+    try {
+      const selectedText = view.state.sliceDoc(from, to);
+      await navigator.clipboard.writeText(selectedText);
+    } catch (error) {
+      console.error('Failed to copy editor selection:', error);
+    } finally {
+      if (viewRef.current === view) view.focus();
+    }
+  };
+
+  const handleCut = async () => {
+    const view = viewRef.current;
+    if (!view) return;
+    const selection = view.state.selection.main;
+    if (selection.from === selection.to) return;
+    const document = view.state.doc.toString();
+    const selectedText = view.state.sliceDoc(selection.from, selection.to);
+    try {
+      await navigator.clipboard.writeText(selectedText);
+      const currentSelection = view.state.selection.main;
+      if (
+        viewRef.current !== view
+        || view.state.doc.toString() !== document
+        || currentSelection.from !== selection.from
+        || currentSelection.to !== selection.to
+      ) return;
+      view.dispatch({
+        ...replacementForSelection(selection, ''),
+        annotations: Transaction.userEvent.of('delete.cut'),
+      });
+    } catch (error) {
+      console.error('Failed to cut editor selection:', error);
+    } finally {
+      if (viewRef.current === view) view.focus();
+    }
+  };
+
+  const handlePaste = async () => {
+    const view = viewRef.current;
+    if (!view) return;
+    const selection = view.state.selection.main;
+    const document = view.state.doc.toString();
+    try {
+      const clipboardText = await navigator.clipboard.readText();
+      const currentSelection = view.state.selection.main;
+      if (
+        viewRef.current !== view
+        || view.state.doc.toString() !== document
+        || currentSelection.from !== selection.from
+        || currentSelection.to !== selection.to
+      ) return;
+      view.dispatch({
+        ...replacementForSelection(selection, clipboardText),
+        annotations: Transaction.userEvent.of('input.paste'),
+      });
+    } catch (error) {
+      console.error('Failed to paste into editor:', error);
+    } finally {
+      if (viewRef.current === view) view.focus();
+    }
+  };
+
+  const handleFormat = async () => {
+    const view = viewRef.current;
+    const tabId = mountedTabId.current;
+    const tab = useEditorStore.getState().tabs.find((item) => item.id === tabId);
+    if (!view || !tabId || !tab || isFormatting) return;
+
+    const document = view.state.doc.toString();
+    const selection = view.state.selection.main;
+    const requestId = ++formatRequestId.current;
+    const start: FormatRequestSnapshot = { requestId, tabId, document };
+    setIsFormatting(true);
+
+    try {
+      const result = await formatSource({
+        language: tab.language,
+        text: document,
+        filePath: tab.path ?? undefined,
+        range: selection.from === selection.to
+          ? undefined
+          : { from: selection.from, to: selection.to },
+      });
+      const currentView = viewRef.current;
+      const current: FormatRequestSnapshot = {
+        requestId: formatRequestId.current,
+        tabId: mountedTabId.current ?? '',
+        document: currentView?.state.doc.toString() ?? '',
+      };
+      if (!currentView || currentView !== view || !isFormatResultCurrent(start, current)) return;
+      if (result.edits.length > 0) {
+        view.dispatch({
+          changes: result.edits,
+          annotations: Transaction.userEvent.of('input.format'),
+        });
+      }
+    } catch (error) {
+      console.error('Failed to format editor content:', error);
+    } finally {
+      if (formatRequestId.current === requestId) setIsFormatting(false);
+      if (viewRef.current === view) view.focus();
+    }
+  };
+
+  const selection = viewRef.current?.state.selection.main ?? { from: 0, to: 0 };
+  const availability = getContextMenuAvailability(
+    activeTab?.language,
+    selection,
+    isFormatting,
+  );
+  const menuItems: MenuItem[] = [
+    { label: '格式化', shortcut: '⌥⇧F', disabled: !availability.format, onClick: () => void handleFormat() },
+    { label: '', separator: true },
+    { label: '剪切', shortcut: '⌘X', disabled: !availability.cut, onClick: () => void handleCut() },
+    { label: '复制', shortcut: '⌘C', disabled: !availability.copy, onClick: () => void handleCopy() },
+    { label: '粘贴', shortcut: '⌘V', disabled: !availability.paste, onClick: () => void handlePaste() },
+  ];
+
   return (
-    <div
-      ref={hostRef}
-      className={`flex-1 min-h-0 overflow-hidden bg-white dark:bg-[#1e1e1e] text-sm transition-opacity duration-150 ${
-        isTransitioning ? 'opacity-0' : 'opacity-100'
-      }`}
-    />
+    <>
+      <div
+        ref={hostRef}
+        onContextMenu={handleContextMenu}
+        className={`flex-1 min-h-0 overflow-hidden bg-white dark:bg-[#1e1e1e] text-sm transition-opacity duration-150 ${
+          isTransitioning ? 'opacity-0' : 'opacity-100'
+        }`}
+      />
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          items={menuItems}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
+    </>
   );
 }
 

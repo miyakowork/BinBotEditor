@@ -1,9 +1,31 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
+const shSyntaxBrowserAdapter = path.resolve(__dirname, 'src/formatters/shSyntaxBrowser.ts')
+
+function shSyntaxBrowserCompatibility(): Plugin {
+  return {
+    name: 'sh-syntax-browser-compatibility',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source !== 'sh-syntax' || !importer) return null
+      const normalizedImporter = importer.replaceAll('\\', '/')
+      if (
+        !normalizedImporter.includes('/node_modules/')
+        || !normalizedImporter.includes('/prettier-plugin-sh/')
+      ) return null
+      return shSyntaxBrowserAdapter
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [shSyntaxBrowserCompatibility(), react()],
+  worker: {
+    format: 'es',
+    plugins: () => [shSyntaxBrowserCompatibility()],
+  },
   base: './',
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src') }
