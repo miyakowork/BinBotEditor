@@ -2,9 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const sentinel = 'sentinel-account-service-api-key-diagnostic';
-const storage = new Map<string, string>([
-  ['editorSettings', JSON.stringify({ aiAutoFilename: true, aiFilenameMaxChars: 2048, apiKey: sentinel })],
-]);
+const storage = new Map<string, string>();
 
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
@@ -14,20 +12,46 @@ Object.defineProperty(globalThis, 'localStorage', {
   },
 });
 
-const { useSettingsStore } = await import('../../src/store/settingsStore.ts');
 const { saveSession } = await import('../../src/store/editorStore.ts');
 
-test('real settings load and update persistence discard legacy secret fields', () => {
-  const loaded = useSettingsStore.getState().settings as Record<string, unknown>;
-  assert.equal(loaded.aiAutoFilename, true);
-  assert.equal(loaded.aiFilenameMaxChars, 2048);
-  assert.equal(loaded.apiKey, undefined);
+async function loadIsolatedSettingsStore(caseName: string) {
+  return import(`../../src/store/settingsStore.ts?case=${caseName}`);
+}
 
-  useSettingsStore.getState().updateSetting('aiAutoFilename', false);
-  const serialized = storage.get('editorSettings')!;
-  assert.equal(JSON.parse(serialized).aiAutoFilename, false);
-  assert.doesNotMatch(serialized, /apiKey|api_key/);
-  assert.doesNotMatch(serialized, new RegExp(sentinel));
+test('real settings store initializes automatic naming off and persists later updates', async () => {
+  storage.clear();
+  const { useSettingsStore } = await loadIsolatedSettingsStore('empty-default');
+
+  assert.equal(useSettingsStore.getState().settings.aiAutoFilename, false);
+  assert.equal(storage.has('editorSettings'), false);
+
+  useSettingsStore.getState().updateSetting('aiAutoFilename', true);
+  assert.equal(JSON.parse(storage.get('editorSettings')!).aiAutoFilename, true);
+});
+
+test('real settings load immediately scrubs every legacy secret spelling at rest', async () => {
+  for (const secretField of ['apiKey', 'api_key']) {
+    storage.clear();
+    storage.set('editorSettings', JSON.stringify({
+      aiAutoFilename: true,
+      aiFilenameMaxChars: 2048,
+      fontSize: 19,
+      [secretField]: sentinel,
+    }));
+
+    const { useSettingsStore } = await loadIsolatedSettingsStore(`legacy-${secretField}`);
+    const loaded = useSettingsStore.getState().settings as Record<string, unknown>;
+    assert.equal(loaded.aiAutoFilename, true);
+    assert.equal(loaded.aiFilenameMaxChars, 2048);
+    assert.equal(loaded.fontSize, 19);
+    assert.equal(loaded[secretField], undefined);
+
+    const serialized = storage.get('editorSettings')!;
+    assert.equal(JSON.parse(serialized).aiAutoFilename, true);
+    assert.equal(JSON.parse(serialized).fontSize, 19);
+    assert.doesNotMatch(serialized, /apiKey|api_key/);
+    assert.doesNotMatch(serialized, new RegExp(sentinel));
+  }
 });
 
 test('real editor saveSession persists only the session projection without secrets', () => {

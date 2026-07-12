@@ -81,13 +81,20 @@ function loadSettings(): EditorSettings {
     const safeParsed = { ...parsed };
     delete safeParsed.apiKey;
     delete safeParsed.api_key;
-    return {
+    const settings = {
       ...DEFAULT_SETTINGS,
       ...safeParsed,
       aiFilenameMaxChars: clampFilenameMaxChars(parsed.aiFilenameMaxChars),
       // 快捷键需要深合并，避免旧数据缺少新增命令的默认绑定。
       shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...(parsed.shortcuts ?? {}) },
     };
+    if (
+      Object.prototype.hasOwnProperty.call(parsed, 'apiKey')
+      || Object.prototype.hasOwnProperty.call(parsed, 'api_key')
+    ) {
+      persistSettings(settings);
+    }
+    return settings;
   } catch {
     return DEFAULT_SETTINGS;
   }
