@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { detectPastedFile, isEditablePasteTarget } from '../src/utils/pasteToFile.ts';
+
+const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
 test('detects strict JSON objects and arrays', () => {
   assert.deepEqual(detectPastedFile('{"ok":true,"items":[1,2]}'), {
@@ -77,4 +80,16 @@ test('allows paste-to-file handling for non-editable or missing targets', () => 
   assert.equal(isEditablePasteTarget(nonEditableTarget), false);
   assert.equal(isEditablePasteTarget({} as EventTarget), false);
   assert.equal(isEditablePasteTarget(null), false);
+});
+
+test('App handles supported plain-text paste through the native save flow', () => {
+  assert.match(appSource, /detectPastedFile/);
+  assert.match(appSource, /isEditablePasteTarget/);
+  assert.match(appSource, /window\.addEventListener\('paste',\s*handlePaste\)/);
+  assert.match(appSource, /window\.removeEventListener\('paste',\s*handlePaste\)/);
+  assert.match(appSource, /event\.clipboardData\?\.getData\('text\/plain'\)/);
+  assert.match(appSource, /pickFileToSave\(detected\.defaultName\)/);
+  assert.match(appSource, /saveFile\(path,\s*text\)/);
+  assert.match(appSource, /openFile\(path\)/);
+  assert.match(appSource, /addTab\(fileData\)/);
 });

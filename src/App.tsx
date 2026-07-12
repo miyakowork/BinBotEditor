@@ -10,6 +10,7 @@ import { toggleThemeAnimated } from './utils/theme';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { syncMenuShortcuts } from './utils/shortcuts';
 import { detectLanguage } from './utils/languages';
+import { detectPastedFile, isEditablePasteTarget } from './utils/pasteToFile';
 import {
   pickFileToOpen,
   pickFileToSave,
@@ -98,6 +99,7 @@ function App() {
   );
   const isResizing = useRef(false);
   const isFocusSyncing = useRef(false);
+  const pasteSaveInProgress = useRef(false);
 
   // 新建文件弹框
   const [newFileOpen, setNewFileOpen] = useState(false);
@@ -194,6 +196,46 @@ function App() {
   useEffect(() => {
     syncMenuShortcuts(useSettingsStore.getState().settings.shortcuts);
   }, []);
+
+  // On non-editable app surfaces, turn recognized clipboard source into a saved file.
+  // Editable controls and CodeMirror keep their native paste behavior.
+  useEffect(() => {
+    const handlePaste = async (event: ClipboardEvent) => {
+      if (pasteSaveInProgress.current || isEditablePasteTarget(event.target)) return;
+
+      const text = event.clipboardData?.getData('text/plain') ?? '';
+      const detected = detectPastedFile(text);
+      if (!detected) return;
+
+      event.preventDefault();
+      pasteSaveInProgress.current = true;
+      try {
+        const path = await pickFileToSave(detected.defaultName);
+        if (!path) return;
+
+        await saveFile(path, text);
+        const fileData = await openFile(path);
+        addTab(fileData);
+
+        const currentFolder = useEditorStore.getState().folderPath;
+        if (currentFolder && path.startsWith(`${currentFolder.replace(/\/$/, '')}/`)) {
+          try {
+            const tree = await listDirectory(currentFolder, showHidden);
+            openFolderState(currentFolder, tree);
+          } catch (error) {
+            console.error('Failed to refresh folder after pasted file save:', error);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to create file from pasted text:', error);
+      } finally {
+        pasteSaveInProgress.current = false;
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [addTab, openFolderState, showHidden]);
 
   // Notify the Rust backend that the UI has finished rendering.
   // This triggers the window to become visible, avoiding the transparent
