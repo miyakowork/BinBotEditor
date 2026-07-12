@@ -109,7 +109,7 @@ function runBrowserResolvedWorker(workerPath: string, requests: unknown[]): Prom
   });
 }
 
-test('emitted browser worker formats shell through bundled sh-syntax WASM without breaking Java', async () => {
+test('emitted browser worker formats shell, Java, and PHP without project filesystem access', async () => {
   const outputRoot = await mkdtemp(join(tmpdir(), 'binbot-formatter-worker-'));
   try {
     await build({
@@ -134,6 +134,13 @@ test('emitted browser worker formats shell through bundled sh-syntax WASM withou
           text: 'class A{int x=1;}',
         },
       },
+      {
+        id: 75,
+        request: {
+          language: 'php',
+          text: '<?php $x=[1,2];',
+        },
+      },
     ]);
 
     assert.deepEqual(responses, [
@@ -146,6 +153,11 @@ test('emitted browser worker formats shell through bundled sh-syntax WASM withou
         id: 74,
         ok: true,
         formatted: 'class A {\n\n  int x = 1;\n}\n',
+      },
+      {
+        id: 75,
+        ok: true,
+        formatted: '<?php $x = [1, 2];\n',
       },
     ]);
   } finally {

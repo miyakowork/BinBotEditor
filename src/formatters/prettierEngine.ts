@@ -59,5 +59,6 @@ export async function formatWithPrettier(
     filepath: filepaths[language],
     rangeStart: range?.from ?? 0,
     rangeEnd: range?.to ?? text.length,
+    ...(language === 'php' ? { phpVersion: '8.4' } : {}),
   });
 }
