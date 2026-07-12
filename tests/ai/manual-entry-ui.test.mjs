@@ -23,7 +23,7 @@ test('unsaved rename changes only path-null tabs and persists the session', () =
 
 test('manual flow handles unsaved and disk files through their respective rename paths', () => {
   assert.match(editorSource, /renameUnsavedTab\(/);
-  assert.match(editorSource, /await pathMutationCoordinator\.rename\([\s\S]*?renamePath\(currentPath[\s\S]*?renameOpenPaths\([\s\S]*?refreshFolderTree/);
+  assert.match(editorSource, /await pathMutationCoordinator\.rename\([\s\S]*?renameDestinationPath\(pending\.path, newName\)[\s\S]*?renamePath\(currentPath[\s\S]*?renameOpenPaths\([\s\S]*?refreshFolderTree/);
 });
 
 test('provider-specific URL and model details stay out of filename prompt code', () => {

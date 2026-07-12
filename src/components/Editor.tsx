@@ -55,7 +55,7 @@ import {
 import { formatSource } from '../formatters/service';
 import { generateFilenameSuggestion } from '../ai/generateFilename';
 import { listDirectory, renamePath } from '../utils/fileOps';
-import { pathMutationCoordinator } from '../ai/pathMutationCoordinator';
+import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import RenamePathDialog from './RenamePathDialog';
 import {
   compactJson,
@@ -656,6 +656,7 @@ function Editor() {
     try {
       const newPath = await pathMutationCoordinator.rename(
         pending.path,
+        renameDestinationPath(pending.path, newName),
         (currentPath) => renamePath(currentPath, newName),
       );
       if (newPath === null) return;

@@ -206,12 +206,27 @@ test('rename and save interleaving keeps content and dirty state attached to the
   });
   const naming = auto.afterSuccessfulSave({ tabId: tab.id, path: tab.path, name: tab.name, content: tab.content, language: 'typescript' });
   await renameStarted.promise;
-  const save = pathMutations.write('/work/untitled.ts', tab.content, async (path, content) => {
-    disk.set(path, content); tab = { ...tab, dirty: false };
+  const savedSnapshot = { id: tab.id, path: tab.path, content: tab.content };
+  const save = pathMutations.write(savedSnapshot.path, savedSnapshot.content, async (path, content) => {
+    disk.set(path, content);
+  }).then(() => {
+    // Match App autosave: only mark the captured save clean when both path and
+    // content still identify the same current tab after the disk write.
+    if (tab.id === savedSnapshot.id && tab.path === savedSnapshot.path && tab.content === savedSnapshot.content) {
+      tab = { ...tab, dirty: false };
+    }
   });
   finishRename.resolve();
   await Promise.all([naming, save]);
-  assert.deepEqual(tab, { id: 'tab-1', path: '/work/user-service.ts', name: 'user-service.ts', content: 'latest', dirty: false });
+  assert.deepEqual(tab, { id: 'tab-1', path: '/work/user-service.ts', name: 'user-service.ts', content: 'latest', dirty: true });
   assert.equal(disk.get('/work/user-service.ts'), 'latest');
   assert.equal(disk.has('/work/untitled.ts'), false);
+
+  const currentSave = { id: tab.id, path: tab.path, content: tab.content };
+  await pathMutations.write(currentSave.path, currentSave.content, async (path, content) => { disk.set(path, content); });
+  if (tab.id === currentSave.id && tab.path === currentSave.path && tab.content === currentSave.content) {
+    tab = { ...tab, dirty: false };
+  }
+  assert.equal(tab.dirty, false);
+  assert.equal(disk.get('/work/user-service.ts'), 'latest');
 });

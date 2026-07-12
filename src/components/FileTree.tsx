@@ -13,7 +13,7 @@ import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { DirEntry } from '../types';
 import { deletePath, listDirectory, openFile, renamePath, revealInFileManager } from '../utils/fileOps';
-import { pathMutationCoordinator } from '../ai/pathMutationCoordinator';
+import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import { isPathAffected } from '../utils/fileTreeActions';
 import { getFileIcon } from '../utils/fileIcons';
 import Tooltip from './ui/Tooltip';
@@ -166,6 +166,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
     try {
       const newPath = await pathMutationCoordinator.rename(
         pendingRename.path,
+        renameDestinationPath(pendingRename.path, newName),
         (currentPath) => renamePath(currentPath, newName),
       );
       if (newPath === null) return;

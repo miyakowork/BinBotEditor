@@ -104,8 +104,10 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
         }
         if (!isCurrent(snapshot, token)) return;
 
+        const destinationPath = joinPath(directory, candidate);
         const newPath = await pathMutations.rename(
           snapshot.path,
+          destinationPath,
           (currentPath) => isCurrent(snapshot, token)
             ? dependencies.renamePath(currentPath, candidate)
             : Promise.resolve(null),
