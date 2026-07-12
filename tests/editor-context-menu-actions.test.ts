@@ -4,6 +4,7 @@ import {
   cursorTargetForContextMenu,
   getContextMenuAvailability,
   isFormatResultCurrent,
+  isAiFilenameResultCurrent,
   replacementForSelection,
 } from '../src/editor/contextMenuActions.ts';
 
@@ -24,6 +25,18 @@ test('menu availability follows language, selection, and busy state', () => {
     getContextMenuAvailability('javascript', { from: 2, to: 5 }, true).format,
     false,
   );
+});
+
+test('AI filename results require the same request, tab, and path', () => {
+  const start = { requestId: 1, tabId: 'a', path: '/a/untitled.ts' };
+  assert.equal(isAiFilenameResultCurrent(start, start), true);
+  assert.equal(isAiFilenameResultCurrent(start, { ...start, requestId: 2 }), false);
+  assert.equal(isAiFilenameResultCurrent(start, { ...start, tabId: 'b' }), false);
+  assert.equal(isAiFilenameResultCurrent(start, { ...start, path: '/a/renamed.ts' }), false);
+  assert.equal(isAiFilenameResultCurrent(
+    { requestId: 3, tabId: 'new', path: null },
+    { requestId: 3, tabId: 'new', path: null },
+  ), true);
 });
 
 test('right-click preserves a selection only when the position is inside it', () => {

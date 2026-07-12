@@ -45,10 +45,15 @@ import {
   cursorTargetForContextMenu,
   getContextMenuAvailability,
   isFormatResultCurrent,
+  isAiFilenameResultCurrent,
   replacementForSelection,
   type FormatRequestSnapshot,
+  type AiFilenameRequestSnapshot,
 } from '../editor/contextMenuActions';
 import { formatSource } from '../formatters/service';
+import { generateFilenameSuggestion } from '../ai/generateFilename';
+import { listDirectory, renamePath } from '../utils/fileOps';
+import RenamePathDialog from './RenamePathDialog';
 import {
   compactJson,
   deepParseJson,
@@ -125,6 +130,10 @@ function Editor() {
   const updateCursor = useEditorStore((s) => s.updateCursor);
   const pendingGoToLine = useEditorStore((s) => s.pendingGoToLine);
   const setPendingGoToLine = useEditorStore((s) => s.setPendingGoToLine);
+  const renameUnsavedTab = useEditorStore((s) => s.renameUnsavedTab);
+  const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
+  const folderPath = useEditorStore((s) => s.folderPath);
+  const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
 
   // 编辑器相关设置。
   const fontSize = useSettingsStore((s) => s.settings.fontSize);
@@ -135,6 +144,8 @@ function Editor() {
   const bracketMatchingOn = useSettingsStore((s) => s.settings.bracketMatching);
   const editorLineHeight = useSettingsStore((s) => s.settings.editorLineHeight);
   const mdLivePreview = useSettingsStore((s) => s.settings.markdownLivePreview);
+  const aiFilenameMaxChars = useSettingsStore((s) => s.settings.aiFilenameMaxChars);
+  const showHidden = useSettingsStore((s) => s.settings.showHidden);
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
 
@@ -157,8 +168,18 @@ function Editor() {
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isFormatting, setIsFormatting] = useState(false);
+  const [isGeneratingFilename, setIsGeneratingFilename] = useState(false);
+  const [pendingFilenameRename, setPendingFilenameRename] = useState<{
+    tabId: string;
+    path: string | null;
+    currentName: string;
+    suggestion: string;
+  } | null>(null);
+  const [filenameRenameError, setFilenameRenameError] = useState<string | null>(null);
+  const [isRenamingFilename, setIsRenamingFilename] = useState(false);
   const [jsonToolStatus, setJsonToolStatus] = useState<JsonToolStatus>(null);
   const formatRequestId = useRef(0);
+  const filenameRequestId = useRef(0);
   const jsonStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleEditorPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -170,7 +191,10 @@ function Editor() {
   // Create / recreate the editor when the active tab changes.
   useEffect(() => {
     formatRequestId.current += 1;
+    filenameRequestId.current += 1;
     setIsFormatting(false);
+    setIsGeneratingFilename(false);
+    setPendingFilenameRename(null);
     setContextMenu(null);
     setJsonToolStatus(null);
 
@@ -531,6 +555,80 @@ function Editor() {
     }
   };
 
+  const handleGenerateFilename = async () => {
+    const view = viewRef.current;
+    const tabId = mountedTabId.current;
+    const tab = useEditorStore.getState().tabs.find((item) => item.id === tabId);
+    if (!view || !tabId || !tab || isGeneratingFilename) return;
+
+    const requestId = ++filenameRequestId.current;
+    const start: AiFilenameRequestSnapshot = { requestId, tabId, path: tab.path };
+    setIsGeneratingFilename(true);
+    setFilenameRenameError(null);
+    try {
+      const suggestion = await generateFilenameSuggestion({
+        providerId: 'deepseek',
+        language: tab.language,
+        currentName: tab.name,
+        content: view.state.doc.toString(),
+        maxChars: aiFilenameMaxChars,
+      });
+      const currentTabId = mountedTabId.current ?? '';
+      const currentTab = useEditorStore.getState().tabs.find((item) => item.id === currentTabId);
+      const current: AiFilenameRequestSnapshot = {
+        requestId: filenameRequestId.current,
+        tabId: currentTabId,
+        path: currentTab?.path ?? null,
+      };
+      if (!currentTab || !isAiFilenameResultCurrent(start, current)) return;
+      setPendingFilenameRename({
+        tabId,
+        path: tab.path,
+        currentName: tab.name,
+        suggestion,
+      });
+    } catch (error) {
+      console.error('Failed to generate filename:', error);
+    } finally {
+      if (filenameRequestId.current === requestId) setIsGeneratingFilename(false);
+    }
+  };
+
+  const handleFilenameRename = async (newName: string) => {
+    const pending = pendingFilenameRename;
+    if (!pending || isRenamingFilename) return;
+    const currentTab = useEditorStore.getState().tabs.find((tab) => tab.id === pending.tabId);
+    if (!currentTab || currentTab.path !== pending.path) {
+      setPendingFilenameRename(null);
+      return;
+    }
+    if (newName === pending.currentName) {
+      setPendingFilenameRename(null);
+      return;
+    }
+    if (pending.path === null) {
+      renameUnsavedTab(pending.tabId, newName);
+      setPendingFilenameRename(null);
+      return;
+    }
+
+    setIsRenamingFilename(true);
+    setFilenameRenameError(null);
+    try {
+      const newPath = await renamePath(pending.path, newName);
+      renameOpenPaths(pending.path, newPath, false);
+      setPendingFilenameRename(null);
+      if (folderPath) {
+        const tree = await listDirectory(folderPath, showHidden);
+        refreshFolderTree(tree);
+      }
+    } catch (error) {
+      setFilenameRenameError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setIsRenamingFilename(false);
+    }
+  };
+
   const selection = viewRef.current?.state.selection.main ?? { from: 0, to: 0 };
   const availability = getContextMenuAvailability(
     activeTab?.language,
@@ -539,6 +637,7 @@ function Editor() {
   );
   const menuItems: MenuItem[] = [
     { label: '格式化', shortcut: '⌥⇧F', disabled: !availability.format, onClick: () => void handleFormat() },
+    { label: 'AI 生成文件名', disabled: isGeneratingFilename, onClick: () => void handleGenerateFilename() },
     { label: '', separator: true },
     { label: '剪切', shortcut: '⌘X', disabled: !availability.cut, onClick: () => void handleCut() },
     { label: '复制', shortcut: '⌘C', disabled: !availability.copy, onClick: () => void handleCopy() },
@@ -580,6 +679,22 @@ function Editor() {
           y={contextMenu.y}
           items={menuItems}
           onClose={() => setContextMenu(null)}
+        />
+      )}
+      {pendingFilenameRename && (
+        <RenamePathDialog
+          currentName={pendingFilenameRename.currentName}
+          suggestion={pendingFilenameRename.suggestion}
+          parentPath={pendingFilenameRename.path?.replace(/[\\/][^\\/]+$/, '') ?? '未保存文件'}
+          renaming={isRenamingFilename}
+          error={filenameRenameError}
+          onConfirm={(name) => void handleFilenameRename(name)}
+          onCancel={() => {
+            if (!isRenamingFilename) {
+              setPendingFilenameRename(null);
+              setFilenameRenameError(null);
+            }
+          }}
         />
       )}
     </div>

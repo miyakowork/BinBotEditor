@@ -6,6 +6,7 @@ import FocusSafeButton from './ui/FocusSafeButton';
 
 interface RenamePathDialogProps {
   currentName: string;
+  suggestion?: string;
   parentPath: string;
   renaming: boolean;
   error: string | null;
@@ -15,13 +16,14 @@ interface RenamePathDialogProps {
 
 function RenamePathDialog({
   currentName,
+  suggestion,
   parentPath,
   renaming,
   error,
   onConfirm,
   onCancel,
 }: RenamePathDialogProps) {
-  const [name, setName] = useState(currentName);
+  const [name, setName] = useState(suggestion ?? currentName);
   const [validationError, setValidationError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 

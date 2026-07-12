@@ -35,6 +35,7 @@ interface EditorState {
   setLanguage: (id: string, language: string) => void;
   setMissingFiles: (results: Array<{ id: string; isMissing: boolean }>) => void;
   renameOpenPaths: (oldPath: string, newPath: string, renamedDirectory: boolean) => void;
+  renameUnsavedTab: (id: string, name: string) => void;
 
   // Folder actions
   openFolder: (path: string, tree: DirEntry[]) => void;
@@ -289,6 +290,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           isMissing: false,
         };
       }),
+    }));
+    saveSession(get());
+  },
+
+  renameUnsavedTab: (id, name) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) => (
+        tab.id === id && tab.path === null ? { ...tab, name } : tab
+      )),
     }));
     saveSession(get());
   },

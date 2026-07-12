@@ -11,6 +11,12 @@ export interface FormatRequestSnapshot {
   document: string;
 }
 
+export interface AiFilenameRequestSnapshot {
+  requestId: number;
+  tabId: string;
+  path: string | null;
+}
+
 export function getContextMenuAvailability(
   language: string | undefined,
   selection: SelectionRange,
@@ -50,4 +56,13 @@ export function isFormatResultCurrent(
   return start.requestId === current.requestId
     && start.tabId === current.tabId
     && start.document === current.document;
+}
+
+export function isAiFilenameResultCurrent(
+  start: AiFilenameRequestSnapshot,
+  current: AiFilenameRequestSnapshot,
+): boolean {
+  return start.requestId === current.requestId
+    && start.tabId === current.tabId
+    && start.path === current.path;
 }

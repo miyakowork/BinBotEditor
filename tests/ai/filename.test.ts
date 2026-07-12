@@ -7,6 +7,8 @@ import {
   normalizeGeneratedBaseName,
   sampleFilenameContent,
 } from '../../src/ai/filename.ts';
+import { generateFilenameSuggestion } from '../../src/ai/generateFilename.ts';
+import type { AiRequest } from '../../src/ai/types.ts';
 
 test('samples only the first N Unicode characters', () => {
   assert.equal(sampleFilenameContent('甲乙丙丁tail', 3), '甲乙丙');
@@ -32,4 +34,63 @@ test('preserves the current extension and increments conflicts', () => {
 test('reserves basename space for the conflict suffix', () => {
   const base = 'a'.repeat(80);
   assert.equal(conflictCandidate(`${base}.ts`, 2), `${'a'.repeat(78)}-2.ts`);
+});
+
+test('filename generation clamps and samples content at the request boundary', async () => {
+  const requests: Array<{ providerId: string; request: AiRequest }> = [];
+  const content = `${'x'.repeat(17000)}PRIVATE_TAIL`;
+  const filename = await generateFilenameSuggestion({
+    providerId: 'configured-provider',
+    language: 'typescript',
+    currentName: 'untitled.ts',
+    content,
+    maxChars: 99999,
+  }, async (providerId, request) => {
+    requests.push({ providerId, request });
+    return { content: '{"filename":"user service.ts"}', providerId, modelId: 'configured-model' };
+  });
+
+  assert.equal(filename, 'user-service.ts');
+  assert.equal(requests[0].providerId, 'configured-provider');
+  assert.equal(Array.from(requests[0].request.userContent).length, 16384);
+  assert.doesNotMatch(requests[0].request.userContent, /PRIVATE_TAIL/);
+  assert.match(requests[0].request.systemPrompt, /typescript/);
+  assert.match(requests[0].request.systemPrompt, /\.ts/);
+  assert.match(requests[0].request.systemPrompt, /\{\s*"filename"\s*:\s*"\.\.\."\s*\}/);
+  assert.equal(requests[0].request.responseFormat, 'json_object');
+});
+
+test('filename generation rejects blank samples before invoking the provider', async () => {
+  let called = false;
+  await assert.rejects(
+    generateFilenameSuggestion({
+      providerId: 'configured-provider',
+      language: 'python',
+      currentName: 'untitled.py',
+      content: '   \n',
+      maxChars: 1,
+    }, async () => {
+      called = true;
+      throw new Error('must not be called');
+    }),
+    /empty/i,
+  );
+  assert.equal(called, false);
+});
+
+test('filename generation parses only the filename property', async () => {
+  await assert.rejects(
+    generateFilenameSuggestion({
+      providerId: 'configured-provider',
+      language: 'typescript',
+      currentName: 'untitled.ts',
+      content: 'const value = 1;',
+      maxChars: 1024,
+    }, async (providerId) => ({
+      content: '{"name":"wrong.ts"}',
+      providerId,
+      modelId: 'configured-model',
+    })),
+    /filename/i,
+  );
 });
