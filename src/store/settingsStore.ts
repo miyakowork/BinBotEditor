@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { clampFilenameMaxChars, DEFAULT_AI_FILENAME_MAX_CHARS } from '../ai/filename';
 import { defaultShortcuts, shortcutDef } from '../utils/shortcuts';
 
 export interface EditorSettings {
@@ -12,6 +13,8 @@ export interface EditorSettings {
   bracketMatching: boolean; // default true
   autoSave: 'off' | '1s' | '5s'; // default 'off'
   markdownLivePreview: boolean;  // Typora 式 Markdown 实时预览，default true
+  aiAutoFilename: boolean;
+  aiFilenameMaxChars: number;
 
   // 侧边栏
   sidebarFontSize: number;     // 10-24, default 16
@@ -56,6 +59,8 @@ const DEFAULT_SETTINGS: EditorSettings = {
   bracketMatching: true,
   autoSave: 'off',
   markdownLivePreview: true,
+  aiAutoFilename: false,
+  aiFilenameMaxChars: DEFAULT_AI_FILENAME_MAX_CHARS,
   sidebarFontSize: 16,
   sidebarFontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
   sidebarLineHeight: 1.4,
@@ -76,6 +81,7 @@ function loadSettings(): EditorSettings {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      aiFilenameMaxChars: clampFilenameMaxChars(parsed.aiFilenameMaxChars),
       // 快捷键需要深合并，避免旧数据缺少新增命令的默认绑定。
       shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...(parsed.shortcuts ?? {}) },
     };
@@ -99,7 +105,10 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   updateSetting: (key, value) => {
     set((state) => {
-      const next = { ...state.settings, [key]: value };
+      const next = {
+        ...state.settings,
+        [key]: key === 'aiFilenameMaxChars' ? clampFilenameMaxChars(value) : value,
+      };
       persistSettings(next);
       return { settings: next };
     });
