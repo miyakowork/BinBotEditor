@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { Tab, ThemeMode, DirEntry } from '../types';
 import { detectLanguage } from '../utils/languages';
+import { migrateRenamedPath } from '../utils/pathRename';
 
 export interface SearchResultItem {
   file_path: string;
@@ -21,6 +22,7 @@ interface EditorState {
 
   // Tab actions
   addTab: (tab: Omit<Tab, 'id' | 'isDirty' | 'isMissing' | 'cursorLine' | 'cursorCol'>) => void;
+  insertRestoredTab: (index: number, tab: Omit<Tab, 'id' | 'isDirty' | 'isMissing'>, activate: boolean) => void;
   closeTab: (id: string) => void;
   closeOtherTabs: (id: string) => void;    // 关闭除指定 tab 外的所有
   closeAllTabs: () => void;                // 关闭全部
@@ -32,9 +34,11 @@ interface EditorState {
   updateCursor: (id: string, line: number, col: number) => void;
   setLanguage: (id: string, language: string) => void;
   setMissingFiles: (results: Array<{ id: string; isMissing: boolean }>) => void;
+  renameOpenPaths: (oldPath: string, newPath: string, renamedDirectory: boolean) => void;
 
   // Folder actions
   openFolder: (path: string, tree: DirEntry[]) => void;
+  restoreFolder: (path: string, tree: DirEntry[]) => void;
   refreshFolderTree: (tree: DirEntry[]) => void;
   closeFolder: () => void;
   toggleSidebar: () => void;
@@ -134,6 +138,30 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     };
     set({ tabs: [...tabs, newTab], activeTabId: newTab.id });
     saveSession(get());
+  },
+
+  insertRestoredTab: (index, tabData, activate) => {
+    set((state) => {
+      const existing = tabData.path
+        ? state.tabs.find((tab) => tab.path === tabData.path)
+        : undefined;
+      if (existing) {
+        return activate ? { activeTabId: existing.id } : state;
+      }
+
+      const restored: Tab = {
+        ...tabData,
+        id: generateId(),
+        isDirty: false,
+        isMissing: false,
+      };
+      const tabs = [...state.tabs];
+      tabs.splice(Math.max(0, Math.min(index, tabs.length)), 0, restored);
+      return {
+        tabs,
+        activeTabId: activate ? restored.id : state.activeTabId,
+      };
+    });
   },
 
   closeTab: (id) => {
@@ -246,6 +274,25 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }));
   },
 
+  renameOpenPaths: (oldPath, newPath, renamedDirectory) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) => {
+        if (!tab.path) return tab;
+        const migratedPath = migrateRenamedPath(tab.path, oldPath, newPath, renamedDirectory);
+        if (!migratedPath) return tab;
+        const name = migratedPath.split(/[\\/]/).pop() || tab.name;
+        return {
+          ...tab,
+          path: migratedPath,
+          name,
+          language: detectLanguage(migratedPath, tab.content),
+          isMissing: false,
+        };
+      }),
+    }));
+    saveSession(get());
+  },
+
   toggleTheme: () => {
     set((state) => {
       const newTheme = state.theme === 'dark' ? 'light' : 'dark';
@@ -262,6 +309,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       sidebarVisible: true,
     }));
     saveSession(get());
+  },
+
+  restoreFolder: (path, tree) => {
+    set((state) => ({
+      folderPath: path,
+      folderTree: tree,
+      folderTreeVersion: state.folderTreeVersion + 1,
+      sidebarVisible: true,
+    }));
   },
 
   refreshFolderTree: (tree) => {

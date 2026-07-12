@@ -138,6 +138,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::file_read,
             commands::file_exists,
+            commands::delete_path,
+            commands::rename_path,
             commands::reveal_in_file_manager,
             commands::file_save,
             commands::create_file,

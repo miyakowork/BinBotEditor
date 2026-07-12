@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Search } from 'lucide-react';
+import FocusSafeButton from './FocusSafeButton';
 
 interface CustomSelectProps {
   options: { value: string; label: string }[];
@@ -172,7 +173,7 @@ export default function CustomSelect({ options, value, onChange, placeholder, se
   return (
     <div ref={containerRef} className="relative inline-block min-w-[160px] max-w-full">
       {/* Trigger */}
-      <button
+      <FocusSafeButton
         ref={triggerRef}
         type="button"
         onClick={() => {
@@ -197,7 +198,7 @@ export default function CustomSelect({ options, value, onChange, placeholder, se
             open ? 'rotate-180' : ''
           }`}
         />
-      </button>
+      </FocusSafeButton>
 
       {/* Dropdown panel – portal to body to avoid transform ancestor issues */}
       {open && createPortal(
@@ -239,11 +240,11 @@ export default function CustomSelect({ options, value, onChange, placeholder, se
               const isActive = o.value === value;
               const isHighlighted = idx === activeIndex;
               return (
-                <li
-                  key={o.value}
+                <li key={o.value}>
+                <FocusSafeButton
                   onClick={() => selectOption(o.value)}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  className={`px-3 py-1.5 text-xs cursor-pointer transition-colors duration-100 whitespace-nowrap ${
+                  className={`w-full px-3 py-1.5 text-left text-xs cursor-pointer transition-colors duration-100 whitespace-nowrap ${
                     isActive
                       ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 font-medium'
                       : isHighlighted
@@ -252,6 +253,7 @@ export default function CustomSelect({ options, value, onChange, placeholder, se
                   }`}
                 >
                   {o.label}
+                </FocusSafeButton>
                 </li>
               );
             })

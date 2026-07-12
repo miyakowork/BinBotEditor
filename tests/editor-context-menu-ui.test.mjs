@@ -16,6 +16,7 @@ test('editor renders the shared context menu with required commands', () => {
 
 test('clipboard handlers guard destructive edits and restore editor focus', () => {
   assert.match(source, /await navigator\.clipboard\.writeText\(selectedText\)[\s\S]*?view\.dispatch/);
+  assert.match(source, /const handlePaste[\s\S]*?const selection = view\.state\.selection\.main;\s*if \(selection\.from === selection\.to\) return;[\s\S]*?navigator\.clipboard\.readText\(\)/);
   assert.match(source, /await navigator\.clipboard\.readText\(\)[\s\S]*?replacementForSelection/);
   assert.match(source, /catch \(error\)[\s\S]*?console\.error/);
   assert.match(source, /finally[\s\S]*?view\.focus\(\)/);

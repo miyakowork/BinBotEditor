@@ -21,6 +21,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const KTFMT_VERSION = '0.64';
+const KTFMT_JAR_SHA1 = 'fb55016d1e328fa7523a15585a37806dfaa8992e';
 const JAR_NAME = `ktfmt-${KTFMT_VERSION}-with-dependencies.jar`;
 const MAVEN_BASE = `https://repo1.maven.org/maven2/com/facebook/ktfmt/${KTFMT_VERSION}`;
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
@@ -84,17 +85,6 @@ async function download(url) {
     fail(`Download failed (${response.status} ${response.statusText}): ${url}`);
   }
   return Buffer.from(await response.arrayBuffer());
-}
-
-async function publishedSha1() {
-  const digest = (await download(`${MAVEN_BASE}/${JAR_NAME}.sha1`))
-    .toString('utf8')
-    .trim()
-    .toLowerCase();
-  if (!/^[a-f0-9]{40}$/.test(digest)) {
-    fail(`Maven Central returned an invalid SHA-1 for ${JAR_NAME}`);
-  }
-  return digest;
 }
 
 function requiredModules(jdeps, jarPath) {
@@ -342,7 +332,7 @@ async function prepare() {
   }
 
   await mkdir(FORMATTERS_DIR, { recursive: true });
-  const digest = await publishedSha1();
+  const digest = KTFMT_JAR_SHA1;
   if (await cacheIsValid(RESOURCE_DIR, digest, jdeps)) {
     console.log(`ktfmt ${KTFMT_VERSION} resources are verified for ${process.arch}`);
     return;

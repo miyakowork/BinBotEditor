@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import {
   ChevronRight,
   ChevronDown,
@@ -11,9 +12,15 @@ import {
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { DirEntry } from '../types';
-import { openFile, listDirectory } from '../utils/fileOps';
+import { deletePath, listDirectory, openFile, renamePath, revealInFileManager } from '../utils/fileOps';
+import { isPathAffected } from '../utils/fileTreeActions';
 import { getFileIcon } from '../utils/fileIcons';
 import Tooltip from './ui/Tooltip';
+import FocusSafeButton from './ui/FocusSafeButton';
+import ContextMenu, { MenuItem } from './ContextMenu';
+import DeletePathDialog from './DeletePathDialog';
+import RenamePathDialog from './RenamePathDialog';
+import SidebarModeToggle from './SidebarModeToggle';
 
 interface SidebarStyleProps {
   fontSize: number;
@@ -40,6 +47,17 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
   const tabs = useEditorStore((s) => s.tabs);
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const addTab = useEditorStore((s) => s.addTab);
+  const closeTab = useEditorStore((s) => s.closeTab);
+  const folderPath = useEditorStore((s) => s.folderPath);
+  const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
+  const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<DirEntry | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [pendingRename, setPendingRename] = useState<DirEntry | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
   const isActive = !entry.is_dir && activeTab?.path === entry.path;
@@ -99,6 +117,100 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
     }
   };
 
+  const requestDelete = () => {
+    setDeleteError(null);
+    setPendingDelete(entry);
+  };
+
+  const requestRename = () => {
+    setRenameError(null);
+    setPendingRename(entry);
+  };
+
+  const handleContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const items: MenuItem[] = [
+      {
+        label: '在文件管理器中显示',
+        onClick: () => {
+          revealInFileManager(entry.path).catch((error) => {
+            console.error('Failed to reveal path in file manager:', error);
+          });
+        },
+      },
+      {
+        label: '重命名…',
+        onClick: requestRename,
+      },
+      { label: '', separator: true },
+      {
+        label: entry.is_dir ? '删除文件夹…' : '删除文件…',
+        danger: true,
+        onClick: requestDelete,
+      },
+    ];
+    setContextMenu({ x: event.clientX, y: event.clientY, items });
+  };
+
+  const handleRename = async (newName: string) => {
+    if (!pendingRename || !folderPath || renaming) return;
+    if (newName === pendingRename.name) {
+      setPendingRename(null);
+      return;
+    }
+
+    setRenaming(true);
+    setRenameError(null);
+    try {
+      const newPath = await renamePath(pendingRename.path, newName);
+      renameOpenPaths(pendingRename.path, newPath, pendingRename.is_dir);
+      setPendingRename(null);
+      try {
+        const tree = await listDirectory(folderPath, showHidden);
+        refreshFolderTree(tree);
+      } catch (refreshError) {
+        console.error('Renamed path but failed to refresh folder tree:', refreshError);
+      }
+    } catch (error) {
+      setRenameError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setRenaming(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete || !folderPath || deleting) return;
+    const affectedTabs = tabs.filter((tab) => (
+      tab.path !== null
+      && isPathAffected(tab.path, pendingDelete.path, pendingDelete.is_dir)
+    ));
+
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deletePath(pendingDelete.path);
+      affectedTabs.forEach((tab) => closeTab(tab.id));
+      setPendingDelete(null);
+      try {
+        const tree = await listDirectory(folderPath, showHidden);
+        refreshFolderTree(tree);
+      } catch (refreshError) {
+        console.error('Deleted path but failed to refresh folder tree:', refreshError);
+      }
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const hasUnsavedChanges = pendingDelete !== null && tabs.some((tab) => (
+    tab.isDirty
+    && tab.path !== null
+    && isPathAffected(tab.path, pendingDelete.path, pendingDelete.is_dir)
+  ));
+
   // 缩进：每层 sidebarIndent px，基础左内边距 8px
   const paddingLeft = 8 + depth * style.indent;
 
@@ -109,6 +221,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
         tabIndex={-1}
         onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
         onClick={handleClick}
+        onContextMenu={handleContextMenu}
         title={entry.path}
         style={{
           paddingLeft,
@@ -184,15 +297,58 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
           ))}
         </div>
       )}
+
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          items={contextMenu.items}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
+      {pendingDelete && (
+        <DeletePathDialog
+          name={pendingDelete.compact_name || pendingDelete.name}
+          path={pendingDelete.path}
+          isDirectory={pendingDelete.is_dir}
+          hasUnsavedChanges={hasUnsavedChanges}
+          deleting={deleting}
+          error={deleteError}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => {
+            if (!deleting) {
+              setPendingDelete(null);
+              setDeleteError(null);
+            }
+          }}
+        />
+      )}
+      {pendingRename && (
+        <RenamePathDialog
+          currentName={pendingRename.name}
+          parentPath={pendingRename.path.replace(/[\\/][^\\/]+$/, '')}
+          renaming={renaming}
+          error={renameError}
+          onConfirm={handleRename}
+          onCancel={() => {
+            if (!renaming) {
+              setPendingRename(null);
+              setRenameError(null);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
 
 interface FileTreeProps {
   width?: number;
+  outlineAvailable?: boolean;
+  onShowOutline?: () => void;
 }
 
-function FileTree({ width }: FileTreeProps) {
+function FileTree({ width, outlineAvailable = false, onShowOutline }: FileTreeProps) {
   const folderPath = useEditorStore((s) => s.folderPath);
   const folderTree = useEditorStore((s) => s.folderTree);
   const folderTreeVersion = useEditorStore((s) => s.folderTreeVersion);
@@ -226,9 +382,9 @@ function FileTree({ width }: FileTreeProps) {
     }
   };
 
-  if (!folderPath || !folderTree) return null;
-
-  const folderName = folderPath.split('/').filter(Boolean).pop() || folderPath;
+  const folderName = folderPath
+    ? folderPath.split('/').filter(Boolean).pop() || folderPath
+    : '文件树';
 
   return (
     <div
@@ -240,47 +396,60 @@ function FileTree({ width }: FileTreeProps) {
         className="flex items-center justify-between h-9 px-3 shrink-0 border-b border-gray-200 dark:border-[#2d2d2d]"
       >
         <span
-          title={folderPath}
+          title={folderPath || '文件树'}
           className="truncate text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
         >
           {folderName}
         </span>
         <div className="flex items-center gap-1">
-          <Tooltip content={showHidden ? '隐藏隐藏文件夹' : '显示隐藏文件夹'}>
-            <button
-              onClick={handleToggleHidden}
-              className={`shrink-0 flex items-center justify-center w-5 h-5 rounded transition-colors duration-100 hover:bg-gray-300 dark:hover:bg-[#3a3a3a] ${
-                showHidden
-                  ? 'text-blue-500 dark:text-blue-400'
-                  : 'text-gray-400 dark:text-gray-500'
-              }`}
-            >
-              {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            </button>
-          </Tooltip>
-          <Tooltip content="关闭文件夹">
-            <button
-              onClick={closeFolder}
-              className="shrink-0 flex items-center justify-center w-5 h-5 rounded transition-transform duration-100 hover:scale-110 hover:bg-gray-300 dark:hover:bg-[#3a3a3a] text-gray-500 dark:text-gray-400"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </Tooltip>
+          {outlineAvailable && onShowOutline && (
+            <SidebarModeToggle mode="files" onChange={(mode) => { if (mode === 'outline') onShowOutline(); }} />
+          )}
+          {folderPath && (
+            <>
+              <Tooltip content={showHidden ? '隐藏隐藏文件夹' : '显示隐藏文件夹'}>
+                <FocusSafeButton
+                  onClick={handleToggleHidden}
+                  className={`shrink-0 flex items-center justify-center w-5 h-5 rounded transition-colors duration-100 hover:bg-gray-300 dark:hover:bg-[#3a3a3a] ${
+                    showHidden
+                      ? 'text-blue-500 dark:text-blue-400'
+                      : 'text-gray-400 dark:text-gray-500'
+                  }`}
+                >
+                  {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                </FocusSafeButton>
+              </Tooltip>
+              <Tooltip content="关闭文件夹">
+                <FocusSafeButton
+                  onClick={closeFolder}
+                  className="shrink-0 flex items-center justify-center w-5 h-5 rounded transition-transform duration-100 hover:scale-110 hover:bg-gray-300 dark:hover:bg-[#3a3a3a] text-gray-500 dark:text-gray-400"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </FocusSafeButton>
+              </Tooltip>
+            </>
+          )}
         </div>
       </div>
 
       {/* 文件树（纵向滚动） */}
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin py-1">
-        {folderTree.map((entry) => (
-          <TreeNode
-            key={entry.path}
-            entry={entry}
-            depth={0}
-            style={sidebarStyle}
-            showHidden={showHidden}
-            refreshVersion={folderTreeVersion}
-          />
-        ))}
+        {!folderPath || !folderTree ? (
+          <div className="flex h-full items-center justify-center px-4 text-center text-xs text-gray-400 dark:text-gray-500">
+            未打开文件夹
+          </div>
+        ) : (
+          folderTree.map((entry) => (
+            <TreeNode
+              key={entry.path}
+              entry={entry}
+              depth={0}
+              style={sidebarStyle}
+              showHidden={showHidden}
+              refreshVersion={folderTreeVersion}
+            />
+          ))
+        )}
       </div>
     </div>
   );

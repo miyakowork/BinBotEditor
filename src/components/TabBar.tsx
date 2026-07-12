@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { X, Plus, FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
-import { revealInFileManager } from '../utils/fileOps';
+import { listDirectory, renamePath, revealInFileManager } from '../utils/fileOps';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import Tooltip from './ui/Tooltip';
+import FocusSafeButton from './ui/FocusSafeButton';
+import RenamePathDialog from './RenamePathDialog';
 
 interface TabBarProps {
   onNewFile: () => void;
@@ -25,8 +28,15 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
   const closeAllTabs = useEditorStore((s) => s.closeAllTabs);
   const closeSavedTabs = useEditorStore((s) => s.closeSavedTabs);
   const closeTabsToRight = useEditorStore((s) => s.closeTabsToRight);
+  const folderPath = useEditorStore((s) => s.folderPath);
+  const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
+  const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
+  const showHidden = useSettingsStore((s) => s.settings.showHidden);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [pendingRename, setPendingRename] = useState<{ path: string; name: string } | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
 
   const handleContextMenu = (e: React.MouseEvent, tabId: string) => {
     e.preventDefault();
@@ -37,7 +47,8 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
     const idx = tabs.findIndex((t) => t.id === tabId);
     const hasTabsToRight = idx > -1 && idx < tabs.length - 1;
     const hasSavedTabs = tabs.some((t) => !t.isDirty);
-    const tabPath = tabs.find((t) => t.id === tabId)?.path ?? null;
+    const targetTab = tabs.find((t) => t.id === tabId);
+    const tabPath = targetTab?.path ?? null;
     return [
       { label: '关闭', shortcut: '⌘W', onClick: () => onCloseTab(tabId) },
       { label: '关闭其他标签', onClick: () => closeOtherTabs(tabId), disabled: tabs.length <= 1 },
@@ -52,6 +63,16 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
         },
         disabled: !tabPath,
       },
+      {
+        label: '重命名…',
+        onClick: () => {
+          if (tabPath && targetTab) {
+            setRenameError(null);
+            setPendingRename({ path: tabPath, name: targetTab.name });
+          }
+        },
+        disabled: !tabPath,
+      },
       { label: '', separator: true },
       { label: '向右拆分', shortcut: '⌥⌘2', disabled: true },
       { label: '向下拆分', shortcut: '⌥⌘3', disabled: true },
@@ -59,6 +80,38 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
       { label: '固定', disabled: true },
     ];
   };
+
+  const handleRename = async (newName: string) => {
+    if (!pendingRename || renaming) return;
+    if (newName === pendingRename.name) {
+      setPendingRename(null);
+      return;
+    }
+
+    setRenaming(true);
+    setRenameError(null);
+    try {
+      const newPath = await renamePath(pendingRename.path, newName);
+      renameOpenPaths(pendingRename.path, newPath, false);
+      setPendingRename(null);
+      if (folderPath) {
+        try {
+          const tree = await listDirectory(folderPath, showHidden);
+          refreshFolderTree(tree);
+        } catch (refreshError) {
+          console.error('Renamed path but failed to refresh folder tree:', refreshError);
+        }
+      }
+    } catch (error) {
+      setRenameError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setRenaming(false);
+    }
+  };
+
+  const renameParentPath = pendingRename
+    ? pendingRename.path.replace(/[\\/][^\\/]+$/, '')
+    : '';
 
   return (
     <div className="flex items-stretch h-9 bg-gray-100 dark:bg-[#252526] border-b border-gray-200 dark:border-[#2d2d2d] select-none transition-colors duration-200">
@@ -95,7 +148,7 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
 
               {/* Close button / dirty dot */}
               <Tooltip content="关闭标签">
-                <button
+                <FocusSafeButton
                   onClick={(e) => {
                     e.stopPropagation();
                     onCloseTab(tab.id);
@@ -110,7 +163,7 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
                   ) : (
                     <X className="w-3 h-3 opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
                   )}
-                </button>
+                </FocusSafeButton>
               </Tooltip>
             </div>
           );
@@ -120,12 +173,12 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
       {/* New file button — 紧贴标签右侧 */}
       <div className="shrink-0 flex items-center">
         <Tooltip content="新建文件">
-          <button
+          <FocusSafeButton
             onClick={onNewFile}
             className="flex items-center justify-center w-8 h-full text-gray-500 dark:text-gray-400 transition-colors duration-150 hover:bg-gray-200 dark:hover:bg-[#2d2d2d]"
           >
             <Plus className="w-4 h-4" />
-          </button>
+          </FocusSafeButton>
         </Tooltip>
       </div>
 
@@ -139,6 +192,21 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
           y={contextMenu.y}
           items={buildMenuItems(contextMenu.tabId)}
           onClose={() => setContextMenu(null)}
+        />
+      )}
+      {pendingRename && (
+        <RenamePathDialog
+          currentName={pendingRename.name}
+          parentPath={renameParentPath}
+          renaming={renaming}
+          error={renameError}
+          onConfirm={handleRename}
+          onCancel={() => {
+            if (!renaming) {
+              setPendingRename(null);
+              setRenameError(null);
+            }
+          }}
         />
       )}
     </div>

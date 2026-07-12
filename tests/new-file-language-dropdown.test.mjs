@@ -9,26 +9,26 @@ const source = readFileSync(
 
 test('language dropdown opens on pointer down before the filename input blur consumes the click', () => {
   const languageSection = source.match(
-    /\{\/\* 语言类型 \*\/\}[\s\S]*?<button[\s\S]*?<\/button>/,
+    /\{\/\* 语言类型 \*\/\}[\s\S]*?<FocusSafeButton[\s\S]*?<\/FocusSafeButton>/,
   )?.[0] ?? '';
 
   assert.match(
     languageSection,
-    /onPointerDown=\{\(\) => setLangDropdownOpen\(\(v\) => !v\)\}/,
-  );
-  assert.doesNotMatch(
-    languageSection,
     /onClick=\{\(\) => setLangDropdownOpen\(\(v\) => !v\)\}/,
   );
+  assert.match(source, /import FocusSafeButton from '\.\/ui\/FocusSafeButton';/);
 });
 
 test('new-file backdrop closes on pointer down without treating dialog content as the backdrop', () => {
   assert.match(
     source,
-    /className="fixed inset-0[^\"]*"\s+onPointerDown=\{\(e\) => \{\s+if \(e\.target === e\.currentTarget\) onCancel\(\);/,
+    /<FocusSafeBackdrop\s+className="fixed inset-0[^\"]*"\s+onDismiss=\{onCancel\}/,
   );
-  assert.doesNotMatch(
+});
+
+test('new-file backdrop applies the shared gaussian blur treatment', () => {
+  assert.match(
     source,
-    /className="fixed inset-0[^\"]*"\s+onClick=\{\(e\) => \{\s+if \(e\.target === e\.currentTarget\) onCancel\(\);/,
+    /className="fixed inset-0[^\"]*\bbackdrop-blur-sm\b[^\"]*"/,
   );
 });

@@ -2,11 +2,9 @@ import {
   EditorView,
   Decoration,
   DecorationSet,
-  ViewPlugin,
-  ViewUpdate,
   WidgetType,
 } from '@codemirror/view';
-import { EditorState, Extension, Range } from '@codemirror/state';
+import { EditorState, Extension, Range, StateField } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 
@@ -68,10 +66,45 @@ class HrWidget extends WidgetType {
   }
 }
 
+/** Click-safe replacement for an opening or closing fenced-code marker. */
+class CodeBoundaryWidget extends WidgetType {
+  constructor(
+    private label: string,
+    private targetPos: number,
+    private kind: 'language' | 'footer',
+  ) {
+    super();
+  }
+  eq(other: CodeBoundaryWidget) {
+    return other.label === this.label
+      && other.targetPos === this.targetPos
+      && other.kind === this.kind;
+  }
+  toDOM(view: EditorView) {
+    const shell = document.createElement('div');
+    shell.className = this.kind === 'language'
+      ? 'cm-md-code-header-shell'
+      : 'cm-md-code-footer-shell';
+    const content = document.createElement('div');
+    content.className = this.kind === 'language' ? 'cm-md-code-header' : 'cm-md-code-footer';
+    content.textContent = this.label || '\u00a0';
+    shell.appendChild(content);
+    shell.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      view.dispatch({ selection: { anchor: this.targetPos } });
+      view.focus();
+    });
+    return shell;
+  }
+  get estimatedHeight() {
+    return this.kind === 'language' ? 38 : 20;
+  }
+}
+
 /** 任务列表复选框，点击可回写源文档 [ ] <-> [x]。 */
 class CheckboxWidget extends WidgetType {
   constructor(
-    private view: EditorView,
     private pos: number,
     private checked: boolean,
   ) {
@@ -80,7 +113,7 @@ class CheckboxWidget extends WidgetType {
   eq(other: CheckboxWidget) {
     return other.checked === this.checked && other.pos === this.pos;
   }
-  toDOM() {
+  toDOM(view: EditorView) {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.className = 'cm-md-task-checkbox';
@@ -89,10 +122,10 @@ class CheckboxWidget extends WidgetType {
     box.addEventListener('change', () => {
       // TaskMarker 为 "[ ]"/"[x]" 共 3 个字符，状态位于 pos+1。
       const stateChar = this.checked ? ' ' : 'x';
-      this.view.dispatch({
+      view.dispatch({
         changes: { from: this.pos + 1, to: this.pos + 2, insert: stateChar },
       });
-      this.view.focus();
+      view.focus();
     });
     return box;
   }
@@ -133,8 +166,7 @@ interface BuildResult {
 }
 
 /** 遍历可视区域语法树，产出用于渲染的装饰集及需原子跳过的隐藏/替换集。 */
-function buildDecorations(view: EditorView): BuildResult {
-  const state = view.state;
+function buildDecorations(state: EditorState): BuildResult {
   const deco: Range<Decoration>[] = [];
   const atomic: Range<Decoration>[] = [];
 
@@ -149,6 +181,13 @@ function buildDecorations(view: EditorView): BuildResult {
   const replaceWith = (from: number, to: number, widget: WidgetType) => {
     if (from > to) return;
     const d = Decoration.replace({ widget });
+    deco.push(d.range(from, to));
+    atomic.push(d.range(from, to));
+  };
+  // Replace whole source lines, including line breaks, with layout-aware block widgets.
+  const replaceBlockWith = (from: number, to: number, widget: WidgetType) => {
+    if (from >= to) return;
+    const d = Decoration.replace({ widget, block: true });
     deco.push(d.range(from, to));
     atomic.push(d.range(from, to));
   };
@@ -172,10 +211,7 @@ function buildDecorations(view: EditorView): BuildResult {
     return state.doc.sliceString(pos, pos + 1) === ' ' ? pos + 1 : pos;
   };
 
-  for (const { from, to } of view.visibleRanges) {
-    syntaxTree(state).iterate({
-      from,
-      to,
+  syntaxTree(state).iterate({
       enter: (node) => {
         const name = node.name;
         const nf = node.from;
@@ -218,8 +254,31 @@ function buildDecorations(view: EditorView): BuildResult {
           return;
         }
         if (name === 'FencedCode') {
-          lineDecoForRange(nf, nt, 'cm-md-code-block');
-          return;
+          const marks = node.node.getChildren('CodeMark');
+          if (marks.length >= 2) {
+            const info = node.node.getChild('CodeInfo');
+            const language = info
+              ? state.doc.sliceString(info.from, info.to).trim().split(/\s+/, 1)[0]
+              : '';
+            const openingLine = state.doc.lineAt(marks[0].from);
+            const closingLine = state.doc.lineAt(marks[marks.length - 1].from);
+            const firstCodeLine = state.doc.line(openingLine.number + 1);
+            const lastCodeLine = state.doc.line(closingLine.number - 1);
+            for (let ln = firstCodeLine.number; ln <= lastCodeLine.number; ln++) {
+              markLine(state.doc.line(ln).from, 'cm-md-code-block');
+            }
+            replaceBlockWith(
+              openingLine.from,
+              firstCodeLine.from,
+              new CodeBoundaryWidget(language || 'text', firstCodeLine.from, 'language'),
+            );
+            replaceBlockWith(
+              lastCodeLine.to,
+              closingLine.to,
+              new CodeBoundaryWidget('', lastCodeLine.to, 'footer'),
+            );
+          }
+          return false;
         }
 
         // ---- 标记节点：按聚焦状态隐藏 ----
@@ -241,7 +300,7 @@ function buildDecorations(view: EditorView): BuildResult {
             return;
           }
           case 'CodeMark': {
-            // 仅隐藏行内代码的反引号；围栏代码块的 ``` 保留以维持语言高亮。
+            // Fenced-code markers are handled by the parent block decoration.
             if (parent && parent.name === 'InlineCode' && !selectionOverlaps(state, parent.from, parent.to)) {
               hide(nf, nt);
             }
@@ -277,7 +336,7 @@ function buildDecorations(view: EditorView): BuildResult {
           case 'TaskMarker': {
             if (selectionOnLines(state, nf, nt)) return;
             const checked = /[xX]/.test(state.doc.sliceString(nf, nt));
-            replaceWith(nf, eatTrailingSpace(nt), new CheckboxWidget(view, nf, checked));
+            replaceWith(nf, eatTrailingSpace(nt), new CheckboxWidget(nf, checked));
             return;
           }
           case 'HorizontalRule': {
@@ -293,8 +352,7 @@ function buildDecorations(view: EditorView): BuildResult {
           }
         }
       },
-    });
-  }
+  });
 
   return {
     deco: Decoration.set(deco, true),
@@ -302,41 +360,19 @@ function buildDecorations(view: EditorView): BuildResult {
   };
 }
 
-const livePreviewPlugin = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
-    atomic: DecorationSet;
-
-    constructor(view: EditorView) {
-      const { deco, atomic } = buildDecorations(view);
-      this.decorations = deco;
-      this.atomic = atomic;
-    }
-
-    update(update: ViewUpdate) {
-      if (
-        update.docChanged ||
-        update.viewportChanged ||
-        update.selectionSet ||
-        syntaxTree(update.state) !== syntaxTree(update.startState)
-      ) {
-        const { deco, atomic } = buildDecorations(update.view);
-        this.decorations = deco;
-        this.atomic = atomic;
-      }
-    }
-  },
-  {
-    decorations: (v) => v.decorations,
-    provide: (plugin) =>
-      EditorView.atomicRanges.of((view) => view.plugin(plugin)?.atomic ?? Decoration.none),
-  },
-);
+const livePreviewField = StateField.define<BuildResult>({
+  create: (state) => buildDecorations(state),
+  update: (_value, transaction) => buildDecorations(transaction.state),
+  provide: (field) => [
+    EditorView.decorations.from(field, (value) => value.deco),
+    EditorView.atomicRanges.of((view) => view.state.field(field).atomic),
+  ],
+});
 
 /**
  * 返回 Typora 式实时预览扩展。应仅在 Markdown 文档上启用，且需在语言支持
  * （提供语法树）之后加载。
  */
 export function markdownLivePreview(): Extension {
-  return [livePreviewPlugin];
+  return [livePreviewField];
 }

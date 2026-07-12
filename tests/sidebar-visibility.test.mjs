@@ -8,13 +8,13 @@ const storeSource = readFileSync(
   'utf8',
 );
 
-test('sidebar requires a non-empty opened folder tree', () => {
+test('sidebar shows for Markdown Outline or a non-empty opened folder tree', () => {
   assert.match(appSource, /const folderTree = useEditorStore\(\(s\) => s\.folderTree\)/);
   assert.match(
     appSource,
-    /const shouldShowSidebar = Boolean\(folderPath && folderTree\?\.length && sidebarVisible\)/,
+    /const shouldShowSidebar = Boolean\([\s\S]*?sidebarVisible && \(activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)\)/,
   );
-  assert.match(appSource, /\{shouldShowSidebar && \([\s\S]*?<FileTree[\s\S]*?cursor-col-resize/);
+  assert.match(appSource, /\{shouldShowSidebar && \([\s\S]*?<MarkdownOutline[\s\S]*?<FileTree[\s\S]*?cursor-col-resize/);
 });
 
 test('opening a folder makes its sidebar visible when entries appear', () => {

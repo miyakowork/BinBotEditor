@@ -1,6 +1,5 @@
-import { useEditorStore } from '../store/editorStore';
-import { useSettingsStore } from '../store/settingsStore';
-import { readFile, listDirectory } from './fileOps';
+import { useEditorStore, saveSession } from '../store/editorStore';
+import { readFile } from './fileOps';
 import { detectLanguage } from './languages';
 
 interface SavedTab {
@@ -18,73 +17,76 @@ interface SavedSession {
   folderPath: string | null;
 }
 
-/**
- * 从 localStorage 恢复上次的会话：文件夹树、标签页、活动标签。
- * 所有磁盘操作都做容错处理，文件或文件夹可能已被删除/移动。
- */
-export async function restoreSession() {
+export interface CriticalSessionRestore {
+  session: SavedSession | null;
+  activeLanguage: string | null;
+  activeRestored: boolean;
+  folderPath: string | null;
+}
+
+function readSavedSession(): SavedSession | null {
   const raw = localStorage.getItem('editorSession');
-  if (!raw) return;
-
-  let session: SavedSession;
+  if (!raw) return null;
   try {
-    session = JSON.parse(raw);
+    const parsed = JSON.parse(raw) as SavedSession;
+    return Array.isArray(parsed.tabs) ? parsed : null;
   } catch {
-    // JSON 解析失败，忽略
-    return;
+    return null;
+  }
+}
+
+async function restoreTab(tab: SavedTab, index: number, activate: boolean): Promise<boolean> {
+  try {
+    const content = tab.path
+      ? await readFile(tab.path)
+      : tab.content;
+    if (content === undefined) return false;
+
+    useEditorStore.getState().insertRestoredTab(index, {
+      name: tab.name || 'untitled',
+      path: tab.path,
+      content,
+      language: tab.language || (tab.path ? detectLanguage(tab.path, content) : 'plaintext'),
+      cursorLine: tab.cursorLine || 1,
+      cursorCol: tab.cursorCol || 1,
+    }, activate);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Restore only the active tab so startup is not blocked by every open file. */
+export async function restoreCriticalSession(): Promise<CriticalSessionRestore> {
+  const session = readSavedSession();
+  if (!session) {
+    return { session: null, activeLanguage: null, activeRestored: false, folderPath: null };
   }
 
-  const store = useEditorStore.getState();
+  const activeIndex = session.activeTabIndex;
+  const activeTab = activeIndex >= 0 ? session.tabs[activeIndex] : undefined;
+  const activeRestored = activeTab
+    ? await restoreTab(activeTab, activeIndex, true)
+    : false;
 
-  // 恢复文件夹
-  if (session.folderPath) {
-    try {
-      const showHidden = useSettingsStore.getState().settings.showHidden;
-      const tree = await listDirectory(session.folderPath, showHidden);
-      store.openFolder(session.folderPath, tree);
-    } catch {
-      // 文件夹可能已被删除，忽略
-    }
-  }
+  return {
+    session,
+    activeLanguage: activeRestored
+      ? useEditorStore.getState().getActiveTab()?.language ?? null
+      : null,
+    activeRestored,
+    folderPath: session.folderPath,
+  };
+}
 
-  // 恢复标签页
-  if (Array.isArray(session.tabs)) {
-    for (const tab of session.tabs) {
-      if (tab.path) {
-        try {
-          const content = await readFile(tab.path);
-          store.addTab({
-            name: tab.name,
-            path: tab.path,
-            content,
-            language: tab.language || detectLanguage(tab.path, content),
-          });
-          // 恢复光标位置（针对刚添加的标签）
-          const currentTabs = useEditorStore.getState().tabs;
-          const addedTab = currentTabs[currentTabs.length - 1];
-          if (addedTab) {
-            store.updateCursor(addedTab.id, tab.cursorLine || 1, tab.cursorCol || 1);
-          }
-        } catch {
-          // 文件可能已被删除，跳过
-        }
-      } else if (tab.content !== undefined) {
-        // untitled 文件，恢复内容
-        store.addTab({
-          name: tab.name || 'untitled',
-          path: null,
-          content: tab.content,
-          language: tab.language || 'plaintext',
-        });
-      }
-    }
-  }
+/** Restore non-critical tabs after the main window has already been revealed. */
+export async function restoreRemainingSession(restore: CriticalSessionRestore): Promise<void> {
+  const { session } = restore;
+  if (!session) return;
 
-  // 恢复活动标签（用索引而非 id，因为 id 是运行时生成的）
-  if (typeof session.activeTabIndex === 'number' && session.activeTabIndex >= 0) {
-    const currentTabs = useEditorStore.getState().tabs;
-    if (session.activeTabIndex < currentTabs.length) {
-      store.setActiveTab(currentTabs[session.activeTabIndex].id);
-    }
+  for (let index = 0; index < session.tabs.length; index += 1) {
+    if (restore.activeRestored && index === session.activeTabIndex) continue;
+    await restoreTab(session.tabs[index], index, false);
   }
+  saveSession(useEditorStore.getState());
 }

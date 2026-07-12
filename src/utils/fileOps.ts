@@ -69,6 +69,16 @@ export async function revealInFileManager(path: string): Promise<void> {
   await invoke<void>('reveal_in_file_manager', { path });
 }
 
+/** Permanently delete a file or recursively delete a directory. */
+export async function deletePath(path: string): Promise<void> {
+  await invoke<void>('delete_path', { path });
+}
+
+/** Rename a file or directory within its current parent directory. */
+export async function renamePath(path: string, newName: string): Promise<string> {
+  return await invoke<string>('rename_path', { path, newName });
+}
+
 /**
  * Get file metadata
  */

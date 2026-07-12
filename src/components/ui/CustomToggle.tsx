@@ -5,8 +5,7 @@ interface CustomToggleProps {
 
 export default function CustomToggle({ checked, onChange }: CustomToggleProps) {
   return (
-    <button
-      type="button"
+    <FocusSafeButton
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/50 ${
         checked
@@ -19,6 +18,7 @@ export default function CustomToggle({ checked, onChange }: CustomToggleProps) {
           checked ? 'translate-x-4' : 'translate-x-0.5'
         }`}
       />
-    </button>
+    </FocusSafeButton>
   );
 }
+import FocusSafeButton from './FocusSafeButton';

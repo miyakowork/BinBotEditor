@@ -273,6 +273,54 @@ pub fn file_exists(path: String) -> Result<bool, String> {
         .map_err(|e| format!("Failed to check file existence: {}", e))
 }
 
+/// Permanently delete a file, or recursively delete a directory and its contents.
+#[tauri::command]
+pub fn delete_path(path: String) -> Result<(), String> {
+    let target = Path::new(&path);
+    if !target.exists() {
+        return Err(format!("路径不存在: {}", path));
+    }
+
+    if target.is_dir() {
+        fs::remove_dir_all(target).map_err(|e| format!("删除文件夹失败: {}", e))
+    } else {
+        fs::remove_file(target).map_err(|e| format!("删除文件失败: {}", e))
+    }
+}
+
+/// Rename a file or directory within its current parent without overwriting.
+#[tauri::command]
+pub fn rename_path(path: String, new_name: String) -> Result<String, String> {
+    let trimmed = new_name.trim();
+    if trimmed.is_empty() {
+        return Err("名称不能为空".to_string());
+    }
+    if trimmed == "." || trimmed == ".." {
+        return Err("名称不能是 . 或 ..".to_string());
+    }
+    if new_name.contains('/') || new_name.contains('\\') {
+        return Err("名称不能包含路径分隔符".to_string());
+    }
+
+    let source = Path::new(&path);
+    if !source.exists() {
+        return Err(format!("路径不存在: {}", path));
+    }
+    let parent = source
+        .parent()
+        .ok_or_else(|| "无法重命名没有父目录的路径".to_string())?;
+    let destination = parent.join(&new_name);
+    if destination == source {
+        return Ok(path);
+    }
+    if destination.exists() {
+        return Err(format!("目标已存在: {}", destination.to_string_lossy()));
+    }
+
+    fs::rename(source, &destination).map_err(|e| format!("重命名失败: {}", e))?;
+    Ok(destination.to_string_lossy().into_owned())
+}
+
 /// 在系统文件管理器中显示指定文件（并选中该文件）。
 /// macOS 使用 `open -R`，Windows 使用 `explorer /select,`，Linux 回退到打开所在目录。
 #[tauri::command]
@@ -480,6 +528,92 @@ fn clean_font_name(stem: &str) -> String {
 mod tests {
     use super::*;
     use std::env;
+
+    #[test]
+    fn delete_path_removes_a_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("remove-me.txt");
+        fs::write(&file, "content").unwrap();
+
+        delete_path(file.to_string_lossy().into_owned()).unwrap();
+
+        assert!(!file.exists());
+    }
+
+    #[test]
+    fn delete_path_recursively_removes_a_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let directory = temp.path().join("remove-me");
+        fs::create_dir_all(directory.join("nested")).unwrap();
+        fs::write(directory.join("nested/file.txt"), "content").unwrap();
+
+        delete_path(directory.to_string_lossy().into_owned()).unwrap();
+
+        assert!(!directory.exists());
+    }
+
+    #[test]
+    fn delete_path_rejects_a_missing_target() {
+        let temp = tempfile::tempdir().unwrap();
+        let missing = temp.path().join("missing");
+
+        let error = delete_path(missing.to_string_lossy().into_owned()).unwrap_err();
+
+        assert!(error.contains("路径不存在"));
+    }
+
+    #[test]
+    fn rename_path_renames_a_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("before.txt");
+        fs::write(&file, "content").unwrap();
+
+        let renamed = rename_path(file.to_string_lossy().into_owned(), "after.ts".into()).unwrap();
+
+        assert_eq!(Path::new(&renamed), temp.path().join("after.ts"));
+        assert!(!file.exists());
+        assert!(temp.path().join("after.ts").exists());
+    }
+
+    #[test]
+    fn rename_path_moves_a_directory_tree() {
+        let temp = tempfile::tempdir().unwrap();
+        let directory = temp.path().join("before");
+        fs::create_dir_all(directory.join("nested")).unwrap();
+        fs::write(directory.join("nested/file.txt"), "content").unwrap();
+
+        rename_path(directory.to_string_lossy().into_owned(), "after".into()).unwrap();
+
+        assert!(temp.path().join("after/nested/file.txt").exists());
+        assert!(!directory.exists());
+    }
+
+    #[test]
+    fn rename_path_rejects_invalid_names() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("before.txt");
+        fs::write(&file, "content").unwrap();
+
+        for invalid in ["", "   ", ".", "..", "nested/name", "nested\\name"] {
+            assert!(rename_path(file.to_string_lossy().into_owned(), invalid.into()).is_err());
+        }
+        assert!(file.exists());
+    }
+
+    #[test]
+    fn rename_path_never_overwrites_an_existing_destination() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source.txt");
+        let destination = temp.path().join("destination.txt");
+        fs::write(&source, "source").unwrap();
+        fs::write(&destination, "destination").unwrap();
+
+        let error = rename_path(source.to_string_lossy().into_owned(), "destination.txt".into()).unwrap_err();
+
+        assert!(error.contains("已存在"));
+        assert_eq!(fs::read_to_string(source).unwrap(), "source");
+        assert_eq!(fs::read_to_string(destination).unwrap(), "destination");
+    }
 
     /// 验证只读取一级目录
     #[test]

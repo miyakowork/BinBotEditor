@@ -21,6 +21,8 @@ import CustomNumberInput from './ui/CustomNumberInput';
 import CustomToggle from './ui/CustomToggle';
 import Tooltip from './ui/Tooltip';
 import ShortcutRecorder from './ui/ShortcutRecorder';
+import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
+import FocusSafeButton from './ui/FocusSafeButton';
 import {
   SHORTCUT_DEFS,
   EDITOR_BUILTIN_SHORTCUTS,
@@ -151,7 +153,7 @@ function RadioGroup<T extends string>({
   return (
     <div className="inline-flex rounded border border-gray-300 dark:border-[#3a3a3a] overflow-hidden">
       {options.map((o) => (
-        <button
+        <FocusSafeButton
           key={o.value}
           onClick={() => onChange(o.value)}
           className={`text-xs px-3 py-1 transition-colors duration-100 ${
@@ -161,7 +163,7 @@ function RadioGroup<T extends string>({
           }`}
         >
           {o.label}
-        </button>
+        </FocusSafeButton>
       ))}
     </div>
   );
@@ -274,9 +276,9 @@ function Settings() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true">
       {/* 背景遮罩：模糊 + 点击关闭 */}
-      <div
+      <FocusSafeBackdrop
         className="absolute inset-0 bg-black/30 dark:bg-black/50 backdrop-blur-sm animate-backdrop-in"
-        onClick={closeSettings}
+        onDismiss={closeSettings}
       />
 
       {/* 对话框主体 */}
@@ -288,12 +290,12 @@ function Settings() {
             <span className="text-[15px] font-semibold text-gray-800 dark:text-gray-100">设置</span>
           </div>
           <Tooltip content="关闭 (Esc)">
-            <button
+            <FocusSafeButton
               onClick={closeSettings}
               className="flex items-center justify-center w-7 h-7 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] hover:text-gray-700 dark:hover:text-gray-200 transition-colors duration-100"
             >
               <X className="w-4 h-4" />
-            </button>
+            </FocusSafeButton>
           </Tooltip>
         </div>
 
@@ -301,7 +303,7 @@ function Settings() {
           {/* 左侧分类导航 */}
           <div className="shrink-0 w-44 border-r border-gray-200 dark:border-[#2d2d2d] py-3 px-2 bg-gray-50/70 dark:bg-[#252526]/50">
             {CATEGORIES.map((c) => (
-              <button
+              <FocusSafeButton
                 key={c.id}
                 onClick={() => setCategory(c.id)}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 mb-0.5 rounded-lg text-sm transition-all duration-150 ${
@@ -312,7 +314,7 @@ function Settings() {
               >
                 <span className={category === c.id ? 'text-blue-500 dark:text-blue-400' : ''}>{c.icon}</span>
                 <span>{c.label}</span>
-              </button>
+              </FocusSafeButton>
             ))}
           </div>
 
@@ -510,22 +512,20 @@ function Settings() {
                 }
               >
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
+                  <FocusSafeButton
                     onClick={handlePickDefaultFolder}
                     className="flex items-center gap-1.5 px-3 py-1 text-xs rounded bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors"
                   >
                     <FolderOpen className="w-3.5 h-3.5" />
                     {settings.defaultFolder ? '更改' : '选择'}
-                  </button>
+                  </FocusSafeButton>
                   {settings.defaultFolder && (
-                    <button
-                      type="button"
+                    <FocusSafeButton
                       onClick={() => set('defaultFolder', null)}
                       className="px-3 py-1 text-xs rounded border border-gray-300 dark:border-[#3a3a3a] text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors"
                     >
                       清除
-                    </button>
+                    </FocusSafeButton>
                   )}
                 </div>
               </SettingRow>
@@ -538,13 +538,12 @@ function Settings() {
                 <p className="text-xs text-gray-500 dark:text-gray-500 leading-relaxed flex-1">
                   点击快捷键进行录制，直接按下新组合键；Esc 取消，删除键清除绑定。
                 </p>
-                <button
-                  type="button"
+                <FocusSafeButton
                   onClick={handleShortcutResetAll}
                   className="shrink-0 px-3 py-1 text-xs rounded border border-gray-300 dark:border-[#3a3a3a] text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors"
                 >
                   全部恢复默认
-                </button>
+                </FocusSafeButton>
               </div>
 
               {SHORTCUT_GROUPS.map((group) => (

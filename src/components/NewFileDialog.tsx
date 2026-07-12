@@ -3,6 +3,8 @@ import { FolderOpen } from 'lucide-react';
 import { languages } from '../utils/languages';
 import { getLanguageIcon } from '../utils/fileIcons';
 import { pickFolder } from '../utils/fileOps';
+import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
+import FocusSafeButton from './ui/FocusSafeButton';
 
 interface NewFileDialogProps {
   onConfirm: (name: string, language: string, dir: string | null) => void;
@@ -106,11 +108,9 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
   const selectedLangName = languages.find((l) => l.id === selectedLang)?.name || 'Plain Text';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/50 animate-fade-in"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
+    <FocusSafeBackdrop
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/50 backdrop-blur-sm animate-fade-in"
+      onDismiss={onCancel}
     >
       <div
         className="w-[400px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c]"
@@ -147,9 +147,8 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
           <div>
             <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1.5">语言类型</label>
             <div className="relative" ref={langDropdownRef}>
-              <button
-                type="button"
-                onPointerDown={() => setLangDropdownOpen((v) => !v)}
+              <FocusSafeButton
+                onClick={() => setLangDropdownOpen((v) => !v)}
                 className="w-full flex items-center justify-between px-3 py-2 text-sm bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md outline-none text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-[#555] focus:border-blue-400 dark:focus:border-blue-500 transition-colors"
               >
                 <span>{selectedLangName}</span>
@@ -161,7 +160,7 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
                 >
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
-              </button>
+              </FocusSafeButton>
 
               {langDropdownOpen && (
                 <div className="absolute top-full left-0 right-0 mt-1 max-h-52 bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md shadow-lg z-10 flex flex-col overflow-hidden">
@@ -190,10 +189,10 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
                       filteredLanguages.map((lang) => {
                       const { Icon, color } = getLanguageIcon(lang.id);
                       return (
-                        <li
-                          key={lang.id}
+                        <li key={lang.id}>
+                        <FocusSafeButton
                           onClick={() => handleSelectLang(lang.id)}
-                          className={`flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer transition-colors duration-100 ${
+                          className={`flex w-full items-center gap-2 px-3 py-1.5 text-sm cursor-pointer transition-colors duration-100 ${
                             lang.id === selectedLang
                               ? 'bg-blue-50 dark:bg-[#094771] text-blue-600 dark:text-blue-300 font-medium'
                               : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2a2d2e]'
@@ -204,6 +203,7 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
                           {lang.id === selectedLang && (
                             <span className="text-blue-400 dark:text-blue-500">✓</span>
                           )}
+                        </FocusSafeButton>
                         </li>
                       );
                     })
@@ -225,37 +225,34 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
               >
                 {targetDir || '未选择（将作为未保存文件创建）'}
               </span>
-              <button
-                type="button"
+              <FocusSafeButton
                 onClick={handlePickDir}
                 className="shrink-0 flex items-center gap-1 px-3 py-2 text-sm text-gray-500 dark:text-gray-400 border-l border-gray-200 dark:border-[#3c3c3c] bg-gray-100 dark:bg-[#2a2a2b] hover:bg-gray-200 dark:hover:bg-[#333] transition-colors"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
                 更改
-              </button>
+              </FocusSafeButton>
             </div>
           </div>
         </div>
 
         {/* 操作按钮 */}
         <div className="flex items-center justify-end gap-2 px-5 py-3 bg-gray-50 dark:bg-[#1e1e1e] border-t border-gray-200 dark:border-[#3c3c3c] rounded-b-lg overflow-hidden">
-          <button
-            type="button"
+          <FocusSafeButton
             onClick={onCancel}
             className="px-4 py-1.5 text-sm rounded-md text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#2d2d2d] transition-colors"
           >
             取消
-          </button>
-          <button
-            type="button"
+          </FocusSafeButton>
+          <FocusSafeButton
             onClick={handleSubmit}
             className="px-4 py-1.5 text-sm rounded-md bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors"
           >
             创建
-          </button>
+          </FocusSafeButton>
         </div>
       </div>
-    </div>
+    </FocusSafeBackdrop>
   );
 }
 

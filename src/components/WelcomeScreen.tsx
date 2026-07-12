@@ -1,4 +1,5 @@
 import { FileText, FolderOpen, FilePlus } from 'lucide-react';
+import FocusSafeButton from './ui/FocusSafeButton';
 
 interface WelcomeScreenProps {
   onOpenFile: () => void;
@@ -68,7 +69,7 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenPro
 
       <div className="mt-8 w-80 space-y-1">
         {shortcuts.map((shortcut, index) => (
-          <button
+          <FocusSafeButton
             key={shortcut.label}
             type="button"
             onClick={shortcut.onClick}
@@ -78,7 +79,7 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenPro
           >
             <span>{shortcut.label}</span>
             <ShortcutKeys keys={shortcut.keys} slots={3} />
-          </button>
+          </FocusSafeButton>
         ))}
       </div>
     </div>

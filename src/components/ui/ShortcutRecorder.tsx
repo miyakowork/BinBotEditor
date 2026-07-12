@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import { eventToAccel, formatAccel } from '../../utils/shortcuts';
+import FocusSafeButton from './FocusSafeButton';
 
 interface ShortcutRecorderProps {
   /** 当前加速键字符串（空字符串表示未绑定）。 */
@@ -80,8 +81,7 @@ export default function ShortcutRecorder({
           {error}
         </span>
       )}
-      <button
-        type="button"
+      <FocusSafeButton
         onClick={startRecording}
         onBlur={() => {
           setRecording(false);
@@ -96,23 +96,19 @@ export default function ShortcutRecorder({
         }`}
       >
         {recording ? '按下快捷键…' : formatAccel(value)}
-      </button>
+      </FocusSafeButton>
       {isModified && (
-        <button
-          type="button"
+        <FocusSafeButton
           onClick={onReset}
           title="恢复默认"
           className="flex items-center justify-center w-6 h-6 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors duration-100"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-        </button>
+        </FocusSafeButton>
       )}
       {recording && (
-        <button
-          type="button"
-          // 阻止 onBlur 先触发导致取消；用 mousedown 抢先处理。
-          onMouseDown={(e) => {
-            e.preventDefault();
+        <FocusSafeButton
+          onClick={() => {
             setRecording(false);
             setError(null);
           }}
@@ -120,7 +116,7 @@ export default function ShortcutRecorder({
           className="flex items-center justify-center w-6 h-6 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors duration-100"
         >
           <X className="w-3.5 h-3.5" />
-        </button>
+        </FocusSafeButton>
       )}
     </div>
   );

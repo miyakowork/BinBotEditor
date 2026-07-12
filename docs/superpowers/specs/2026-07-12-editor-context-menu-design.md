@@ -18,7 +18,7 @@ The menu displays the standard macOS shortcut hints for these commands. It close
 
 If the pointer is inside the current primary selection, opening the menu preserves that selection. If it is outside the selection, the editor moves the primary cursor to the nearest document position at the pointer before opening the menu. This makes Paste target the clicked position without destroying a selection the user intends to cut, copy, or format.
 
-Cut and Copy are disabled when the primary selection is empty. Paste remains enabled while an editor is mounted; a clipboard read failure leaves the document unchanged. Format is disabled while a formatting request is running or when the active language is not registered in the built-in formatter registry.
+Cut, Copy, and Paste are disabled when the primary selection is empty. Format remains available for an empty selection so it can format the complete document, subject to the existing language-support and formatting-busy checks. A clipboard read failure leaves the document unchanged.
 
 ## Command behavior
 
@@ -39,7 +39,7 @@ Copy writes the selected text to the system clipboard without changing the docum
 
 ### Paste
 
-Paste reads plain text from the system clipboard and replaces the current primary selection, or inserts at the primary cursor when the selection is empty. The replacement is one CodeMirror transaction and becomes one Undo step. A clipboard read failure leaves the document unchanged.
+Paste requires a non-empty primary selection. It reads plain text from the system clipboard and replaces that selection in one CodeMirror transaction, which becomes one Undo step. With an empty selection, the menu command is disabled and its handler performs no clipboard read or document change. A clipboard read failure leaves the document unchanged.
 
 ## Architecture
 
@@ -64,7 +64,7 @@ Implementation follows test-driven development. Automated coverage will prove:
 
 - the menu order, labels, shortcut hints, and separator;
 - Format enablement for supported and unsupported languages;
-- Cut and Copy enablement for empty and non-empty selections;
+- Cut, Copy, and Paste enablement for empty and non-empty selections;
 - selection formatting versus whole-document formatting;
 - right-click preservation inside a selection and cursor movement outside it;
 - copy, cut, and paste edit behavior, including clipboard failure safety;
@@ -78,4 +78,4 @@ This change adds only the editor text-area context menu and the command bridge n
 
 ## Acceptance criteria
 
-The feature is complete when right-clicking the editor text area reliably opens the custom menu; Format follows the selected scope rule; Cut, Copy, and Paste operate on the current CodeMirror selection through the system clipboard; unsupported or unsafe actions do not modify the document; asynchronous formatting cannot overwrite newer editor state; and all focused and regression verification passes.
+The feature is complete when right-clicking the editor text area reliably opens the custom menu; Format follows the selected scope rule; Cut, Copy, and Paste operate only on a non-empty current CodeMirror selection through the system clipboard; unsupported, disabled, or unsafe actions do not access the clipboard or modify the document; asynchronous formatting cannot overwrite newer editor state; and all focused and regression verification passes.

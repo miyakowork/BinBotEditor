@@ -31,6 +31,9 @@ export default defineConfig({
     format: 'es',
     plugins: () => [shSyntaxBrowserCompatibility()],
   },
+  optimizeDeps: {
+    exclude: ['prettier-plugin-sh'],
+  },
   base: './',
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src') }

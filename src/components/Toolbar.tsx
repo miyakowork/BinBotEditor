@@ -3,6 +3,7 @@ import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { toggleThemeAnimated } from '../utils/theme';
 import Tooltip from './ui/Tooltip';
+import FocusSafeButton from './ui/FocusSafeButton';
 
 interface ToolbarProps {
   onOpenFolder?: () => void;
@@ -38,32 +39,32 @@ function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
       {/* Left toolbar icons */}
       <div className="flex items-center gap-0.5">
         <Tooltip content="切换侧边栏">
-          <button
+          <FocusSafeButton
             onClick={handleToggleSidebar}
             className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
           >
             <PanelLeft className="w-4 h-4" />
-          </button>
+          </FocusSafeButton>
         </Tooltip>
         {onOpenFolder && (
           <Tooltip content="打开文件夹">
-            <button
+            <FocusSafeButton
               onClick={onOpenFolder}
               className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
             >
               <FolderOpen className="w-4 h-4" />
-            </button>
+            </FocusSafeButton>
           </Tooltip>
         )}
         {/* 没有打开任何文件时，新建文件按钮跟在“打开文件夹”后面 */}
         {onNewFile && tabs.length === 0 && (
           <Tooltip content="新建文件">
-            <button
+            <FocusSafeButton
               onClick={onNewFile}
               className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
             >
               <Plus className="w-4 h-4" />
-            </button>
+            </FocusSafeButton>
           </Tooltip>
         )}
       </div>
@@ -74,15 +75,15 @@ function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
       {/* Right toolbar icons */}
       <div className="flex items-center gap-0.5 pr-3">
         <Tooltip content="在文件中查找 (Cmd+Shift+F)">
-          <button
+          <FocusSafeButton
             onClick={openGlobalSearch}
             className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
           >
             <Search className="w-3.5 h-3.5" />
-          </button>
+          </FocusSafeButton>
         </Tooltip>
         <Tooltip content="切换主题">
-          <button
+          <FocusSafeButton
             onClick={handleToggleTheme}
             className="group flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100 overflow-hidden"
           >
@@ -92,15 +93,15 @@ function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
             >
               {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </span>
-          </button>
+          </FocusSafeButton>
         </Tooltip>
         <Tooltip content="设置">
-          <button
+          <FocusSafeButton
             onClick={openSettings}
             className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
           >
             <Settings className="w-3.5 h-3.5" />
-          </button>
+          </FocusSafeButton>
         </Tooltip>
       </div>
     </div>

@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import FocusSafeButton from './ui/FocusSafeButton';
 
 export interface MenuItem {
   label: string;
   shortcut?: string;
   onClick?: () => void;
   disabled?: boolean;
+  danger?: boolean;
   separator?: boolean; // 如果 true，渲染一条分隔线
 }
 
@@ -57,7 +60,7 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
     };
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div
       ref={menuRef}
       className="fixed z-[9999] min-w-[200px] py-1 rounded-md shadow-lg select-none bg-white dark:bg-[#2a2a2b] border border-gray-200 dark:border-[#3a3a3a] text-gray-800 dark:text-gray-200"
@@ -74,7 +77,7 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
           );
         }
         return (
-          <button
+          <FocusSafeButton
             key={`${item.label}-${idx}`}
             disabled={item.disabled}
             onClick={() => {
@@ -85,6 +88,8 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
             className={`w-full flex items-center justify-between gap-6 py-1.5 px-3 text-xs text-left transition-colors duration-100 ${
               item.disabled
                 ? 'text-gray-400 dark:text-gray-600 cursor-default'
+                : item.danger
+                  ? 'text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white cursor-pointer'
                 : 'hover:bg-blue-500 hover:text-white cursor-pointer'
             }`}
           >
@@ -98,10 +103,11 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
                 {item.shortcut}
               </span>
             )}
-          </button>
+          </FocusSafeButton>
         );
       })}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

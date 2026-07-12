@@ -4,6 +4,8 @@ import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getLanguageName, languages } from '../utils/languages';
 import { getLanguageIcon } from '../utils/fileIcons';
+import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
+import FocusSafeButton from './ui/FocusSafeButton';
 
 function StatusBar() {
   const activeTab = useEditorStore((s) => s.getActiveTab());
@@ -66,7 +68,7 @@ function StatusBar() {
         {/* Right: 实时预览 · 行:列 · 编码 · 语言 */}
         <div className="flex items-center gap-3 shrink-0">
           {activeTab.language === 'markdown' && (
-            <button
+            <FocusSafeButton
               type="button"
               onClick={() => updateSetting('markdownLivePreview', !mdLivePreview)}
               title={mdLivePreview ? '实时预览：开（点击关闭）' : '实时预览：关（点击开启）'}
@@ -78,31 +80,29 @@ function StatusBar() {
             >
               {mdLivePreview ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
               <span>实时预览</span>
-            </button>
+            </FocusSafeButton>
           )}
           <span className="tabular-nums transition-all duration-200">
             Ln {activeTab.cursorLine}, Col {activeTab.cursorCol}
           </span>
           <span>UTF-8</span>
-          <button
+          <FocusSafeButton
             type="button"
             onClick={() => setLangDialogOpen(true)}
             className="px-1.5 py-0.5 -mx-1 rounded cursor-pointer transition-all duration-200 animate-fade-in hover:bg-gray-200 dark:hover:bg-[#37373d] hover:text-gray-800 dark:hover:text-gray-200 outline-none"
           >
             {getLanguageName(activeTab.language)}
-          </button>
+          </FocusSafeButton>
         </div>
       </div>
 
       {/* 语言选择居中弹窗 */}
       {langDialogOpen && (
-        <div
+        <FocusSafeBackdrop
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 dark:bg-black/40 animate-fade-in pb-[20vh]"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setLangDialogOpen(false);
-              setSearchTerm('');
-            }
+          onDismiss={() => {
+            setLangDialogOpen(false);
+            setSearchTerm('');
           }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -142,10 +142,10 @@ function StatusBar() {
                 filteredLanguages.map((lang) => {
                   const { Icon, color } = getLanguageIcon(lang.id);
                   return (
-                  <li
-                    key={lang.id}
+                  <li key={lang.id}>
+                  <FocusSafeButton
                     onClick={() => handleSelect(lang.id)}
-                    className={`flex items-center gap-2 mx-1 px-3 py-1.5 text-sm rounded cursor-pointer transition-colors duration-100 ${
+                    className={`flex w-[calc(100%-0.5rem)] items-center gap-2 mx-1 px-3 py-1.5 text-sm rounded cursor-pointer transition-colors duration-100 ${
                       lang.id === activeTab.language
                         ? 'bg-blue-50 dark:bg-[#094771] text-blue-600 dark:text-blue-300 font-medium'
                         : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2a2d2e]'
@@ -156,13 +156,14 @@ function StatusBar() {
                     {lang.id === activeTab.language && (
                       <span className="text-blue-400 dark:text-blue-500">✓</span>
                     )}
+                  </FocusSafeButton>
                   </li>
                   );
                 })
               )}
             </ul>
           </div>
-        </div>
+        </FocusSafeBackdrop>
       )}
     </>
   );

@@ -13,8 +13,12 @@ test('menu availability follows language, selection, and busy state', () => {
     { format: true, cut: true, copy: true, paste: true },
   );
   assert.deepEqual(
+    getContextMenuAvailability('javascript', { from: 3, to: 3 }, false),
+    { format: true, cut: false, copy: false, paste: false },
+  );
+  assert.deepEqual(
     getContextMenuAvailability('text', { from: 3, to: 3 }, false),
-    { format: false, cut: false, copy: false, paste: true },
+    { format: false, cut: false, copy: false, paste: false },
   );
   assert.equal(
     getContextMenuAvailability('javascript', { from: 2, to: 5 }, true).format,

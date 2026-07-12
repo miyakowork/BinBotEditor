@@ -1,0 +1,20 @@
+import type { HTMLAttributes, PointerEvent } from 'react';
+
+interface FocusSafeBackdropProps
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'onPointerDown'> {
+  onDismiss: () => void;
+}
+
+function FocusSafeBackdrop({
+  onDismiss,
+  ...props
+}: FocusSafeBackdropProps) {
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || event.target !== event.currentTarget) return;
+    onDismiss();
+  };
+
+  return <div {...props} onPointerDown={handlePointerDown} />;
+}
+
+export default FocusSafeBackdrop;

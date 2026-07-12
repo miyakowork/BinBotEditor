@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { FolderOpen } from 'lucide-react';
+import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
+import FocusSafeButton from './ui/FocusSafeButton';
 
 interface DefaultFolderDialogProps {
   /** 用户点击“选择文件夹”时触发（在父组件里弹出系统选择器并保存/打开）。 */
@@ -29,11 +31,9 @@ function DefaultFolderDialog({ onSelectFolder, onSkip }: DefaultFolderDialogProp
   }, [onSkip, onSelectFolder]);
 
   return (
-    <div
+    <FocusSafeBackdrop
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/50 animate-fade-in"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onSkip();
-      }}
+      onDismiss={onSkip}
     >
       <div className="w-[420px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c] overflow-hidden">
         {/* 图标 + 标题 */}
@@ -52,21 +52,19 @@ function DefaultFolderDialog({ onSelectFolder, onSkip }: DefaultFolderDialogProp
 
         {/* 操作按钮 */}
         <div className="flex items-center justify-center gap-2 px-6 py-4 mt-2">
-          <button
-            type="button"
+          <FocusSafeButton
             onClick={onSkip}
             className="px-4 py-1.5 text-sm rounded-md text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#2d2d2d] transition-colors"
           >
             暂不设置
-          </button>
-          <button
-            type="button"
+          </FocusSafeButton>
+          <FocusSafeButton
             onClick={onSelectFolder}
             className="flex items-center gap-1.5 px-4 py-1.5 text-sm rounded-md bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors"
           >
             <FolderOpen className="w-4 h-4" />
             选择文件夹
-          </button>
+          </FocusSafeButton>
         </div>
 
         {/* 提示：稍后可在设置中修改 */}
@@ -74,7 +72,7 @@ function DefaultFolderDialog({ onSelectFolder, onSkip }: DefaultFolderDialogProp
           稍后也可在「设置 · 文件」中随时修改
         </div>
       </div>
-    </div>
+    </FocusSafeBackdrop>
   );
 }
 

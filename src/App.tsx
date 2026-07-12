@@ -3,8 +3,8 @@ import { listen, emit } from '@tauri-apps/api/event';
 import { message } from '@tauri-apps/plugin-dialog';
 import { useEditorStore, saveSession } from './store/editorStore';
 import { useSettingsStore } from './store/settingsStore';
-import { restoreSession } from './utils/sessionRestore';
-import { preloadAllLanguages } from './utils/languages';
+import { restoreCriticalSession, restoreRemainingSession } from './utils/sessionRestore';
+import { getLanguageName, loadLanguage } from './utils/languages';
 import { setSplashStatus } from './utils/splash';
 import { toggleThemeAnimated } from './utils/theme';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
@@ -31,10 +31,17 @@ import Settings from './components/Settings';
 import GlobalSearch from './components/GlobalSearch';
 import NewFileDialog from './components/NewFileDialog';
 import DefaultFolderDialog from './components/DefaultFolderDialog';
+import MarkdownOutline from './components/MarkdownOutline';
 
-// Module-level guard so the one-time startup sequence (grammar preload +
-// session restore + app-ready) is not run twice under React StrictMode.
+// Module-level guard so the one-time startup sequence is not run twice under
+// React StrictMode.
 let startupStarted = false;
+
+async function waitForMinimumSplashDuration(startedAt: number, minimumMs: number): Promise<void> {
+  const remaining = minimumMs - (performance.now() - startedAt);
+  if (remaining <= 0) return;
+  await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
+}
 
 /**
  * 解析默认工作目录：优先使用已配置的值；未配置时回退到用户主目录下的
@@ -64,9 +71,9 @@ function App() {
   const folderPath = useEditorStore((s) => s.folderPath);
   const folderTree = useEditorStore((s) => s.folderTree);
   const sidebarVisible = useEditorStore((s) => s.sidebarVisible);
-  const shouldShowSidebar = Boolean(folderPath && folderTree?.length && sidebarVisible);
-
   const activeTabId = useEditorStore((s) => s.activeTabId);
+  const activeTab = tabs.find((tab) => tab.id === activeTabId);
+  const activeIsMarkdown = activeTab?.language === 'markdown';
   const globalSearchOpen = useEditorStore((s) => s.globalSearchOpen);
   const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
 
@@ -81,6 +88,14 @@ function App() {
     const saved = localStorage.getItem('sidebarWidth');
     return saved ? Number(saved) : 240;
   });
+  const [markdownSidebarMode, setMarkdownSidebarMode] = useState<'files' | 'outline'>(() => {
+    const saved = localStorage.getItem('markdownSidebarMode');
+    return saved === 'files' ? 'files' : 'outline';
+  });
+  const effectiveSidebarMode = activeIsMarkdown ? markdownSidebarMode : 'files';
+  const shouldShowSidebar = Boolean(
+    sidebarVisible && (activeIsMarkdown || Boolean(folderPath && folderTree?.length)),
+  );
   const isResizing = useRef(false);
   const isFocusSyncing = useRef(false);
 
@@ -120,6 +135,11 @@ function App() {
     };
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup', onMouseUp);
+  }, []);
+
+  const handleMarkdownSidebarMode = useCallback((mode: 'files' | 'outline') => {
+    setMarkdownSidebarMode(mode);
+    localStorage.setItem('markdownSidebarMode', mode);
   }, []);
 
   // ---- File drop handlers ----
@@ -179,56 +199,50 @@ function App() {
   // This triggers the window to become visible, avoiding the transparent
   // shell flash on startup. Runs only once after the first paint.
   useEffect(() => {
-    // Guard against React StrictMode double-invocation in dev so the startup
-    // sequence (preload + session restore) runs exactly once.
+    // Guard against React StrictMode double-invocation in dev.
     if (startupStarted) return;
     startupStarted = true;
+    const startupStartedAt = performance.now();
 
     (async () => {
-      // 1) Preload every language grammar up front while the splash is shown,
-      //    reporting real-time progress. This warms the cache so opening any
-      //    file afterwards is instant and never triggers an extra import.
-      setSplashStatus('正在加载语言语法…');
-      await preloadAllLanguages((loaded, total, name) => {
-        setSplashStatus(`加载语法 ${loaded}/${total}：${name}`);
-      });
+      setSplashStatus('正在初始化应用…');
 
-      // 2) Restore the previous session (folder tree, tabs, cursor).
-      setSplashStatus('正在恢复上次会话…');
-      await restoreSession();
+      setSplashStatus('正在恢复活动文件…');
+      const criticalSession = await restoreCriticalSession();
 
-      // 2.5) Working-directory resolution (session takes priority):
-      //   - If the session already restored a folder, keep it.
-      //   - Else open the configured default folder; when none is configured,
-      //     fall back to ~/binbot_editor (auto-created) and persist it as default.
-      if (!useEditorStore.getState().folderPath) {
-        const hidden = useSettingsStore.getState().settings.showHidden;
-        const target = await prepareDefaultFolder();
-        if (target) {
-          try {
-            const tree = await listDirectory(target, hidden);
-            useEditorStore.getState().openFolder(target, tree);
-          } catch {
-            // 已配置的默认目录已失效（被删除/移动），回退到 ~/binbot_editor（重新创建）。
-            try {
-              const recreated = await ensureDefaultFolder();
-              useSettingsStore.getState().updateSetting('defaultFolder', recreated);
-              const tree = await listDirectory(recreated, hidden);
-              useEditorStore.getState().openFolder(recreated, tree);
-            } catch {
-              // 仍失败（极端情况，如无法获取主目录），引导用户手动选择。
-              setDefaultFolderGuideOpen(true);
-            }
-          }
-        } else {
-          // 无法准备默认目录，引导用户手动选择。
-          setDefaultFolderGuideOpen(true);
-        }
+      const activeLanguage = criticalSession.activeLanguage;
+      if (activeLanguage) {
+        setSplashStatus(`正在加载 ${getLanguageName(activeLanguage)} 语法…`);
+        await loadLanguage(activeLanguage);
       }
 
-      // 3) Everything is ready — reveal the main window and close the splash.
+      setSplashStatus('正在打开工作目录…');
+      const hidden = useSettingsStore.getState().settings.showHidden;
+      const target = criticalSession.folderPath ?? await prepareDefaultFolder();
+      if (target) {
+        try {
+          const tree = await listDirectory(target, hidden);
+          useEditorStore.getState().restoreFolder(target, tree);
+        } catch {
+          try {
+            const recreated = await ensureDefaultFolder();
+            useSettingsStore.getState().updateSetting('defaultFolder', recreated);
+            const tree = await listDirectory(recreated, hidden);
+            useEditorStore.getState().restoreFolder(recreated, tree);
+          } catch {
+            setDefaultFolderGuideOpen(true);
+          }
+        }
+      } else {
+        setDefaultFolderGuideOpen(true);
+      }
+
       setSplashStatus('就绪');
+      await waitForMinimumSplashDuration(startupStartedAt, 1500);
       await emit('app-ready', {});
+
+      // Non-active files are deliberately outside the startup critical path.
+      await restoreRemainingSession(criticalSession);
     })();
   }, []);
 
@@ -538,7 +552,20 @@ function App() {
         {/* 侧边栏 */}
         {shouldShowSidebar && (
           <>
-            <FileTree width={sidebarWidth} />
+            {effectiveSidebarMode === 'outline' && activeTab ? (
+              <MarkdownOutline
+                width={sidebarWidth}
+                content={activeTab.content}
+                documentName={activeTab.name}
+                onShowFiles={() => handleMarkdownSidebarMode('files')}
+              />
+            ) : (
+              <FileTree
+                width={sidebarWidth}
+                outlineAvailable={activeIsMarkdown}
+                onShowOutline={() => handleMarkdownSidebarMode('outline')}
+              />
+            )}
             {/* 可拖拽的分隔条 */}
             <div
               onMouseDown={handleResizeStart}

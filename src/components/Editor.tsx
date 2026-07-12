@@ -14,12 +14,15 @@ import {
 } from '@codemirror/view';
 import { EditorState, Compartment, Transaction } from '@codemirror/state';
 import {
+  foldAll,
   foldGutter,
   foldKeymap,
   indentOnInput,
   bracketMatching,
+  HighlightStyle,
   syntaxHighlighting,
   defaultHighlightStyle,
+  unfoldAll,
 } from '@codemirror/language';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { search, searchKeymap, highlightSelectionMatches } from '@codemirror/search';
@@ -33,9 +36,11 @@ import { lintKeymap } from '@codemirror/lint';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { getLanguageSupport } from '../utils/languages';
+import { getLanguageSupport, loadLanguage } from '../utils/languages';
 import { markdownLivePreview } from '../utils/markdownLivePreview';
+import { markdownInput } from '../editor/markdownInput';
 import ContextMenu, { type MenuItem } from './ContextMenu';
+import JsonToolbar, { type JsonToolStatus } from './JsonToolbar';
 import {
   cursorTargetForContextMenu,
   getContextMenuAvailability,
@@ -44,12 +49,27 @@ import {
   type FormatRequestSnapshot,
 } from '../editor/contextMenuActions';
 import { formatSource } from '../formatters/service';
+import {
+  compactJson,
+  deepParseJson,
+  escapeJsonContent,
+  isStrictJsonFile,
+  unescapeJsonContent,
+} from '../editor/jsonTools';
 
 /** 当前 tab 是否应启用 Markdown 实时预览。 */
 function shouldLivePreview(language: string | undefined, enabled: boolean) {
   return enabled && language === 'markdown';
 }
 
+// 保留 CodeMirror 默认配色，但 Markdown 标题不使用其默认下划线。
+const editorHighlightStyle = HighlightStyle.define(
+  defaultHighlightStyle.specs.map((spec) =>
+    spec.textDecoration === 'underline' && spec.fontWeight === 'bold'
+      ? { ...spec, textDecoration: 'none' }
+      : spec,
+  ),
+);
 
 // 始终启用的基础扩展（等价于 basicSetup，但剔除可切换的 lineNumbers / bracketMatching）。
 const baseExtensions = [
@@ -61,7 +81,7 @@ const baseExtensions = [
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
   indentOnInput(),
-  syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+  syntaxHighlighting(editorHighlightStyle, { fallback: true }),
   closeBrackets(),
   autocompletion(),
   rectangularSelection(),
@@ -128,6 +148,7 @@ function Editor() {
   const lineNumbersComp = useRef(new Compartment());
   const bracketMatchingComp = useRef(new Compartment());
   const livePreviewComp = useRef(new Compartment());
+  const markdownInputComp = useRef(new Compartment());
   // Track the tab id currently mounted in the EditorView to avoid feeding
   // external updates back into the store.
   const mountedTabId = useRef<string | null>(null);
@@ -136,13 +157,22 @@ function Editor() {
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isFormatting, setIsFormatting] = useState(false);
+  const [jsonToolStatus, setJsonToolStatus] = useState<JsonToolStatus>(null);
   const formatRequestId = useRef(0);
+  const jsonStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleEditorPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const view = viewRef.current;
+    if (view && !view.hasFocus) view.focus();
+  };
 
   // Create / recreate the editor when the active tab changes.
   useEffect(() => {
     formatRequestId.current += 1;
     setIsFormatting(false);
     setContextMenu(null);
+    setJsonToolStatus(null);
 
     if (!hostRef.current || !activeTab) {
       // No active tab: destroy any existing view.
@@ -198,6 +228,9 @@ function Editor() {
         livePreviewComp.current.of(
           shouldLivePreview(activeTab.language, s.markdownLivePreview) ? markdownLivePreview() : []
         ),
+        markdownInputComp.current.of(
+          activeTab.language === 'markdown' ? markdownInput() : [],
+        ),
         themeComp.current.of(theme === 'dark' ? [oneDark] : []),
         settingsThemeComp.current.of(buildSettingsTheme(s.fontSize, s.fontFamily, s.editorLineHeight)),
         updateListener,
@@ -244,11 +277,19 @@ function Editor() {
   // React to language changes on the active tab.
   useEffect(() => {
     if (!viewRef.current || !activeTab) return;
-    const langSupport = getLanguageSupport(activeTab.language);
-    viewRef.current.dispatch({
-      effects: languageComp.current.reconfigure(langSupport ? [langSupport] : []),
+    const tabId = activeTab.id;
+    void loadLanguage(activeTab.language).then((langSupport) => {
+      if (!viewRef.current || mountedTabId.current !== tabId) return;
+      viewRef.current.dispatch({
+        effects: [
+          languageComp.current.reconfigure(langSupport ? [langSupport] : []),
+          markdownInputComp.current.reconfigure(
+            activeTab.language === 'markdown' ? markdownInput() : [],
+          ),
+        ],
+      });
     });
-  }, [activeTab?.language]);
+  }, [activeTab?.id, activeTab?.language]);
 
   // React to markdown live-preview toggle / language changes.
   useEffect(() => {
@@ -314,6 +355,7 @@ function Editor() {
   useEffect(() => {
     return () => {
       formatRequestId.current += 1;
+      if (jsonStatusTimer.current) clearTimeout(jsonStatusTimer.current);
       if (viewRef.current) {
         viewRef.current.destroy();
         viewRef.current = null;
@@ -321,6 +363,41 @@ function Editor() {
       }
     };
   }, []);
+
+  const showJsonStatus = (status: Exclude<JsonToolStatus, null>) => {
+    if (jsonStatusTimer.current) clearTimeout(jsonStatusTimer.current);
+    setJsonToolStatus(status);
+    jsonStatusTimer.current = setTimeout(() => setJsonToolStatus(null), 2400);
+  };
+
+  const replaceWholeDocument = (transform: (source: string) => string, successMessage: string) => {
+    const view = viewRef.current;
+    if (!view) return;
+    try {
+      const nextContent = transform(view.state.doc.toString());
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: nextContent },
+        annotations: Transaction.userEvent.of('input.json-tool'),
+      });
+      showJsonStatus({ tone: 'success', message: successMessage });
+      view.focus();
+    } catch {
+      showJsonStatus({ tone: 'error', message: '操作失败：内容不是有效 JSON' });
+    }
+  };
+
+  const handleCompactCopy = async () => {
+    const view = viewRef.current;
+    if (!view) return;
+    try {
+      await navigator.clipboard.writeText(compactJson(view.state.doc.toString()));
+      showJsonStatus({ tone: 'success', message: '已压缩并复制' });
+    } catch {
+      showJsonStatus({ tone: 'error', message: '复制失败，请检查 JSON 或剪贴板权限' });
+    } finally {
+      if (viewRef.current === view) view.focus();
+    }
+  };
 
   const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
     const view = viewRef.current;
@@ -379,6 +456,7 @@ function Editor() {
     const view = viewRef.current;
     if (!view) return;
     const selection = view.state.selection.main;
+    if (selection.from === selection.to) return;
     const document = view.state.doc.toString();
     try {
       const clipboardText = await navigator.clipboard.readText();
@@ -400,7 +478,7 @@ function Editor() {
     }
   };
 
-  const handleFormat = async () => {
+  const handleFormat = async (wholeDocument = false) => {
     const view = viewRef.current;
     const tabId = mountedTabId.current;
     const tab = useEditorStore.getState().tabs.find((item) => item.id === tabId);
@@ -417,9 +495,11 @@ function Editor() {
         language: tab.language,
         text: document,
         filePath: tab.path ?? undefined,
-        range: selection.from === selection.to
+        range: wholeDocument
           ? undefined
-          : { from: selection.from, to: selection.to },
+          : selection.from === selection.to
+            ? undefined
+            : { from: selection.from, to: selection.to },
       });
       const currentView = viewRef.current;
       const current: FormatRequestSnapshot = {
@@ -434,8 +514,17 @@ function Editor() {
           annotations: Transaction.userEvent.of('input.format'),
         });
       }
+      if (wholeDocument) {
+        showJsonStatus({
+          tone: 'success',
+          message: result.edits.length > 0 ? '格式化完成' : '无需格式化',
+        });
+      }
     } catch (error) {
       console.error('Failed to format editor content:', error);
+      if (wholeDocument) {
+        showJsonStatus({ tone: 'error', message: '格式化失败：内容不是有效 JSON' });
+      }
     } finally {
       if (formatRequestId.current === requestId) setIsFormatting(false);
       if (viewRef.current === view) view.focus();
@@ -455,11 +544,31 @@ function Editor() {
     { label: '复制', shortcut: '⌘C', disabled: !availability.copy, onClick: () => void handleCopy() },
     { label: '粘贴', shortcut: '⌘V', disabled: !availability.paste, onClick: () => void handlePaste() },
   ];
+  const showJsonToolbar = isStrictJsonFile(activeTab?.path ?? null, activeTab?.name ?? '');
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col">
+      {showJsonToolbar && (
+        <JsonToolbar
+          status={jsonToolStatus}
+          onFormat={() => void handleFormat(true)}
+          onDeepParse={() => replaceWholeDocument(deepParseJson, '深度解析完成')}
+          onFoldAll={() => {
+            const view = viewRef.current;
+            if (view) foldAll(view);
+          }}
+          onUnfoldAll={() => {
+            const view = viewRef.current;
+            if (view) unfoldAll(view);
+          }}
+          onEscape={() => replaceWholeDocument(escapeJsonContent, '转义完成')}
+          onUnescape={() => replaceWholeDocument(unescapeJsonContent, '已去除转义')}
+          onCompactCopy={() => void handleCompactCopy()}
+        />
+      )}
       <div
         ref={hostRef}
+        onPointerDownCapture={handleEditorPointerDownCapture}
         onContextMenu={handleContextMenu}
         className={`flex-1 min-h-0 overflow-hidden bg-white dark:bg-[#1e1e1e] text-sm transition-opacity duration-150 ${
           isTransitioning ? 'opacity-0' : 'opacity-100'
@@ -473,7 +582,7 @@ function Editor() {
           onClose={() => setContextMenu(null)}
         />
       )}
-    </>
+    </div>
   );
 }
 

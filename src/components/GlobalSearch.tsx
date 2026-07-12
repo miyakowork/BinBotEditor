@@ -3,6 +3,8 @@ import { Search, Loader2, CaseSensitive, FileText, Folder, ChevronRight, Chevron
 import { useEditorStore, SearchResultItem } from '../store/editorStore';
 import { searchFiles, openFile } from '../utils/fileOps';
 import Tooltip from './ui/Tooltip';
+import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
+import FocusSafeButton from './ui/FocusSafeButton';
 
 /** 按文件路径分组搜索结果 */
 function groupByFile(results: SearchResultItem[]): Map<string, SearchResultItem[]> {
@@ -171,9 +173,9 @@ function GlobalSearch() {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]">
       {/* 遮罩 */}
-      <div
+      <FocusSafeBackdrop
         className="absolute inset-0 bg-black/40 dark:bg-black/50"
-        onPointerDown={closeGlobalSearch}
+        onDismiss={closeGlobalSearch}
       />
 
       {/* 弹窗主体 */}
@@ -195,7 +197,7 @@ function GlobalSearch() {
             />
             {globalSearchLoading && <Loader2 className="w-4 h-4 text-gray-400 animate-spin shrink-0" />}
             <Tooltip content={caseSensitive ? '区分大小写（已开启）' : '区分大小写（已关闭）'}>
-              <button
+              <FocusSafeButton
                 onClick={toggleCaseSensitive}
                 className={`flex items-center justify-center w-7 h-7 rounded transition-colors ${
                   caseSensitive
@@ -204,13 +206,13 @@ function GlobalSearch() {
                 }`}
               >
                 <CaseSensitive className="w-3.5 h-3.5" />
-              </button>
+              </FocusSafeButton>
             </Tooltip>
           </div>
 
           {/* 搜索范围 */}
           <div className="flex items-center gap-2 mt-2.5 text-xs">
-            <button
+            <FocusSafeButton
               onClick={toggleScope}
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded transition-colors ${
                 searchScope === 'folder'
@@ -224,7 +226,7 @@ function GlobalSearch() {
                 <FileText className="w-3 h-3" />
               )}
               <span>{searchScope === 'folder' ? '文件夹' : '已打开文件'}</span>
-            </button>
+            </FocusSafeButton>
             <span className="text-gray-400 dark:text-gray-600">·</span>
             <span className="text-gray-500 dark:text-gray-400 truncate">
               {searchScope === 'folder'
@@ -256,7 +258,7 @@ function GlobalSearch() {
             return (
               <div key={filePath}>
                 {/* 文件标题行 */}
-                <button
+                <FocusSafeButton
                   onClick={() => toggleCollapse(filePath)}
                   className="flex items-center gap-1.5 w-full px-4 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-[#2a2a2a] transition-colors sticky top-0 bg-white dark:bg-[#252526] z-10"
                 >
@@ -272,13 +274,13 @@ function GlobalSearch() {
                   <span className="text-xs text-gray-400 dark:text-gray-500 ml-1 shrink-0 bg-gray-100 dark:bg-[#333] px-1.5 py-0.5 rounded-full">
                     {items.length}
                   </span>
-                </button>
+                </FocusSafeButton>
 
                 {/* 匹配行 */}
                 {!collapsed && (
                   <div>
                     {items.map((item, idx) => (
-                      <button
+                      <FocusSafeButton
                         key={`${filePath}-${item.line_number}-${idx}`}
                         onClick={() => handleResultClick(item)}
                         className="flex items-center gap-2 w-full px-4 pl-10 py-1 text-left hover:bg-blue-50 dark:hover:bg-[#2a2d3e] transition-colors group"
@@ -293,7 +295,7 @@ function GlobalSearch() {
                             caseSensitive={caseSensitive}
                           />
                         </span>
-                      </button>
+                      </FocusSafeButton>
                     ))}
                   </div>
                 )}

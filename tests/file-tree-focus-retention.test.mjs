@@ -55,3 +55,14 @@ test('tab pointer interaction owns focus while switching documents', () => {
     /closest\('\[data-file-tree-item\], \[data-editor-tab\]'\)/,
   );
 });
+
+test('editor host restores CodeMirror focus during pointer capture before mousedown', () => {
+  assert.match(
+    editorSource,
+    /const handleEditorPointerDownCapture = \(event: React\.PointerEvent<HTMLDivElement>\) => \{\s*if \(event\.button !== 0\) return;\s*const view = viewRef\.current;\s*if \(view && !view\.hasFocus\) view\.focus\(\);\s*\};/,
+  );
+  assert.match(
+    editorSource,
+    /ref=\{hostRef\}\s+onPointerDownCapture=\{handleEditorPointerDownCapture\}/,
+  );
+});

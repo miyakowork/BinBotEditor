@@ -32,3 +32,12 @@ test('Vite redirects only prettier-plugin-sh bare sh-syntax imports', () => {
   assert.match(config, /worker:\s*\{[\s\S]*?format:\s*'es'/);
   assert.doesNotMatch(config, /alias:[\s\S]*?sh-syntax/);
 });
+
+test('Vite dev optimization leaves prettier-plugin-sh on the scoped resolver path', () => {
+  const config = readSource('../../vite.config.ts');
+
+  assert.match(
+    config,
+    /optimizeDeps:\s*\{[\s\S]*?exclude:\s*\['prettier-plugin-sh'\][\s\S]*?\}/,
+  );
+});

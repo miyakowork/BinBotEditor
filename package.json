@@ -8,7 +8,7 @@
   "type": "module",
   "scripts": {
     "dev:fe": "vite",
-    "test:fe": "node --test tests/*.test.mjs",
+    "test:fe": "node --test tests/*.test.mjs && node --experimental-strip-types --test tests/file-tree-actions.test.ts tests/json-tools.test.ts tests/markdown-code-fence.test.ts tests/markdown-outline.test.ts tests/path-rename.test.ts",
     "test:editor-menu": "node --experimental-strip-types --test tests/editor-context-menu-actions.test.ts",
     "test:formatters": "node --experimental-strip-types --test tests/formatters/*.test.ts",
     "prepare:ktfmt": "node scripts/prepare-ktfmt.mjs",

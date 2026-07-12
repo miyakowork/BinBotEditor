@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../src/components/GlobalSearch.tsx', import.meta.url), 'utf8');
 
 test('the dedicated global-search backdrop closes on pointer down before input blur consumes the click', () => {
-  const backdrop = source.match(/\{\/\* 遮罩 \*\/\}[\s\S]*?<div[\s\S]*?\/>/)?.[0] ?? '';
-  assert.match(backdrop, /onPointerDown=\{closeGlobalSearch\}/);
-  assert.doesNotMatch(backdrop, /onClick=\{closeGlobalSearch\}/);
+  const backdrop = source.match(/\{\/\* 遮罩 \*\/\}[\s\S]*?<FocusSafeBackdrop[\s\S]*?\/>/)?.[0] ?? '';
+  assert.match(backdrop, /onDismiss=\{closeGlobalSearch\}/);
+  assert.match(source, /import FocusSafeBackdrop from '\.\/ui\/FocusSafeBackdrop';/);
 });
 
 test('Escape closes global search through the same action', () => {

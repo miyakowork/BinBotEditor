@@ -282,6 +282,14 @@ html.theme-fade *::after {
 .cm-md-h4 { font-size: 1.18em; font-weight: 600; line-height: 1.4; }
 .cm-md-h5 { font-size: 1.05em; font-weight: 600; line-height: 1.4; }
 .cm-md-h6 { font-size: 0.95em; font-weight: 600; opacity: 0.85; line-height: 1.4; }
+.cm-md-h1 span,
+.cm-md-h2 span,
+.cm-md-h3 span,
+.cm-md-h4 span,
+.cm-md-h5 span,
+.cm-md-h6 span {
+  text-decoration: none;
+}
 
 /* 行内样式 */
 .cm-md-bold { font-weight: 700; }
@@ -318,12 +326,60 @@ html.theme-fade *::after {
   background: rgba(110, 118, 129, 0.1);
 }
 
-/* 围栏代码块：整块浅底。 */
+/* 围栏代码块：连续背景、边框和语言标签。 */
+.cm-md-code-header-shell {
+  box-sizing: border-box;
+  padding: 10px 12px 0;
+}
+.cm-md-code-header {
+  box-sizing: border-box;
+  padding: 5px 12px 4px;
+  border: 1px solid #d0d7de;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: rgba(175, 184, 193, 0.12);
+  color: #6e7781;
+  font-family: var(--ui-font-family);
+  font-size: 0.75em;
+  line-height: 1.4;
+  text-align: right;
+  user-select: none;
+  cursor: text;
+}
 .cm-md-code-block {
-  background: rgba(175, 184, 193, 0.14);
+  box-sizing: border-box;
+  margin-inline: 12px;
+  padding-inline: 12px;
+  border-left: 1px solid #d0d7de;
+  border-right: 1px solid #d0d7de;
+  background: rgba(175, 184, 193, 0.12);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
 }
-.dark .cm-md-code-block { background: rgba(110, 118, 129, 0.13); }
+.cm-md-code-footer-shell {
+  box-sizing: border-box;
+  padding: 0 12px 10px;
+}
+.cm-md-code-footer {
+  box-sizing: border-box;
+  height: 10px;
+  border-left: 1px solid #d0d7de;
+  border-right: 1px solid #d0d7de;
+  border-bottom: 1px solid #d0d7de;
+  border-radius: 0 0 6px 6px;
+  background: rgba(175, 184, 193, 0.12);
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  user-select: none;
+  cursor: text;
+}
+.dark .cm-md-code-header,
+.dark .cm-md-code-block,
+.dark .cm-md-code-footer {
+  border-color: #3b434b;
+  background: rgba(110, 118, 129, 0.13);
+}
+.dark .cm-md-code-header { color: #8b949e; }
 
 /* 无序列表项目符号 */
 .cm-md-bullet {

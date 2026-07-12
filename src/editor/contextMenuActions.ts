@@ -21,7 +21,7 @@ export function getContextMenuAvailability(
     format: Boolean(language && isFormatLanguage(language)) && !isFormatting,
     cut: hasSelection,
     copy: hasSelection,
-    paste: true,
+    paste: hasSelection,
   };
 }
 

@@ -14,6 +14,37 @@ function legacy(parser: StreamParser<unknown>): LanguageSupport {
  */
 type SupportFactory = () => LanguageSupport;
 
+const MARKDOWN_CODE_LANGUAGE_ALIASES: Record<string, string> = {
+  js: 'javascript',
+  jsx: 'javascript',
+  node: 'javascript',
+  ts: 'typescript',
+  tsx: 'typescript',
+  py: 'python',
+  c: 'cpp',
+  'c++': 'cpp',
+  cc: 'cpp',
+  sh: 'shell',
+  bash: 'shell',
+  yml: 'yaml',
+  kt: 'kotlin',
+  rb: 'ruby',
+  rs: 'rust',
+  golang: 'go',
+};
+
+/** Resolve the first fenced-code info token to one of the bundled language ids. */
+export function resolveMarkdownCodeLanguage(info: string): string | null {
+  const name = info.trim().split(/\s+/, 1)[0]?.toLowerCase();
+  if (!name) return null;
+  const languageId = MARKDOWN_CODE_LANGUAGE_ALIASES[name] ?? name;
+  return languages.some(
+    (language) => language.id === languageId && !['markdown', 'plaintext'].includes(language.id),
+  )
+    ? languageId
+    : null;
+}
+
 export interface LanguageConfig {
   id: string;
   name: string;
@@ -81,7 +112,13 @@ export const languages: LanguageConfig[] = [
       const { GFM } = await import('@lezer/markdown');
       // 启用 GFM 扩展，使语法树识别任务列表（- [x]）、删除线（~~）、表格等，
       // 供 Typora 式实时预览渲染使用。
-      return () => markdown({ extensions: [GFM] });
+      return () => markdown({
+        extensions: [GFM],
+        codeLanguages: (info) => {
+          const languageId = resolveMarkdownCodeLanguage(info);
+          return languageId ? getLanguageSupport(languageId)?.language ?? null : null;
+        },
+      });
     },
   },
   {
@@ -309,6 +346,33 @@ export const languages: LanguageConfig[] = [
  * `preloadAllLanguages`. Keyed by language id.
  */
 const factoryCache = new Map<string, SupportFactory>();
+const loadingCache = new Map<string, Promise<SupportFactory | null>>();
+
+/** Load one grammar once and return a fresh support instance. */
+export async function loadLanguage(languageId: string): Promise<LanguageSupport | null> {
+  if (languageId === 'plaintext') return null;
+
+  const cached = factoryCache.get(languageId);
+  if (cached) return cached();
+
+  const config = languages.find((language) => language.id === languageId);
+  if (!config) return null;
+
+  let pending = loadingCache.get(languageId);
+  if (!pending) {
+    pending = config.load()
+      .then((factory) => {
+        factoryCache.set(languageId, factory);
+        return factory;
+      })
+      .catch(() => null)
+      .finally(() => loadingCache.delete(languageId));
+    loadingCache.set(languageId, pending);
+  }
+
+  const factory = await pending;
+  return factory ? factory() : null;
+}
 
 /**
  * Eagerly load every language grammar up front (typically during the splash
