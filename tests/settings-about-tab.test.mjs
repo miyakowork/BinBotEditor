@@ -23,6 +23,14 @@ const cargoLock = readFileSync(
   new URL('../src-tauri/Cargo.lock', import.meta.url),
   'utf8',
 );
+const splashSource = readFileSync(
+  new URL('../splash.html', import.meta.url),
+  'utf8',
+);
+const macosDevInfoPlist = readFileSync(
+  new URL('../scripts/macos-dev-Info.plist', import.meta.url),
+  'utf8',
+);
 
 const APP_VERSION = '0.1.0-beta';
 
@@ -56,5 +64,14 @@ test('all app-owned version metadata is synchronized', () => {
   assert.match(
     cargoLock,
     /name = "binbot-editor"\nversion = "0\.1\.0-beta"/,
+  );
+  assert.match(splashSource, new RegExp(`class="version">v${APP_VERSION}<`));
+  assert.match(
+    macosDevInfoPlist,
+    new RegExp(`<key>CFBundleShortVersionString</key>\\s*<string>${APP_VERSION}</string>`),
+  );
+  assert.match(
+    macosDevInfoPlist,
+    new RegExp(`<key>CFBundleVersion</key>\\s*<string>${APP_VERSION}</string>`),
   );
 });
