@@ -29,3 +29,14 @@ test('provider-specific URL and model details stay out of filename prompt code',
   const generatorSource = readFileSync(new URL('../../src/ai/generateFilename.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(generatorSource, /api\.deepseek|deepseek-chat|deepseek-reasoner/i);
 });
+
+test('generation failures are shown through a persistent safe status instead of console only', () => {
+  assert.match(editorSource, /setFilenameNotice\(\{ tone: 'error', message: aiFilenameErrorMessage\(error\) \}\)/);
+  assert.match(editorSource, /role="status"[\s\S]*?filenameNotice\.message/);
+});
+
+test('a post-rename tree refresh failure is reported as partial success with a safe retry', () => {
+  assert.match(editorSource, /renameOpenPaths\([\s\S]*?setPendingFilenameRename\(null\)[\s\S]*?try \{[\s\S]*?refreshFolderTree[\s\S]*?catch[\s\S]*?已重命名，文件树刷新失败/);
+  assert.match(editorSource, /已重命名，文件树刷新失败[\s\S]*?重新刷新文件树/);
+  assert.match(editorSource, /onClick=\{\(\) => void handleRefreshFolderTree\(\)\}/);
+});

@@ -66,3 +66,27 @@ export function isAiFilenameResultCurrent(
     && start.tabId === current.tabId
     && start.path === current.path;
 }
+
+export function aiFilenameErrorMessage(error: unknown): string {
+  const code = error && typeof error === 'object' && 'code' in error
+    ? String((error as { code?: unknown }).code)
+    : '';
+  const message = error instanceof Error ? error.message : '';
+
+  if (/empty content/i.test(message)) return '文件内容为空，无法生成文件名';
+  if (code === 'not_configured') return '请先在设置中配置 AI 服务';
+  if (code === 'authentication_failed') return 'AI 服务认证失败，请检查设置';
+  if (code === 'rate_limited') return 'AI 请求过于频繁，请稍后重试';
+  if (code === 'insufficient_balance') return 'AI 服务额度不足，请检查服务账户';
+  if (code === 'invalid_response' || /filename response|invalid filename/i.test(message)) {
+    return 'AI 返回的文件名无效，请重试';
+  }
+  if (
+    code === 'timeout'
+    || code === 'service_unavailable'
+    || error instanceof TypeError
+  ) {
+    return '暂时无法连接 AI 服务，请稍后重试';
+  }
+  return '文件名生成失败，请稍后重试';
+}

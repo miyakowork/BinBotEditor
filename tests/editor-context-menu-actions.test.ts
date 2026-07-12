@@ -5,6 +5,7 @@ import {
   getContextMenuAvailability,
   isFormatResultCurrent,
   isAiFilenameResultCurrent,
+  aiFilenameErrorMessage,
   replacementForSelection,
 } from '../src/editor/contextMenuActions.ts';
 
@@ -25,6 +26,17 @@ test('menu availability follows language, selection, and busy state', () => {
     getContextMenuAvailability('javascript', { from: 2, to: 5 }, true).format,
     false,
   );
+});
+
+test('AI filename failures map to safe user-visible messages', () => {
+  assert.equal(aiFilenameErrorMessage(new Error('Cannot generate a filename from empty content')), '文件内容为空，无法生成文件名');
+  assert.equal(aiFilenameErrorMessage({ code: 'not_configured', message: 'sk-secret' }), '请先在设置中配置 AI 服务');
+  assert.equal(aiFilenameErrorMessage({ code: 'authentication_failed', message: 'raw body' }), 'AI 服务认证失败，请检查设置');
+  assert.equal(aiFilenameErrorMessage({ code: 'rate_limited', message: 'raw body' }), 'AI 请求过于频繁，请稍后重试');
+  assert.equal(aiFilenameErrorMessage({ code: 'invalid_response', message: '{private body}' }), 'AI 返回的文件名无效，请重试');
+  assert.equal(aiFilenameErrorMessage(new TypeError('Failed to fetch private-url')), '暂时无法连接 AI 服务，请稍后重试');
+  assert.equal(aiFilenameErrorMessage({ code: 'timeout', message: 'private content' }), '暂时无法连接 AI 服务，请稍后重试');
+  assert.doesNotMatch(aiFilenameErrorMessage({ code: 'unknown', message: 'sk-secret PRIVATE_BODY' }), /sk-secret|PRIVATE_BODY/);
 });
 
 test('AI filename results require the same request, tab, and path', () => {

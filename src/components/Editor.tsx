@@ -46,6 +46,7 @@ import {
   getContextMenuAvailability,
   isFormatResultCurrent,
   isAiFilenameResultCurrent,
+  aiFilenameErrorMessage,
   replacementForSelection,
   type FormatRequestSnapshot,
   type AiFilenameRequestSnapshot,
@@ -177,6 +178,11 @@ function Editor() {
   } | null>(null);
   const [filenameRenameError, setFilenameRenameError] = useState<string | null>(null);
   const [isRenamingFilename, setIsRenamingFilename] = useState(false);
+  const [filenameNotice, setFilenameNotice] = useState<{
+    tone: 'error' | 'warning';
+    message: string;
+    retryTreeRefresh?: boolean;
+  } | null>(null);
   const [jsonToolStatus, setJsonToolStatus] = useState<JsonToolStatus>(null);
   const formatRequestId = useRef(0);
   const filenameRequestId = useRef(0);
@@ -565,6 +571,7 @@ function Editor() {
     const start: AiFilenameRequestSnapshot = { requestId, tabId, path: tab.path };
     setIsGeneratingFilename(true);
     setFilenameRenameError(null);
+    setFilenameNotice(null);
     try {
       const suggestion = await generateFilenameSuggestion({
         providerId: 'deepseek',
@@ -588,9 +595,24 @@ function Editor() {
         suggestion,
       });
     } catch (error) {
-      console.error('Failed to generate filename:', error);
+      setFilenameNotice({ tone: 'error', message: aiFilenameErrorMessage(error) });
     } finally {
       if (filenameRequestId.current === requestId) setIsGeneratingFilename(false);
+    }
+  };
+
+  const handleRefreshFolderTree = async () => {
+    if (!folderPath) return;
+    try {
+      const tree = await listDirectory(folderPath, showHidden);
+      refreshFolderTree(tree);
+      setFilenameNotice(null);
+    } catch {
+      setFilenameNotice({
+        tone: 'warning',
+        message: '已重命名，文件树刷新失败',
+        retryTreeRefresh: true,
+      });
     }
   };
 
@@ -619,8 +641,16 @@ function Editor() {
       renameOpenPaths(pending.path, newPath, false);
       setPendingFilenameRename(null);
       if (folderPath) {
-        const tree = await listDirectory(folderPath, showHidden);
-        refreshFolderTree(tree);
+        try {
+          const tree = await listDirectory(folderPath, showHidden);
+          refreshFolderTree(tree);
+        } catch {
+          setFilenameNotice({
+            tone: 'warning',
+            message: '已重命名，文件树刷新失败',
+            retryTreeRefresh: true,
+          });
+        }
       }
     } catch (error) {
       setFilenameRenameError(error instanceof Error ? error.message : String(error));
@@ -647,6 +677,37 @@ function Editor() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {filenameNotice && (
+        <div
+          role="status"
+          className={`flex items-center justify-between gap-3 border-b px-3 py-2 text-xs ${
+            filenameNotice.tone === 'warning'
+              ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+              : 'border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'
+          }`}
+        >
+          <span>{filenameNotice.message}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            {filenameNotice.retryTreeRefresh && (
+              <button
+                type="button"
+                onClick={() => void handleRefreshFolderTree()}
+                className="font-medium underline underline-offset-2 hover:no-underline"
+              >
+                重新刷新文件树
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="关闭提示"
+              onClick={() => setFilenameNotice(null)}
+              className="px-1 text-base leading-none opacity-70 hover:opacity-100"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
       {showJsonToolbar && (
         <JsonToolbar
           status={jsonToolStatus}
