@@ -24,7 +24,8 @@ function harness(overrides: Record<string, unknown> = {}) {
   const existing = new Set<string>();
   let selection = { providerId: 'deepseek', modelId: 'deepseek-v4-pro' };
   const dependencies = {
-    getSettings: () => ({ enabled: true, configured: true, ...selection, maxChars: 1024 }),
+    getSettings: () => ({ enabled: true, ...selection, maxChars: 1024 }),
+    isProviderConfigured: async () => true,
     isSelectionCurrent: (providerId: string, modelId: string) => (
       selection.providerId === providerId && selection.modelId === modelId
     ),
@@ -55,14 +56,16 @@ function harness(overrides: Record<string, unknown> = {}) {
 }
 
 test('does nothing when disabled, unconfigured, or basename is not untitled', async () => {
-  for (const settings of [
-    { enabled: false, configured: true, providerId: 'deepseek', modelId: 'deepseek-v4-pro', maxChars: 1024 },
-    { enabled: true, configured: false, providerId: 'deepseek', modelId: 'deepseek-v4-pro', maxChars: 1024 },
-  ]) {
-    const h = harness({ getSettings: () => settings });
-    await h.coordinator.afterSuccessfulSave(h.snapshot);
-    assert.equal(h.generated.length, 0);
-  }
+  const disabled = harness({
+    getSettings: () => ({ enabled: false, providerId: 'deepseek', modelId: 'deepseek-v4-pro', maxChars: 1024 }),
+  });
+  await disabled.coordinator.afterSuccessfulSave(disabled.snapshot);
+  assert.equal(disabled.generated.length, 0);
+
+  const unconfigured = harness({ isProviderConfigured: async () => false });
+  await unconfigured.coordinator.afterSuccessfulSave(unconfigured.snapshot);
+  assert.equal(unconfigured.generated.length, 0);
+
   const h = harness();
   await h.coordinator.afterSuccessfulSave({ ...h.snapshot, name: 'Untitled.ts' });
   assert.equal(h.generated.length, 0);
@@ -77,18 +80,18 @@ test('starts only after caller reports a successful save', async () => {
 });
 
 test('deduplicates concurrent saves for the same tab and path', async () => {
-  const pendingSettings = deferred<{ enabled: boolean; configured: boolean; providerId: string; modelId: string; maxChars: number }>();
+  const pendingConfigured = deferred<boolean>();
   const pending = deferred<string>();
-  let settingsCalls = 0;
+  let configuredCalls = 0;
   let calls = 0;
   const h = harness({
-    getSettings: () => { settingsCalls++; return pendingSettings.promise; },
+    isProviderConfigured: () => { configuredCalls++; return pendingConfigured.promise; },
     generateFilenameSuggestion: () => { calls++; return pending.promise; },
   });
   const first = h.coordinator.afterSuccessfulSave(h.snapshot);
   const second = h.coordinator.afterSuccessfulSave(h.snapshot);
-  assert.equal(settingsCalls, 1);
-  pendingSettings.resolve({ enabled: true, configured: true, providerId: 'deepseek', modelId: 'deepseek-v4-pro', maxChars: 1024 });
+  assert.equal(configuredCalls, 1);
+  pendingConfigured.resolve(true);
   await Promise.resolve();
   assert.equal(calls, 1);
   pending.resolve('user-service.ts');
@@ -139,6 +142,63 @@ test('forwards the reconciled selection and discards completion after provider/m
 
   assert.equal(saveSucceeded, true);
   assert.equal(h.renamed.length, 0);
+});
+
+test('discards a stale selection after deferred Provider Key lookup resolves', async () => {
+  const keyLookup = deferred<boolean>();
+  let lookupCalls = 0;
+  const h = harness({
+    getSettings: () => ({
+      enabled: true,
+      providerId: 'deepseek',
+      modelId: 'deepseek-v4-pro',
+      maxChars: 1024,
+    }),
+    isProviderConfigured: (providerId: string) => {
+      lookupCalls += 1;
+      assert.equal(providerId, 'deepseek');
+      return keyLookup.promise;
+    },
+  });
+
+  const pending = h.coordinator.afterSuccessfulSave(h.snapshot);
+  await Promise.resolve();
+  assert.equal(lookupCalls, 1);
+  h.setSelection('qwen', 'qwen3.7-plus');
+  keyLookup.resolve(true);
+  await pending;
+
+  assert.equal(h.generated.length, 0);
+  assert.equal(h.renamed.length, 0);
+  assert.equal(h.notices.length, 0);
+});
+
+test('does not notify when deferred Provider Key lookup rejects after selection switches', async () => {
+  const keyLookup = deferred<boolean>();
+  let lookupCalls = 0;
+  const h = harness({
+    getSettings: () => ({
+      enabled: true,
+      providerId: 'deepseek',
+      modelId: 'deepseek-v4-pro',
+      maxChars: 1024,
+    }),
+    isProviderConfigured: () => {
+      lookupCalls += 1;
+      return keyLookup.promise;
+    },
+  });
+
+  const pending = h.coordinator.afterSuccessfulSave(h.snapshot);
+  await Promise.resolve();
+  assert.equal(lookupCalls, 1);
+  h.setSelection('qwen', 'qwen3.7-plus');
+  keyLookup.reject(new Error('stale key lookup failure'));
+  await pending;
+
+  assert.equal(h.generated.length, 0);
+  assert.equal(h.renamed.length, 0);
+  assert.equal(h.notices.length, 0);
 });
 
 test('discards a provider/model switch while waiting for the disk mutation queue', async () => {
@@ -244,7 +304,8 @@ test('rename and save interleaving keeps content and dirty state attached to the
   const renameStarted = deferred<void>(); const finishRename = deferred<void>();
   const auto = createAutoFilenameCoordinator({
     pathMutations,
-    getSettings: () => ({ enabled: true, configured: true, providerId: 'deepseek', modelId: 'deepseek-v4-pro', maxChars: 1024 }),
+    getSettings: () => ({ enabled: true, providerId: 'deepseek', modelId: 'deepseek-v4-pro', maxChars: 1024 }),
+    isProviderConfigured: async () => true,
     isSelectionCurrent: (providerId: string, modelId: string) => (
       providerId === 'deepseek' && modelId === 'deepseek-v4-pro'
     ),

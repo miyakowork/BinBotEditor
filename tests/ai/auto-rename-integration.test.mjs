@@ -11,13 +11,14 @@ test('App loads the catalog once at startup and Settings does not issue a second
   assert.doesNotMatch(settingsSource, /useAiCatalogStore\(\(s\) => s\.load\)|void loadCatalog\(\)/);
 });
 
-test('automatic naming skips before catalog readiness and snapshots one provider/model through key lookup', () => {
-  const start = appSource.indexOf('getSettings: async () =>');
+test('automatic naming snapshots catalog-gated provider/model settings and injects Provider Key lookup', () => {
+  const start = appSource.indexOf('getSettings: () =>');
   const end = appSource.indexOf('getTab:', start);
   const body = appSource.slice(start, end);
-  assert.match(body, /catalog\.status !== 'ready'[\s\S]*?configured: false[\s\S]*?isProviderConfigured/);
-  assert.match(body, /const providerId = initialSettings\.aiProviderId[\s\S]*?const modelId = initialSettings\.aiModelByProvider\[providerId\][\s\S]*?await isProviderConfigured\(providerId\)/);
+  assert.match(body, /const providerId = settings\.aiProviderId[\s\S]*?const modelId = settings\.aiModelByProvider\[providerId\]/);
+  assert.match(body, /enabled: catalog\.status === 'ready' && settings\.aiAutoFilename/);
   assert.match(body, /providerId,[\s\S]*?modelId,[\s\S]*?maxChars:/);
+  assert.match(body, /isProviderConfigured,/);
   assert.match(appSource, /isSelectionCurrent:[\s\S]*?aiProviderId === providerId[\s\S]*?aiModelByProvider\[providerId\] === modelId/);
 });
 

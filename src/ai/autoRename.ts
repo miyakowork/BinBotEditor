@@ -11,7 +11,6 @@ export interface AutoFilenameSnapshot {
 
 export interface AutoFilenameSettings {
   enabled: boolean;
-  configured: boolean;
   providerId: string;
   modelId: string;
   maxChars: number;
@@ -25,7 +24,8 @@ interface CurrentTab {
 
 export interface AutoFilenameDependencies<Tree = unknown> {
   pathMutations?: ReturnType<typeof createPathMutationCoordinator>;
-  getSettings(): AutoFilenameSettings | Promise<AutoFilenameSettings>;
+  getSettings(): AutoFilenameSettings;
+  isProviderConfigured(providerId: string): Promise<boolean>;
   isSelectionCurrent(providerId: string, modelId: string): boolean;
   getTab(tabId: string): CurrentTab | undefined;
   generateFilenameSuggestion(input: {
@@ -95,9 +95,18 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
       let settings: AutoFilenameSettings | null = null;
 
       try {
-        settings = await dependencies.getSettings();
-        if (!settings.enabled || !settings.configured) return;
+        settings = dependencies.getSettings();
+        if (!settings.enabled) return;
+        const configured = await dependencies.isProviderConfigured(settings.providerId);
         if (!isCurrent(snapshot, token, settings)) return;
+        if (!configured) return;
+        const currentSettings = dependencies.getSettings();
+        if (
+          currentSettings.providerId !== settings.providerId
+          || currentSettings.modelId !== settings.modelId
+        ) return;
+        settings = currentSettings;
+        if (!settings.enabled || !isCurrent(snapshot, token, settings)) return;
         const suggestedName = await dependencies.generateFilenameSuggestion({
           providerId: settings.providerId,
           modelId: settings.modelId,

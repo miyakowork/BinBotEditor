@@ -112,48 +112,19 @@ function App() {
   if (!autoFilenameCoordinator.current) {
     autoFilenameCoordinator.current = createAutoFilenameCoordinator({
       pathMutations: pathMutationCoordinator,
-      getSettings: async () => {
+      getSettings: () => {
         const catalog = useAiCatalogStore.getState();
-        const initialSettings = useSettingsStore.getState().settings;
-        const providerId = initialSettings.aiProviderId;
-        const modelId = initialSettings.aiModelByProvider[providerId] ?? '';
-        if (catalog.status !== 'ready' || !initialSettings.aiAutoFilename) {
-          return {
-            enabled: false,
-            configured: false,
-            providerId,
-            modelId,
-            maxChars: initialSettings.aiFilenameMaxChars,
-          };
-        }
-        let configured: boolean;
-        try {
-          configured = await isProviderConfigured(providerId);
-        } catch (error) {
-          const current = useSettingsStore.getState().settings;
-          if (
-            current.aiProviderId !== providerId
-            || current.aiModelByProvider[providerId] !== modelId
-          ) {
-            return {
-              enabled: false,
-              configured: false,
-              providerId,
-              modelId,
-              maxChars: initialSettings.aiFilenameMaxChars,
-            };
-          }
-          throw error;
-        }
         const settings = useSettingsStore.getState().settings;
+        const providerId = settings.aiProviderId;
+        const modelId = settings.aiModelByProvider[providerId] ?? '';
         return {
-          enabled: settings.aiAutoFilename,
-          configured,
+          enabled: catalog.status === 'ready' && settings.aiAutoFilename,
           providerId,
           modelId,
           maxChars: settings.aiFilenameMaxChars,
         };
       },
+      isProviderConfigured,
       isSelectionCurrent: (providerId, modelId) => {
         const { aiProviderId, aiModelByProvider } = useSettingsStore.getState().settings;
         return aiProviderId === providerId && aiModelByProvider[providerId] === modelId;

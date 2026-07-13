@@ -6,6 +6,7 @@ const editorSource = readFileSync(new URL('../../src/components/Editor.tsx', imp
 const dialogSource = readFileSync(new URL('../../src/components/RenamePathDialog.tsx', import.meta.url), 'utf8');
 const storeSource = readFileSync(new URL('../../src/store/editorStore.ts', import.meta.url), 'utf8');
 const clientSource = readFileSync(new URL('../../src/ai/client.ts', import.meta.url), 'utf8');
+const providersSource = readFileSync(new URL('../../src/ai/providers.ts', import.meta.url), 'utf8');
 
 test('editor menu exposes AI filename generation near Format and disables it while loading', () => {
   assert.match(editorSource, /label: '格式化'[\s\S]*?label: 'AI 生成文件名'/);
@@ -87,4 +88,5 @@ test('public frontend command response types expose no secret field', () => {
 test('AI completion requires explicit provider and model without a local fallback', () => {
   assert.doesNotMatch(clientSource, /@deprecated|modelIdOrRequest|BOOTSTRAP_AI_MODEL_BY_PROVIDER/);
   assert.match(clientSource, /completeAi\([\s\S]*?providerId: string,[\s\S]*?modelId: string,[\s\S]*?request: AiRequest/);
+  assert.doesNotMatch(providersSource, /DEEPSEEK_PROVIDER_ID|Kept temporarily|compatib/i);
 });
