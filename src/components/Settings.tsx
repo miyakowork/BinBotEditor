@@ -362,6 +362,7 @@ function Settings() {
     } catch (error) {
       if (operationId === credentialOperationRef.current) {
         setCredentialMessage(aiErrorMessage(error));
+        void refreshConfigured(currentProvider.id);
       }
     } finally {
       if (operationId === credentialOperationRef.current) {
@@ -694,6 +695,7 @@ function Settings() {
                     value={settings.aiProviderId}
                     options={providers.map(({ id, name }) => ({ value: id, label: name }))}
                     onChange={(providerId) => {
+                      if (providerId === settings.aiProviderId) return;
                       credentialOperationRef.current += 1;
                       credentialBusyRef.current = null;
                       setCredentialBusy(null);

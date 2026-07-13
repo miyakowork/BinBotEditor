@@ -66,6 +66,13 @@ test('Provider switch clears local credential state and refreshes only the selec
   assert.match(settingsSource, /setCredentialBusy\(null\)/);
 });
 
+test('reselecting the current Provider returns before invalidating credential state', () => {
+  assert.match(
+    settingsSource,
+    /onChange=\{\(providerId\) => \{\s*if \(providerId === settings\.aiProviderId\) return;\s*credentialOperationRef\.current \+= 1/,
+  );
+});
+
 test('credential save delete and validate share one mutually exclusive busy state', () => {
   assert.match(
     settingsSource,
@@ -101,6 +108,17 @@ test('credential mutations invalidate configured queries before publishing autho
   assert.match(
     settingsSource,
     /handleSecretDelete[\s\S]*?configuredRequestRef\.current \+= 1;[\s\S]*?await deleteProviderCredential[\s\S]*?setConfigured\(false\)/,
+  );
+});
+
+test('failed save refreshes authoritative configured state for its Provider', () => {
+  assert.match(
+    settingsSource,
+    /handleSecretSave[\s\S]*?catch \(error\) \{\s*if \(operationId === credentialOperationRef\.current\) \{[\s\S]*?setCredentialMessage\(aiErrorMessage\(error\)\);\s*void refreshConfigured\(currentProvider\.id\)/,
+  );
+  assert.match(
+    settingsSource,
+    /const requestId = \+\+configuredRequestRef\.current;[\s\S]*?if \(requestId === configuredRequestRef\.current\) setConfigured\(value\)/,
   );
 });
 
