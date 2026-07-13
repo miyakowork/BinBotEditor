@@ -25,6 +25,17 @@ const temporarySurfaceSources = {
 };
 const contextMenuSource = readSource('src/components/ContextMenu.tsx');
 const focusCoordinatorSource = readSource('src/utils/focusCoordinator.ts');
+const remainingActionSources = {
+  WelcomeScreen: readSource('src/components/WelcomeScreen.tsx'),
+  Editor: readSource('src/components/Editor.tsx'),
+  FileTree: readSource('src/components/FileTree.tsx'),
+  Settings: readSource('src/components/Settings.tsx'),
+  CustomToggle: readSource('src/components/ui/CustomToggle.tsx'),
+  ShortcutRecorder: readSource('src/components/ui/ShortcutRecorder.tsx'),
+  Toolbar: readSource('src/components/Toolbar.tsx'),
+  JsonToolbar: readSource('src/components/JsonToolbar.tsx'),
+  StatusBar: readSource('src/components/StatusBar.tsx'),
+};
 
 test('focus-safe button activates primary pointer down once and preserves keyboard clicks', () => {
   assert.match(buttonSource, /forwardRef/);
@@ -94,4 +105,19 @@ test('shared focus hook is the sole Global Search Escape owner', () => {
 test('focus coordinator supports the current TypeScript target', () => {
   assert.doesNotMatch(focusCoordinatorSource, /layers\.at\(-1\)/);
   assert.match(focusCoordinatorSource, /layers\[layers\.length - 1\]/);
+});
+
+test('remaining ordinary action surfaces use focus-safe buttons', () => {
+  for (const [name, source] of Object.entries(remainingActionSources)) {
+    assert.doesNotMatch(source, /<button\b/, `${name} should not contain raw ordinary buttons`);
+  }
+});
+
+test('Editor registers an ownership-safe focus fallback for the current CodeMirror view', () => {
+  const editor = remainingActionSources.Editor;
+  assert.match(editor, /registerEditorFocusFallback/);
+  assert.match(editor, /const unregisterEditorFallback = registerEditorFocusFallback\(\(\) => \{/);
+  assert.match(editor, /const current = viewRef\.current;/);
+  assert.match(editor, /if \(current && !current\.hasFocus\) current\.focus\(\);/);
+  assert.match(editor, /unregisterEditorFallback\(\);/);
 });

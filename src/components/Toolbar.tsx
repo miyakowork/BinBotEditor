@@ -41,6 +41,7 @@ function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
         <Tooltip content="切换侧边栏">
           <FocusSafeButton
             onClick={handleToggleSidebar}
+            restoreFocus="editor"
             className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
           >
             <PanelLeft className="w-4 h-4" />
@@ -85,6 +86,7 @@ function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
         <Tooltip content="切换主题">
           <FocusSafeButton
             onClick={handleToggleTheme}
+            restoreFocus="editor"
             className="group flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100 overflow-hidden"
           >
             <span

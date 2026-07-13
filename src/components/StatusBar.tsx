@@ -66,6 +66,7 @@ function StatusBar() {
           {activeTab.language === 'markdown' && (
             <FocusSafeButton
               type="button"
+              restoreFocus="editor"
               onClick={() => updateSetting('markdownLivePreview', !mdLivePreview)}
               title={mdLivePreview ? '实时预览：开（点击关闭）' : '实时预览：关（点击开启）'}
               className={`flex items-center gap-1 px-1.5 py-0.5 -mx-1 rounded cursor-pointer transition-all duration-200 outline-none hover:bg-gray-200 dark:hover:bg-[#37373d] ${

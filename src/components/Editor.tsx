@@ -57,6 +57,8 @@ import { generateFilenameSuggestion } from '../ai/generateFilename';
 import { listDirectory, renamePath } from '../utils/fileOps';
 import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import RenamePathDialog from './RenamePathDialog';
+import FocusSafeButton from './ui/FocusSafeButton';
+import { registerEditorFocusFallback } from '../utils/focusCoordinator';
 import {
   compactJson,
   deepParseJson,
@@ -281,11 +283,18 @@ function Editor() {
     });
     viewRef.current = view;
     mountedTabId.current = activeTab.id;
+    const unregisterEditorFallback = registerEditorFocusFallback(() => {
+      const current = viewRef.current;
+      if (current && !current.hasFocus) current.focus();
+    });
     if (!focusShouldStayOutsideEditor) view.focus();
 
     // Fade the new document in on the next frame.
     const raf = requestAnimationFrame(() => setIsTransitioning(false));
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      unregisterEditorFallback();
+    };
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTabId]);
@@ -711,32 +720,34 @@ function Editor() {
           <span>{filenameNotice.message}</span>
           <div className="flex shrink-0 items-center gap-2">
             {filenameNotice.retryTreeRefresh && (
-              <button
+              <FocusSafeButton
                 type="button"
+                restoreFocus="editor"
                 onClick={() => void handleRefreshFolderTree()}
                 className="font-medium underline underline-offset-2 hover:no-underline"
               >
                 重新刷新文件树
-              </button>
+              </FocusSafeButton>
             )}
             {filenameNotice.actionLabel && (
-              <button
+              <FocusSafeButton
                 type="button"
                 aria-label={filenameNotice.actionLabel}
                 onClick={() => openSettings('ai')}
                 className="font-medium underline underline-offset-2 hover:no-underline"
               >
                 {filenameNotice.actionLabel}
-              </button>
+              </FocusSafeButton>
             )}
-            <button
+            <FocusSafeButton
               type="button"
+              restoreFocus="editor"
               aria-label="关闭提示"
               onClick={() => setFilenameNotice(null)}
               className="px-1 text-base leading-none opacity-70 hover:opacity-100"
             >
               ×
-            </button>
+            </FocusSafeButton>
           </div>
         </div>
       )}

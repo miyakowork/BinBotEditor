@@ -52,15 +52,15 @@ function JsonToolbar({
       <span className="mr-1.5 rounded-sm bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold tracking-[0.14em] text-amber-950">
         JSON
       </span>
-      <FocusSafeButton data-json-action="format" className={actionClass('format')} onClick={onFormat}>格式化</FocusSafeButton>
-      <FocusSafeButton data-json-action="deep-parse" className={actionClass('deep-parse')} onClick={onDeepParse}>深度解析</FocusSafeButton>
+      <FocusSafeButton restoreFocus="editor" data-json-action="format" className={actionClass('format')} onClick={onFormat}>格式化</FocusSafeButton>
+      <FocusSafeButton restoreFocus="editor" data-json-action="deep-parse" className={actionClass('deep-parse')} onClick={onDeepParse}>深度解析</FocusSafeButton>
       <span className="mx-1 h-4 w-px bg-amber-300/70 dark:bg-amber-500/25" aria-hidden="true" />
-      <FocusSafeButton data-json-action="fold-all" className={actionClass('fold-all')} onClick={onFoldAll}>折叠全部</FocusSafeButton>
-      <FocusSafeButton data-json-action="unfold-all" className={actionClass('unfold-all')} onClick={onUnfoldAll}>展开全部</FocusSafeButton>
+      <FocusSafeButton restoreFocus="editor" data-json-action="fold-all" className={actionClass('fold-all')} onClick={onFoldAll}>折叠全部</FocusSafeButton>
+      <FocusSafeButton restoreFocus="editor" data-json-action="unfold-all" className={actionClass('unfold-all')} onClick={onUnfoldAll}>展开全部</FocusSafeButton>
       <span className="mx-1 h-4 w-px bg-amber-300/70 dark:bg-amber-500/25" aria-hidden="true" />
-      <FocusSafeButton data-json-action="escape" className={actionClass('escape')} onClick={onEscape}>转义 JSON</FocusSafeButton>
-      <FocusSafeButton data-json-action="unescape" className={actionClass('unescape')} onClick={onUnescape}>去除转义</FocusSafeButton>
-      <FocusSafeButton data-json-action="compact-copy" className={actionClass('compact-copy')} onClick={onCompactCopy}>压缩并复制</FocusSafeButton>
+      <FocusSafeButton restoreFocus="editor" data-json-action="escape" className={actionClass('escape')} onClick={onEscape}>转义 JSON</FocusSafeButton>
+      <FocusSafeButton restoreFocus="editor" data-json-action="unescape" className={actionClass('unescape')} onClick={onUnescape}>去除转义</FocusSafeButton>
+      <FocusSafeButton restoreFocus="editor" data-json-action="compact-copy" className={actionClass('compact-copy')} onClick={onCompactCopy}>压缩并复制</FocusSafeButton>
       <span
         role="status"
         aria-live="polite"
