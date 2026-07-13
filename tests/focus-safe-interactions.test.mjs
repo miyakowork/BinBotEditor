@@ -12,6 +12,7 @@ const backdropSource = readSource('src/components/ui/FocusSafeBackdrop.tsx');
 const menuItemSource = readSource('src/components/ui/FocusSafeMenuItem.tsx');
 const navigationItemSource = readSource('src/components/ui/FocusSafeNavigationItem.tsx');
 const temporaryFocusSource = readSource('src/hooks/useTemporaryFocus.ts');
+const temporaryFocusKeydownSource = readSource('src/utils/temporaryFocusKeydown.ts');
 
 test('focus-safe button activates primary pointer down once and preserves keyboard clicks', () => {
   assert.match(buttonSource, /forwardRef/);
@@ -37,6 +38,7 @@ test('semantic focus-safe primitives declare their focus ownership', () => {
 test('temporary focus pushes, traps, escapes, and restores its focus layer', () => {
   assert.match(temporaryFocusSource, /pushFocusLayer/);
   assert.match(temporaryFocusSource, /restoreFocusLayer/);
-  assert.match(temporaryFocusSource, /Tab/);
-  assert.match(temporaryFocusSource, /Escape/);
+  assert.match(temporaryFocusSource, /handleTemporaryFocusKeyDown/);
+  assert.match(temporaryFocusKeydownSource, /Tab/);
+  assert.match(temporaryFocusKeydownSource, /Escape/);
 });

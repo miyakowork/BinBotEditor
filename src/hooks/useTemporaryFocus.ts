@@ -5,6 +5,7 @@ import {
   restoreFocusLayer,
   scheduleFocus,
 } from '../utils/focusCoordinator';
+import { handleTemporaryFocusKeyDown } from '../utils/temporaryFocusKeydown';
 
 interface UseTemporaryFocusOptions {
   containerRef: RefObject<HTMLElement | null>;
@@ -12,15 +13,6 @@ interface UseTemporaryFocusOptions {
   onEscape: () => void;
   active: boolean;
 }
-
-const focusableSelector = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',');
 
 export function useTemporaryFocus({
   containerRef,
@@ -43,32 +35,13 @@ export function useTemporaryFocus({
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onEscapeRef.current();
-        return;
-      }
-      if (event.key !== 'Tab' || !container) return;
-
-      const focusable = Array.from(
-        container.querySelectorAll<HTMLElement>(focusableSelector),
-      ).filter((element) => element.getAttribute('aria-hidden') !== 'true');
-      if (focusable.length === 0) {
-        event.preventDefault();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const current = document.activeElement;
-      const movingBeforeFirst = event.shiftKey
-        && (current === first || !container.contains(current));
-      const movingAfterLast = !event.shiftKey
-        && (current === last || !container.contains(current));
-      if (!movingBeforeFirst && !movingAfterLast) return;
-
-      event.preventDefault();
-      (event.shiftKey ? last : first).focus({ preventScroll: true });
+      if (!container) return;
+      handleTemporaryFocusKeyDown(
+        event,
+        container,
+        () => onEscapeRef.current(),
+        document.activeElement,
+      );
     };
 
     container?.addEventListener('keydown', handleKeyDown);

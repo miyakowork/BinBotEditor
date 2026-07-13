@@ -7,6 +7,10 @@ import {
   restoreFocusLayer,
   scheduleFocus,
 } from '../src/utils/focusCoordinator.ts';
+import {
+  getTemporaryFocusCandidates,
+  handleTemporaryFocusKeyDown,
+} from '../src/utils/temporaryFocusKeydown.ts';
 
 function withFakeAnimationFrames(
   run: (flush: (frame: number) => void) => void,
@@ -117,4 +121,90 @@ test('stale editor fallback cleanup preserves the newer owner', () => {
   assert.equal(olderFocused, 0);
   assert.equal(newerFocused, 1);
   unregisterNewer();
+});
+
+test('nested Escape closes only the innermost layer before LIFO outer cleanup', () => {
+  const restored: string[] = [];
+  const target = (name: string) => ({
+    isConnected: true,
+    matches: () => true,
+    focus: () => restored.push(name),
+  }) as unknown as HTMLElement;
+  const outerToken = pushFocusLayer(target('outer'));
+  const innerToken = pushFocusLayer(target('inner'));
+  const closed: string[] = [];
+  const handlingOrder: string[] = [];
+  let propagationStopped = false;
+  const event = {
+    key: 'Escape',
+    shiftKey: false,
+    preventDefault: () => { handlingOrder.push('prevent'); },
+    stopPropagation: () => {
+      handlingOrder.push('stop');
+      propagationStopped = true;
+    },
+  } as unknown as KeyboardEvent;
+  const container = {} as HTMLElement;
+
+  handleTemporaryFocusKeyDown(event, container, () => {
+    handlingOrder.push('inner');
+    closed.push('inner');
+    assert.equal(restoreFocusLayer(innerToken), true);
+  }, null);
+  if (!propagationStopped) {
+    handleTemporaryFocusKeyDown(event, container, () => closed.push('outer'), null);
+  }
+
+  assert.deepEqual(closed, ['inner']);
+  assert.deepEqual(handlingOrder, ['prevent', 'stop', 'inner']);
+  assert.deepEqual(restored, ['inner']);
+  assert.equal(restoreFocusLayer(outerToken), true);
+  assert.deepEqual(restored, ['inner', 'outer']);
+});
+
+test('temporary focus candidates exclude disconnected, hidden, inert, disabled, and untabbable elements', () => {
+  const candidate = (
+    overrides: Partial<{
+      isConnected: boolean;
+      tabIndex: number;
+      disabled: boolean;
+      blockedAncestor: boolean;
+      visible: boolean;
+    }> = {},
+  ) => {
+    const settings = {
+      isConnected: true,
+      tabIndex: 0,
+      disabled: false,
+      blockedAncestor: false,
+      visible: true,
+      ...overrides,
+    };
+    return {
+      isConnected: settings.isConnected,
+      tabIndex: settings.tabIndex,
+      matches: (selector: string) => selector === ':disabled' && settings.disabled,
+      closest: () => settings.blockedAncestor ? {} : null,
+      getClientRects: () => settings.visible ? [{}] : [],
+      ownerDocument: {
+        defaultView: {
+          getComputedStyle: () => ({ visibility: settings.visible ? 'visible' : 'hidden' }),
+        },
+      },
+    } as unknown as HTMLElement;
+  };
+  const eligible = candidate();
+  const candidates = [
+    eligible,
+    candidate({ isConnected: false }),
+    candidate({ visible: false }),
+    candidate({ blockedAncestor: true }),
+    candidate({ disabled: true }),
+    candidate({ tabIndex: -1 }),
+  ];
+  const container = {
+    querySelectorAll: () => candidates,
+  } as unknown as HTMLElement;
+
+  assert.deepEqual(getTemporaryFocusCandidates(container), [eligible]);
 });
