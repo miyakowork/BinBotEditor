@@ -157,7 +157,7 @@ function GlobalSearch() {
   const resultCount = globalSearchResults.length;
 
   return (
-    <div ref={dialogRef} className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]" role="dialog" aria-modal="true" onKeyDown={(e) => { if (e.key === 'Escape') closeGlobalSearch(); }}>
+    <div ref={dialogRef} className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]" role="dialog" aria-modal="true">
       {/* 遮罩 */}
       <FocusSafeBackdrop
         className="absolute inset-0 bg-black/40 dark:bg-black/50"

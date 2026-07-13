@@ -25,22 +25,28 @@ function DeletePathDialog({
   onConfirm,
   onCancel,
 }: DeletePathDialogProps) {
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLFormElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: cancelRef, onEscape: () => { if (!deleting) onCancel(); } });
 
   const TargetIcon = isDirectory ? Folder : File;
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (deleting) return;
+    onConfirm();
+  };
 
   return (
     <FocusSafeBackdrop
       className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/45 p-6"
       onDismiss={() => { if (!deleting) onCancel(); }}
     >
-      <div
+      <form
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-path-title"
+        onSubmit={handleSubmit}
         className="w-[460px] max-w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-2xl dark:border-[#3c3c3c] dark:bg-[#252526]"
       >
         <div className="flex gap-3 px-5 pt-5">
@@ -81,6 +87,7 @@ function DeletePathDialog({
         <div className="mt-5 flex justify-end gap-2 border-t border-gray-200 px-5 py-4 dark:border-[#3c3c3c]">
           <FocusSafeButton
             ref={cancelRef}
+            type="button"
             disabled={deleting}
             onClick={onCancel}
             className="rounded-md px-4 py-1.5 text-sm text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-[#333]"
@@ -88,14 +95,17 @@ function DeletePathDialog({
             取消
           </FocusSafeButton>
           <FocusSafeButton
+            type="submit"
             disabled={deleting}
-            onClick={onConfirm}
+            onPointerDown={(event) => {
+              if (event.button === 0 && !deleting) onConfirm();
+            }}
             className="rounded-md bg-red-600 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
           >
             {deleting ? '正在删除…' : '永久删除'}
           </FocusSafeButton>
         </div>
-      </div>
+      </form>
     </FocusSafeBackdrop>
   );
 }

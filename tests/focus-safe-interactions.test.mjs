@@ -24,6 +24,7 @@ const temporarySurfaceSources = {
   StatusBar: readSource('src/components/StatusBar.tsx'),
 };
 const contextMenuSource = readSource('src/components/ContextMenu.tsx');
+const focusCoordinatorSource = readSource('src/utils/focusCoordinator.ts');
 
 test('focus-safe button activates primary pointer down once and preserves keyboard clicks', () => {
   assert.match(buttonSource, /forwardRef/);
@@ -71,4 +72,26 @@ test('context menus use semantic focus-safe items and a temporary focus layer', 
   assert.match(contextMenuSource, /useTemporaryFocus/);
   assert.match(contextMenuSource, /role="menu"/);
   assert.match(contextMenuSource, /FocusSafeMenuItem/);
+});
+
+test('dialog Enter behavior uses native button and form semantics exactly once', () => {
+  const defaultFolder = temporarySurfaceSources.DefaultFolderDialog;
+  assert.doesNotMatch(defaultFolder, /onKeyDown=\{[^\n]*event\.key === 'Enter'/);
+  assert.match(defaultFolder, /<FocusSafeButton[\s\S]*?onClick=\{onSkip\}/);
+  assert.match(defaultFolder, /<FocusSafeButton[\s\S]*?onClick=\{onSelectFolder\}/);
+
+  const deleteDialog = temporarySurfaceSources.DeletePathDialog;
+  assert.match(deleteDialog, /<form[\s\S]*?onSubmit=\{handleSubmit\}/);
+  assert.match(deleteDialog, /type="button"[\s\S]*?onClick=\{onCancel\}/);
+  assert.match(deleteDialog, /type="submit"/);
+  assert.match(deleteDialog, /if \(deleting\) return;/);
+});
+
+test('shared focus hook is the sole Global Search Escape owner', () => {
+  assert.doesNotMatch(temporarySurfaceSources.GlobalSearch, /onKeyDown=\{\(e\) => \{ if \(e\.key === 'Escape'\)/);
+});
+
+test('focus coordinator supports the current TypeScript target', () => {
+  assert.doesNotMatch(focusCoordinatorSource, /layers\.at\(-1\)/);
+  assert.match(focusCoordinatorSource, /layers\[layers\.length - 1\]/);
 });

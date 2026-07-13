@@ -39,7 +39,7 @@ export function pushFocusLayer(target = captureFocusTarget()): symbol {
 }
 
 export function restoreFocusLayer(token: symbol): boolean {
-  const layer = layers.at(-1);
+  const layer = layers[layers.length - 1];
   if (!layer || layer.token !== token) return false;
   layers.pop();
   if (canRestore(layer.target)) layer.target.focus({ preventScroll: true });

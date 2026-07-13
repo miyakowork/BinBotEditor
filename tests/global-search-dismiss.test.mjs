@@ -11,7 +11,8 @@ test('the dedicated global-search backdrop closes on pointer down before input b
 });
 
 test('Escape closes global search through the same action', () => {
-  assert.match(source, /if \(e\.key === 'Escape'\)[\s\S]*?closeGlobalSearch\(\)/);
+  assert.match(source, /useTemporaryFocus\(\{[\s\S]*?onEscape: closeGlobalSearch[\s\S]*?\}\)/);
+  assert.doesNotMatch(source, /onKeyDown=\{\(e\) => \{ if \(e\.key === 'Escape'\)/);
 });
 
 test('the dialog body is separate from the backdrop dismissal handler', () => {

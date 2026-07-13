@@ -25,7 +25,7 @@ function DefaultFolderDialog({ onSelectFolder, onSkip }: DefaultFolderDialogProp
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/50 animate-fade-in"
       onDismiss={onSkip}
     >
-      <div ref={dialogRef} role="dialog" aria-modal="true" onKeyDown={(event) => { if (event.key === 'Enter') onSelectFolder(); }} className="w-[420px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c] overflow-hidden">
+      <div ref={dialogRef} role="dialog" aria-modal="true" className="w-[420px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c] overflow-hidden">
         {/* 图标 + 标题 */}
         <div className="flex flex-col items-center px-6 pt-7 pb-2 text-center">
           <div className="flex items-center justify-center w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-500/15 mb-3">
