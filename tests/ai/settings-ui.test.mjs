@@ -34,7 +34,7 @@ test('AI secret input is ephemeral and is cleared immediately after save', () =>
   assert.match(settingsSource, /type="password"/);
   assert.match(
     settingsSource,
-    /finally \{\s*if \(operationId === credentialOperationRef\.current\) \{\s*setSecretInput\(''\)/,
+    /finally \{\s*if \(operationId === credentialOperationRef\.current\) \{[\s\S]*?setSecretInput\(''\)/,
   );
   assert.match(settingsSource, /disabled=\{!configured\}/);
 });
@@ -63,6 +63,52 @@ test('Provider switch clears local credential state and refreshes only the selec
   assert.doesNotMatch(settingsSource, /isProviderConfigured\(DEEPSEEK_PROVIDER_ID\)/);
   assert.match(settingsSource, /credentialOperationRef\.current \+= 1/);
   assert.match(settingsSource, /operationId === credentialOperationRef\.current/);
+  assert.match(settingsSource, /setCredentialBusy\(null\)/);
+});
+
+test('credential save delete and validate share one mutually exclusive busy state', () => {
+  assert.match(
+    settingsSource,
+    /useState<'saving' \| 'deleting' \| 'validating' \| null>\(null\)/,
+  );
+  assert.equal(
+    (settingsSource.match(/credentialBusy !== null/g) ?? []).length >= 3,
+    true,
+  );
+  assert.match(settingsSource, /setCredentialBusy\('saving'\)/);
+  assert.match(settingsSource, /setCredentialBusy\('deleting'\)/);
+  assert.match(settingsSource, /setCredentialBusy\('validating'\)/);
+  assert.match(
+    settingsSource,
+    /useRef<'saving' \| 'deleting' \| 'validating' \| null>\(null\)/,
+  );
+  assert.equal(
+    (settingsSource.match(/credentialBusyRef\.current !== null/g) ?? []).length,
+    3,
+  );
+  assert.doesNotMatch(settingsSource, /setSaving|setValidating/);
+});
+
+test('credential mutations invalidate configured queries before publishing authoritative state', () => {
+  assert.equal(
+    (settingsSource.match(/configuredRequestRef\.current \+= 1/g) ?? []).length,
+    2,
+  );
+  assert.match(
+    settingsSource,
+    /handleSecretSave[\s\S]*?configuredRequestRef\.current \+= 1;[\s\S]*?await setProviderSecret[\s\S]*?setConfigured\(true\)/,
+  );
+  assert.match(
+    settingsSource,
+    /handleSecretDelete[\s\S]*?configuredRequestRef\.current \+= 1;[\s\S]*?await deleteProviderCredential[\s\S]*?setConfigured\(false\)/,
+  );
+});
+
+test('model selection is disabled while validation is in flight', () => {
+  assert.match(
+    settingsSource,
+    /ariaLabel="AI 模型"[\s\S]*?disabled=\{aiControlsDisabled \|\| !currentProvider \|\| credentialBusy === 'validating'\}/,
+  );
 });
 
 test('all credential operations use the selected Provider and validation uses its model', () => {

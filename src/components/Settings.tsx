@@ -232,12 +232,12 @@ function Settings() {
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
   const [fontsLoading, setFontsLoading] = useState(true);
   const [configured, setConfigured] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [validating, setValidating] = useState(false);
+  const [credentialBusy, setCredentialBusy] = useState<'saving' | 'deleting' | 'validating' | null>(null);
   const [secretInput, setSecretInput] = useState('');
   const [credentialMessage, setCredentialMessage] = useState<string | null>(null);
   const configuredRequestRef = useRef(0);
   const credentialOperationRef = useRef(0);
+  const credentialBusyRef = useRef<'saving' | 'deleting' | 'validating' | null>(null);
   const lastConfiguredProviderRef = useRef<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -347,9 +347,11 @@ function Settings() {
   };
 
   const handleSecretSave = async () => {
-    if (!currentProvider || aiControlsDisabled || !secretInput.trim() || saving) return;
+    if (!currentProvider || aiControlsDisabled || !secretInput.trim() || credentialBusy !== null || credentialBusyRef.current !== null) return;
+    configuredRequestRef.current += 1;
     const operationId = ++credentialOperationRef.current;
-    setSaving(true);
+    credentialBusyRef.current = 'saving';
+    setCredentialBusy('saving');
     setCredentialMessage(null);
     try {
       await setProviderSecret(currentProvider.id, secretInput.trim());
@@ -363,16 +365,19 @@ function Settings() {
       }
     } finally {
       if (operationId === credentialOperationRef.current) {
+        credentialBusyRef.current = null;
         setSecretInput('');
-        setSaving(false);
+        setCredentialBusy(null);
       }
     }
   };
 
   const handleSecretDelete = async () => {
-    if (!currentProvider || aiControlsDisabled || saving) return;
+    if (!currentProvider || aiControlsDisabled || credentialBusy !== null || credentialBusyRef.current !== null) return;
+    configuredRequestRef.current += 1;
     const operationId = ++credentialOperationRef.current;
-    setSaving(true);
+    credentialBusyRef.current = 'deleting';
+    setCredentialBusy('deleting');
     setCredentialMessage(null);
     try {
       await deleteProviderCredential(currentProvider.id, { deleteSecret: deleteProviderSecret });
@@ -385,16 +390,18 @@ function Settings() {
       }
     } finally {
       if (operationId === credentialOperationRef.current) {
+        credentialBusyRef.current = null;
         setSecretInput('');
-        setSaving(false);
+        setCredentialBusy(null);
       }
     }
   };
 
   const handleProviderValidate = async () => {
-    if (!currentProvider || !currentModelId || aiControlsDisabled || validating) return;
+    if (!currentProvider || !currentModelId || aiControlsDisabled || credentialBusy !== null || credentialBusyRef.current !== null) return;
     const operationId = ++credentialOperationRef.current;
-    setValidating(true);
+    credentialBusyRef.current = 'validating';
+    setCredentialBusy('validating');
     setCredentialMessage(null);
     try {
       await validateProvider(currentProvider.id, currentModelId);
@@ -406,7 +413,10 @@ function Settings() {
         setCredentialMessage(aiErrorMessage(error));
       }
     } finally {
-      if (operationId === credentialOperationRef.current) setValidating(false);
+      if (operationId === credentialOperationRef.current) {
+        credentialBusyRef.current = null;
+        setCredentialBusy(null);
+      }
     }
   };
 
@@ -685,8 +695,8 @@ function Settings() {
                     options={providers.map(({ id, name }) => ({ value: id, label: name }))}
                     onChange={(providerId) => {
                       credentialOperationRef.current += 1;
-                      setSaving(false);
-                      setValidating(false);
+                      credentialBusyRef.current = null;
+                      setCredentialBusy(null);
                       setAiProvider(providerId);
                       setSecretInput('');
                       setCredentialMessage(null);
@@ -697,7 +707,7 @@ function Settings() {
                 <SettingRow label="AI 模型" description="每个服务商会记住最近选择的模型">
                   <CustomSelect
                     ariaLabel="AI 模型"
-                    disabled={aiControlsDisabled || !currentProvider}
+                    disabled={aiControlsDisabled || !currentProvider || credentialBusy === 'validating'}
                     value={currentModelId}
                     options={currentProvider
                       ? currentProvider.models.map(({ id, name }) => ({ value: id, label: name }))
@@ -721,7 +731,7 @@ function Settings() {
                           aria-label={`${currentProvider.name} API Key`}
                           type="password"
                           value={secretInput}
-                          disabled={aiControlsDisabled}
+                          disabled={aiControlsDisabled || credentialBusy !== null}
                           autoComplete="new-password"
                           placeholder={configured ? `输入新的 ${currentProvider.name} API Key 以替换` : `输入 ${currentProvider.name} API Key`}
                           onChange={(event) => setSecretInput(event.target.value)}
@@ -732,10 +742,10 @@ function Settings() {
                         />
                         <FocusSafeButton
                           onClick={() => void handleSecretSave()}
-                          disabled={aiControlsDisabled || saving || !secretInput.trim()}
+                          disabled={aiControlsDisabled || credentialBusy !== null || !secretInput.trim()}
                           className="rounded bg-blue-500 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          {saving ? '保存中…' : '保存'}
+                          {credentialBusy === 'saving' ? '保存中…' : '保存'}
                         </FocusSafeButton>
                       </div>
                     </SettingRow>
@@ -748,17 +758,17 @@ function Settings() {
                       )}
                       <FocusSafeButton
                         onClick={() => void handleProviderValidate()}
-                        disabled={aiControlsDisabled || !configured || validating}
+                        disabled={aiControlsDisabled || !configured || credentialBusy !== null}
                         className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-400 dark:hover:bg-[#333]"
                       >
-                        {validating ? '验证中…' : '验证连接'}
+                        {credentialBusy === 'validating' ? '验证中…' : '验证连接'}
                       </FocusSafeButton>
                       <FocusSafeButton
                         onClick={() => void handleSecretDelete()}
-                        disabled={aiControlsDisabled || !configured || saving}
+                        disabled={aiControlsDisabled || !configured || credentialBusy !== null}
                         className="rounded border border-red-300 px-3 py-1 text-xs text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
                       >
-                        删除
+                        {credentialBusy === 'deleting' ? '删除中…' : '删除'}
                       </FocusSafeButton>
                     </div>
                   </>
