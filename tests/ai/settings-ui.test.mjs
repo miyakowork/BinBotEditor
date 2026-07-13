@@ -16,11 +16,15 @@ const toggleSource = readFileSync(
   new URL('../../src/components/ui/CustomToggle.tsx', import.meta.url),
   'utf8',
 );
+const selectSource = readFileSync(
+  new URL('../../src/components/ui/CustomSelect.tsx', import.meta.url),
+  'utf8',
+);
 
 test('settings exposes the AI category and approved privacy controls', () => {
   assert.match(settingsSource, /type Category = [^;]*'ai'/);
   assert.match(settingsSource, /\{ id: 'ai', label: 'AI'/);
-  assert.match(settingsSource, /DeepSeek API Key/);
+  assert.match(settingsSource, /\$\{currentProvider\.name\} API Key/);
   assert.match(settingsSource, /保存 untitled 文件时自动生成文件名/);
   assert.match(settingsSource, /最大发送字符数/);
   assert.match(settingsSource, /仅发送文件开头/);
@@ -30,16 +34,57 @@ test('AI secret input is ephemeral and is cleared immediately after save', () =>
   assert.match(settingsSource, /type="password"/);
   assert.match(
     settingsSource,
-    /await setProviderSecret\([^;]+;\s*setSecretInput\(''\)/,
+    /finally \{\s*if \(operationId === credentialOperationRef\.current\) \{\s*setSecretInput\(''\)/,
   );
   assert.match(settingsSource, /disabled=\{!configured\}/);
 });
 
 test('AI inputs and toggle have stable accessible names', () => {
-  assert.match(settingsSource, /id="deepseek-api-key"/);
-  assert.match(settingsSource, /aria-label="DeepSeek API Key"/);
+  assert.match(settingsSource, /id=\{`ai-provider-\$\{currentProvider\.id\}-api-key`\}/);
+  assert.match(settingsSource, /aria-label=\{`\$\{currentProvider\.name\} API Key`\}/);
   assert.match(settingsSource, /ariaLabel="最大发送字符数"/);
   assert.match(settingsSource, /accessibleLabel="保存 untitled 文件时自动生成文件名"/);
+});
+
+test('AI settings render catalog-driven Provider and model selectors', () => {
+  assert.match(settingsSource, /useAiCatalogStore/);
+  assert.match(settingsSource, /ariaLabel="AI 服务商"/);
+  assert.match(settingsSource, /providers\.map\(\(\{ id, name \}\)/);
+  assert.match(settingsSource, /ariaLabel="AI 模型"/);
+  assert.match(settingsSource, /currentProvider\.models\.map\(\(\{ id, name \}\)/);
+  assert.match(settingsSource, /setAiModel\(currentProvider\.id, modelId\)/);
+});
+
+test('Provider switch clears local credential state and refreshes only the selected Provider', () => {
+  assert.match(
+    settingsSource,
+    /setAiProvider\(providerId\);\s*setSecretInput\(''\);\s*setCredentialMessage\(null\);\s*void refreshConfigured\(providerId\)/,
+  );
+  assert.doesNotMatch(settingsSource, /isProviderConfigured\(DEEPSEEK_PROVIDER_ID\)/);
+  assert.match(settingsSource, /credentialOperationRef\.current \+= 1/);
+  assert.match(settingsSource, /operationId === credentialOperationRef\.current/);
+});
+
+test('all credential operations use the selected Provider and validation uses its model', () => {
+  assert.match(settingsSource, /setProviderSecret\(currentProvider\.id, secretInput\.trim\(\)\)/);
+  assert.match(settingsSource, /deleteProviderCredential\(currentProvider\.id,/);
+  assert.match(settingsSource, /validateProvider\(currentProvider\.id, currentModelId\)/);
+  assert.match(clientSource, /validateProvider\(providerId: string, modelId: string\)/);
+  assert.doesNotMatch(clientSource, /modelId\?: string/);
+});
+
+test('catalog state disables only AI controls and presents a safe error', () => {
+  assert.match(settingsSource, /const aiControlsDisabled = catalogStatus !== 'ready'/);
+  assert.match(settingsSource, /disabled=\{aiControlsDisabled\}/);
+  assert.match(settingsSource, /catalogStatus === 'error'/);
+  assert.match(settingsSource, /role="alert">AI 服务商目录暂时不可用/);
+});
+
+test('CustomSelect supports an optional accessible trigger label and disabled state', () => {
+  assert.match(selectSource, /ariaLabel\?: string/);
+  assert.match(selectSource, /disabled\?: boolean/);
+  assert.match(selectSource, /aria-label=\{ariaLabel\}/);
+  assert.match(selectSource, /disabled=\{disabled\}/);
 });
 
 test('shared toggle exposes switch semantics without breaking existing callers', () => {

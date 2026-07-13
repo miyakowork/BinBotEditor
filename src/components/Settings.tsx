@@ -33,7 +33,7 @@ import {
 } from '../ai/client';
 import { deleteProviderCredential } from '../ai/providerCredential';
 import type { AiError, AiErrorCode } from '../ai/types';
-import { DEEPSEEK_PROVIDER_ID } from '../ai/providers';
+import { useAiCatalogStore } from '../ai/catalogStore';
 import {
   SHORTCUT_DEFS,
   EDITOR_BUILTIN_SHORTCUTS,
@@ -217,11 +217,16 @@ function Settings() {
   const updateShortcut = useSettingsStore((s) => s.updateShortcut);
   const resetShortcut = useSettingsStore((s) => s.resetShortcut);
   const resetAllShortcuts = useSettingsStore((s) => s.resetAllShortcuts);
+  const setAiProvider = useSettingsStore((s) => s.setAiProvider);
+  const setAiModel = useSettingsStore((s) => s.setAiModel);
   const closeSettings = useSettingsStore((s) => s.closeSettings);
   const initialCategory = useSettingsStore((s) => s.initialCategory);
   const theme = useEditorStore((s) => s.theme);
   const toggleTheme = useEditorStore((s) => s.toggleTheme);
   const openFolder = useEditorStore((s) => s.openFolder);
+  const catalogStatus = useAiCatalogStore((s) => s.status);
+  const providers = useAiCatalogStore((s) => s.providers);
+  const loadCatalog = useAiCatalogStore((s) => s.load);
 
   const [category, setCategory] = useState<Category>(initialCategory ?? 'editor');
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
@@ -230,6 +235,10 @@ function Settings() {
   const [saving, setSaving] = useState(false);
   const [validating, setValidating] = useState(false);
   const [secretInput, setSecretInput] = useState('');
+  const [credentialMessage, setCredentialMessage] = useState<string | null>(null);
+  const configuredRequestRef = useRef(0);
+  const credentialOperationRef = useRef(0);
+  const lastConfiguredProviderRef = useRef<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: closeButtonRef, onEscape: closeSettings });
@@ -253,19 +262,38 @@ function Settings() {
   }, []);
 
   useEffect(() => {
-    if (category !== 'ai') return;
-    let cancelled = false;
-    isProviderConfigured(DEEPSEEK_PROVIDER_ID)
-      .then((value) => {
-        if (!cancelled) setConfigured(value);
-      })
-      .catch((error) => {
-        if (!cancelled) window.alert(aiErrorMessage(error));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [category]);
+    if (catalogStatus === 'idle') void loadCatalog();
+  }, [catalogStatus, loadCatalog]);
+
+  const currentProvider = providers.find(({ id }) => id === settings.aiProviderId);
+  const currentModelId = currentProvider
+    ? settings.aiModelByProvider[currentProvider.id] ?? currentProvider.defaultModelId
+    : '';
+  const aiControlsDisabled = catalogStatus !== 'ready';
+
+  const refreshConfigured = async (providerId: string) => {
+    const requestId = ++configuredRequestRef.current;
+    lastConfiguredProviderRef.current = providerId;
+    setConfigured(false);
+    try {
+      const value = await isProviderConfigured(providerId);
+      if (requestId === configuredRequestRef.current) setConfigured(value);
+    } catch (error) {
+      if (requestId === configuredRequestRef.current) {
+        setCredentialMessage(aiErrorMessage(error));
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (
+      category !== 'ai'
+      || catalogStatus !== 'ready'
+      || !currentProvider
+      || lastConfiguredProviderRef.current === currentProvider.id
+    ) return;
+    void refreshConfigured(currentProvider.id);
+  }, [category, catalogStatus, currentProvider]);
 
   const editorFontOptions = buildFontOptions(systemFonts, EDITOR_DEFAULT_FONT);
   const sidebarFontOptions = buildFontOptions(systemFonts, SIDEBAR_DEFAULT_FONT);
@@ -319,44 +347,66 @@ function Settings() {
   };
 
   const handleSecretSave = async () => {
-    if (!secretInput.trim() || saving) return;
+    if (!currentProvider || aiControlsDisabled || !secretInput.trim() || saving) return;
+    const operationId = ++credentialOperationRef.current;
     setSaving(true);
+    setCredentialMessage(null);
     try {
-      await setProviderSecret(DEEPSEEK_PROVIDER_ID, secretInput.trim());
+      await setProviderSecret(currentProvider.id, secretInput.trim());
+      if (operationId !== credentialOperationRef.current) return;
       setSecretInput('');
       setConfigured(true);
+      setCredentialMessage('API Key 已保存');
     } catch (error) {
-      window.alert(aiErrorMessage(error));
+      if (operationId === credentialOperationRef.current) {
+        setCredentialMessage(aiErrorMessage(error));
+      }
     } finally {
-      setSecretInput('');
-      setSaving(false);
+      if (operationId === credentialOperationRef.current) {
+        setSecretInput('');
+        setSaving(false);
+      }
     }
   };
 
   const handleSecretDelete = async () => {
-    if (saving) return;
+    if (!currentProvider || aiControlsDisabled || saving) return;
+    const operationId = ++credentialOperationRef.current;
     setSaving(true);
+    setCredentialMessage(null);
     try {
-      await deleteProviderCredential(deleteProviderSecret, set, DEEPSEEK_PROVIDER_ID);
+      await deleteProviderCredential(currentProvider.id, { deleteSecret: deleteProviderSecret });
+      if (operationId !== credentialOperationRef.current) return;
       setConfigured(false);
+      setCredentialMessage('API Key 已删除');
     } catch (error) {
-      window.alert(aiErrorMessage(error));
+      if (operationId === credentialOperationRef.current) {
+        setCredentialMessage(aiErrorMessage(error));
+      }
     } finally {
-      setSecretInput('');
-      setSaving(false);
+      if (operationId === credentialOperationRef.current) {
+        setSecretInput('');
+        setSaving(false);
+      }
     }
   };
 
   const handleProviderValidate = async () => {
-    if (validating) return;
+    if (!currentProvider || !currentModelId || aiControlsDisabled || validating) return;
+    const operationId = ++credentialOperationRef.current;
     setValidating(true);
+    setCredentialMessage(null);
     try {
-      await validateProvider(DEEPSEEK_PROVIDER_ID);
-      window.alert('连接验证成功');
+      await validateProvider(currentProvider.id, currentModelId);
+      if (operationId === credentialOperationRef.current) {
+        setCredentialMessage('连接验证成功');
+      }
     } catch (error) {
-      window.alert(aiErrorMessage(error));
+      if (operationId === credentialOperationRef.current) {
+        setCredentialMessage(aiErrorMessage(error));
+      }
     } finally {
-      setValidating(false);
+      if (operationId === credentialOperationRef.current) setValidating(false);
     }
   };
 
@@ -622,79 +672,126 @@ function Settings() {
 
           {category === 'ai' && (
             <>
-              <SectionTitle title="DeepSeek" />
-              <SettingRow
-                label="DeepSeek API Key"
-                description={configured ? '已安全保存到系统凭据存储，可输入新 Key 替换' : '仅保存到系统凭据存储，不写入编辑器设置'}
-              >
-                <div className="flex items-center gap-1.5">
-                  <input
-                    id="deepseek-api-key"
-                    aria-label="DeepSeek API Key"
-                    type="password"
-                    value={secretInput}
-                    autoComplete="new-password"
-                    placeholder={configured ? '输入新 Key 以替换' : '输入 API Key'}
-                    onChange={(event) => setSecretInput(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') void handleSecretSave();
+              {catalogStatus === 'error' && (
+                <p role="alert">AI 服务商目录暂时不可用</p>
+              )}
+              <fieldset disabled={aiControlsDisabled} className={aiControlsDisabled ? 'opacity-60' : ''}>
+                <SectionTitle title="服务商" />
+                <SettingRow label="AI 服务商" description="API Key 按服务商分别保存在系统凭据存储中">
+                  <CustomSelect
+                    ariaLabel="AI 服务商"
+                    disabled={aiControlsDisabled}
+                    value={settings.aiProviderId}
+                    options={providers.map(({ id, name }) => ({ value: id, label: name }))}
+                    onChange={(providerId) => {
+                      credentialOperationRef.current += 1;
+                      setSaving(false);
+                      setValidating(false);
+                      setAiProvider(providerId);
+                      setSecretInput('');
+                      setCredentialMessage(null);
+                      void refreshConfigured(providerId);
                     }}
-                    className="w-44 rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 outline-none transition-colors focus:border-blue-500 dark:border-[#3a3a3a] dark:bg-[#2a2a2a] dark:text-gray-200"
                   />
-                  <FocusSafeButton
-                    onClick={() => void handleSecretSave()}
-                    disabled={saving || !secretInput.trim()}
-                    className="rounded bg-blue-500 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {saving ? '保存中…' : '保存'}
-                  </FocusSafeButton>
-                </div>
-              </SettingRow>
-
-              <div className="flex justify-end gap-1.5 py-3">
-                <FocusSafeButton
-                  onClick={() => void handleProviderValidate()}
-                  disabled={!configured || validating}
-                  className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-400 dark:hover:bg-[#333]"
-                >
-                  {validating ? '验证中…' : '验证连接'}
-                </FocusSafeButton>
-                <FocusSafeButton
-                  onClick={() => void handleSecretDelete()}
-                  disabled={!configured || saving}
-                  className="rounded border border-red-300 px-3 py-1 text-xs text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
-                >
-                  删除
-                </FocusSafeButton>
-              </div>
-
-              <SectionTitle title="自动命名" />
-              <SettingRow
-                label="保存 untitled 文件时自动生成文件名"
-                description="仅发送文件开头的内容用于生成文件名；未配置 API Key 时不可启用"
-              >
-                <fieldset disabled={!configured} className={!configured ? 'opacity-50' : ''}>
-                  <CustomToggle
-                    checked={settings.aiAutoFilename}
-                    onChange={(value) => set('aiAutoFilename', value)}
-                    accessibleLabel="保存 untitled 文件时自动生成文件名"
+                </SettingRow>
+                <SettingRow label="AI 模型" description="每个服务商会记住最近选择的模型">
+                  <CustomSelect
+                    ariaLabel="AI 模型"
+                    disabled={aiControlsDisabled || !currentProvider}
+                    value={currentModelId}
+                    options={currentProvider
+                      ? currentProvider.models.map(({ id, name }) => ({ value: id, label: name }))
+                      : []}
+                    onChange={(modelId) => {
+                      if (currentProvider) setAiModel(currentProvider.id, modelId);
+                    }}
                   />
-                </fieldset>
-              </SettingRow>
-              <SettingRow
-                label="最大发送字符数"
-                description="限制仅发送文件开头的字符数量（128–16384）"
-              >
-                <CustomNumberInput
-                  inputId="ai-filename-max-chars"
-                  ariaLabel="最大发送字符数"
-                  min={128}
-                  max={16384}
-                  step={128}
-                  value={settings.aiFilenameMaxChars}
-                  onChange={(value) => set('aiFilenameMaxChars', value)}
-                />
-              </SettingRow>
+                </SettingRow>
+
+                {currentProvider && (
+                  <>
+                    <SectionTitle title={currentProvider.name} />
+                    <SettingRow
+                      label={`${currentProvider.name} API Key`}
+                      description={configured ? '已安全保存到系统凭据存储，可输入新 Key 替换' : `仅保存到系统凭据存储，不写入编辑器设置；${currentProvider.name} 与其他服务商互不共享`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          id={`ai-provider-${currentProvider.id}-api-key`}
+                          aria-label={`${currentProvider.name} API Key`}
+                          type="password"
+                          value={secretInput}
+                          disabled={aiControlsDisabled}
+                          autoComplete="new-password"
+                          placeholder={configured ? `输入新的 ${currentProvider.name} API Key 以替换` : `输入 ${currentProvider.name} API Key`}
+                          onChange={(event) => setSecretInput(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') void handleSecretSave();
+                          }}
+                          className="w-44 rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 outline-none transition-colors focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:bg-[#2a2a2a] dark:text-gray-200"
+                        />
+                        <FocusSafeButton
+                          onClick={() => void handleSecretSave()}
+                          disabled={aiControlsDisabled || saving || !secretInput.trim()}
+                          className="rounded bg-blue-500 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {saving ? '保存中…' : '保存'}
+                        </FocusSafeButton>
+                      </div>
+                    </SettingRow>
+
+                    <div className="flex items-center justify-end gap-1.5 py-3">
+                      {credentialMessage && (
+                        <p role="status" className="mr-auto text-xs text-gray-500 dark:text-gray-400">
+                          {credentialMessage}
+                        </p>
+                      )}
+                      <FocusSafeButton
+                        onClick={() => void handleProviderValidate()}
+                        disabled={aiControlsDisabled || !configured || validating}
+                        className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-400 dark:hover:bg-[#333]"
+                      >
+                        {validating ? '验证中…' : '验证连接'}
+                      </FocusSafeButton>
+                      <FocusSafeButton
+                        onClick={() => void handleSecretDelete()}
+                        disabled={aiControlsDisabled || !configured || saving}
+                        className="rounded border border-red-300 px-3 py-1 text-xs text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
+                      >
+                        删除
+                      </FocusSafeButton>
+                    </div>
+                  </>
+                )}
+
+                <SectionTitle title="自动命名" />
+                <SettingRow
+                  label="保存 untitled 文件时自动生成文件名"
+                  description="仅发送文件开头的内容用于生成文件名；当前服务商未配置 API Key 时不可启用"
+                >
+                  <fieldset disabled={!configured} className={!configured ? 'opacity-50' : ''}>
+                    <CustomToggle
+                      checked={settings.aiAutoFilename}
+                      onChange={(value) => set('aiAutoFilename', value)}
+                      accessibleLabel="保存 untitled 文件时自动生成文件名"
+                    />
+                  </fieldset>
+                </SettingRow>
+                <SettingRow
+                  label="最大发送字符数"
+                  description="限制仅发送文件开头的字符数量（128–16384）"
+                >
+                  <CustomNumberInput
+                    inputId="ai-filename-max-chars"
+                    ariaLabel="最大发送字符数"
+                    min={128}
+                    max={16384}
+                    step={128}
+                    value={settings.aiFilenameMaxChars}
+                    onChange={(value) => set('aiFilenameMaxChars', value)}
+                  />
+                </SettingRow>
+              </fieldset>
             </>
           )}
 

@@ -37,9 +37,9 @@ export function isProviderConfigured(providerId: string): Promise<boolean> {
   return invoke<boolean>('ai_secret_is_configured', { providerId });
 }
 
-export function validateProvider(providerId: string, modelId?: string): Promise<void> {
+export function validateProvider(providerId: string, modelId: string): Promise<void> {
   return invoke<void>('ai_provider_validate', {
     providerId,
-    modelId: modelId ?? BOOTSTRAP_AI_MODEL_BY_PROVIDER[providerId],
+    modelId,
   });
 }

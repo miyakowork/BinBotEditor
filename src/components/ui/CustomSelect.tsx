@@ -8,6 +8,8 @@ interface CustomSelectProps {
   options: { value: string; label: string }[];
   value: string;
   onChange: (value: string) => void;
+  ariaLabel?: string;
+  disabled?: boolean;
   placeholder?: string;
   searchable?: boolean;
 }
@@ -23,7 +25,15 @@ function fuzzyMatch(query: string, target: string): boolean {
   return qi === q.length;
 }
 
-export default function CustomSelect({ options, value, onChange, placeholder, searchable = false }: CustomSelectProps) {
+export default function CustomSelect({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+  disabled = false,
+  placeholder,
+  searchable = false,
+}: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -174,6 +184,10 @@ export default function CustomSelect({ options, value, onChange, placeholder, se
       <FocusSafeButton
         ref={triggerRef}
         type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={disabled}
         onClick={() => {
           if (open) {
             closePanel();
@@ -182,7 +196,7 @@ export default function CustomSelect({ options, value, onChange, placeholder, se
           }
         }}
         onKeyDown={handleKeyDown}
-        className={`flex items-center justify-between w-full text-xs rounded border px-2.5 py-1.5 transition-colors duration-150 focus:outline-none ${
+        className={`flex items-center justify-between w-full text-xs rounded border px-2.5 py-1.5 transition-colors duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
           open
             ? 'border-blue-500 dark:border-blue-400 ring-1 ring-blue-500/30 dark:ring-blue-400/30'
             : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
