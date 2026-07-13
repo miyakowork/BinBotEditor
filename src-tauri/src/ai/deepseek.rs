@@ -29,11 +29,11 @@ pub(crate) struct DeepSeekProvider {
 }
 
 impl DeepSeekProvider {
-    pub(crate) fn new() -> Result<Self, AiError> {
-        Ok(Self {
-            transport: Arc::new(ReqwestTransport::new(DEEPSEEK_CONFIG.timeout)?),
+    pub(crate) fn new() -> Self {
+        Self {
+            transport: Arc::new(ReqwestTransport::new(DEEPSEEK_CONFIG.timeout)),
             descriptor: descriptor(),
-        })
+        }
     }
 
     #[cfg(test)]

@@ -9,8 +9,8 @@ pub(crate) use provider::AiService;
 pub(crate) use secrets::AiState;
 
 pub(crate) fn build_ai_service() -> Result<AiService, types::AiError> {
-    let deepseek = std::sync::Arc::new(deepseek::DeepSeekProvider::new()?);
-    let qwen = std::sync::Arc::new(qwen::QwenProvider::new()?);
+    let deepseek = std::sync::Arc::new(deepseek::DeepSeekProvider::new());
+    let qwen = std::sync::Arc::new(qwen::QwenProvider::new());
     AiService::builder()
         .register(deepseek)
         .register(qwen)
@@ -19,7 +19,40 @@ pub(crate) fn build_ai_service() -> Result<AiService, types::AiError> {
 
 #[cfg(test)]
 mod catalog_tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
     use super::build_ai_service;
+    use super::deepseek::DeepSeekProvider;
+    use super::http::{HttpClientFactory, ReqwestTransport};
+    use super::provider::AiService;
+    use super::qwen::QwenProvider;
+    use super::types::{AiCapability, AiError, AiErrorCode, AiRequest, AiResponseFormat};
+
+    struct FailingClientFactory {
+        calls: AtomicUsize,
+    }
+
+    impl HttpClientFactory for FailingClientFactory {
+        fn build(&self, _timeout: Duration) -> Result<reqwest::Client, AiError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Err(AiError::new(
+                AiErrorCode::InvalidResponse,
+                "sentinel-client-builder-diagnostic",
+            ))
+        }
+    }
+
+    fn request() -> AiRequest {
+        AiRequest {
+            capability: AiCapability::FilenameGeneration,
+            system_prompt: "system".into(),
+            user_content: "request-body-marker".into(),
+            response_format: AiResponseFormat::JsonObject,
+            max_output_tokens: 32,
+        }
+    }
 
     #[test]
     fn registers_the_complete_provider_and_model_catalog_in_order() {
@@ -53,6 +86,44 @@ mod catalog_tests {
         assert!(!serialized.contains("sentinel-qwen-api-key"));
         assert!(!serialized.contains("apiKey"));
         assert!(!serialized.contains("api_key"));
+    }
+
+    #[test]
+    fn lazy_http_client_failure_does_not_block_service_or_catalog_construction() {
+        fn assert_infallible_deepseek(_: DeepSeekProvider) {}
+        fn assert_infallible_qwen(_: QwenProvider) {}
+        assert_infallible_deepseek(DeepSeekProvider::new());
+        assert_infallible_qwen(QwenProvider::new());
+
+        let factory = Arc::new(FailingClientFactory {
+            calls: AtomicUsize::new(0),
+        });
+        let deepseek = Arc::new(DeepSeekProvider::with_transport(Arc::new(
+            ReqwestTransport::with_factory(Duration::from_secs(15), factory.clone()),
+        )));
+        let qwen = Arc::new(QwenProvider::with_transport(Arc::new(
+            ReqwestTransport::with_factory(Duration::from_secs(15), factory.clone()),
+        )));
+        let service = AiService::builder()
+            .register(deepseek)
+            .register(qwen)
+            .build()
+            .unwrap();
+
+        assert_eq!(factory.calls.load(Ordering::SeqCst), 0);
+        assert_eq!(service.catalog().len(), 2);
+
+        let error = tauri::async_runtime::block_on(service.complete_with_key(
+            "deepseek",
+            "deepseek-v4-flash",
+            &request(),
+            "sentinel-api-key",
+        ))
+        .unwrap_err();
+        assert_eq!(error.code, AiErrorCode::ServiceUnavailable);
+        assert_eq!(error.message, "Unable to initialize the AI HTTP client");
+        assert!(!error.message.contains("sentinel"));
+        assert_eq!(factory.calls.load(Ordering::SeqCst), 1);
     }
 }
 

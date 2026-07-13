@@ -23,11 +23,11 @@ pub(crate) struct QwenProvider {
 }
 
 impl QwenProvider {
-    pub(crate) fn new() -> Result<Self, AiError> {
-        Ok(Self {
-            transport: Arc::new(ReqwestTransport::new(QWEN_TIMEOUT)?),
+    pub(crate) fn new() -> Self {
+        Self {
+            transport: Arc::new(ReqwestTransport::new(QWEN_TIMEOUT)),
             descriptor: descriptor(),
-        })
+        }
     }
 
     #[cfg(test)]

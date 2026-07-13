@@ -226,6 +226,7 @@ function Settings() {
   const openFolder = useEditorStore((s) => s.openFolder);
   const catalogStatus = useAiCatalogStore((s) => s.status);
   const providers = useAiCatalogStore((s) => s.providers);
+  const loadAiCatalog = useAiCatalogStore((s) => s.load);
 
   const [category, setCategory] = useState<Category>(initialCategory ?? 'editor');
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
@@ -678,8 +679,21 @@ function Settings() {
 
           {category === 'ai' && (
             <>
-              {catalogStatus === 'error' && (
-                <p role="alert">AI 服务商目录暂时不可用</p>
+              {(catalogStatus === 'error' || catalogStatus === 'loading') && (
+                <div className="flex items-center justify-between gap-3 py-2">
+                  {catalogStatus === 'error' ? (
+                    <p role="alert">AI 服务商目录暂时不可用</p>
+                  ) : (
+                    <p role="status">AI 服务商目录加载中…</p>
+                  )}
+                  <FocusSafeButton
+                    onClick={() => void loadAiCatalog()}
+                    disabled={catalogStatus === 'loading'}
+                    className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-400 dark:hover:bg-[#333]"
+                  >
+                    {catalogStatus === 'loading' ? '重试中…' : '重试'}
+                  </FocusSafeButton>
+                </div>
               )}
               <fieldset disabled={aiControlsDisabled} className={aiControlsDisabled ? 'opacity-60' : ''}>
                 <SectionTitle title="服务商" />

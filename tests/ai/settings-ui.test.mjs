@@ -144,6 +144,19 @@ test('catalog state disables only AI controls and presents a safe error', () => 
   assert.match(settingsSource, /role="alert">AI 服务商目录暂时不可用/);
 });
 
+test('catalog error exposes a focus-safe retry that reloads the catalog safely', () => {
+  assert.match(
+    settingsSource,
+    /const loadAiCatalog = useAiCatalogStore\(\(s\) => s\.load\)/,
+  );
+  assert.match(
+    settingsSource,
+    /catalogStatus === 'error'[\s\S]*?<FocusSafeButton[\s\S]*?onClick=\{\(\) => void loadAiCatalog\(\)\}[\s\S]*?disabled=\{catalogStatus === 'loading'\}[\s\S]*?\{catalogStatus === 'loading' \? '重试中…' : '重试'\}[\s\S]*?<\/FocusSafeButton>/,
+  );
+  assert.match(settingsSource, /catalogStatus === 'loading'[\s\S]*?AI 服务商目录加载中…/);
+  assert.doesNotMatch(settingsSource, /AI 区域|Workspace ID|Base URL/);
+});
+
 test('CustomSelect supports an optional accessible trigger label and disabled state', () => {
   assert.match(selectSource, /ariaLabel\?: string/);
   assert.match(selectSource, /disabled\?: boolean/);
