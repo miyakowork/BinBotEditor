@@ -37,7 +37,7 @@ impl DeepSeekProvider {
     }
 
     #[cfg(test)]
-    fn with_transport<T>(transport: Arc<T>) -> Self
+    pub(super) fn with_transport<T>(transport: Arc<T>) -> Self
     where
         T: HttpTransport + Send + Sync + 'static,
     {
