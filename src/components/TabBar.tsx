@@ -8,6 +8,7 @@ import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutati
 import ContextMenu, { MenuItem } from './ContextMenu';
 import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
+import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import RenamePathDialog from './RenamePathDialog';
 
 interface TabBarProps {
@@ -122,20 +123,13 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
   return (
     <div className="flex items-stretch h-9 bg-gray-100 dark:bg-[#252526] border-b border-gray-200 dark:border-[#2d2d2d] select-none transition-colors duration-200">
       {/* Tabs (horizontally scrollable, shrink-wrap to content) */}
-      <div className="flex items-stretch overflow-x-auto scrollbar-none">
+      <div role="tablist" aria-label="打开的文件" className="flex items-stretch overflow-x-auto scrollbar-none">
         {tabs.map((tab) => {
           const isActive = tab.id === activeTabId;
           const { Icon: FileIcon, color: fileIconColor } = getFileIcon(tab.name);
           return (
             <div
               key={tab.id}
-              data-focus-navigation-owner
-              tabIndex={-1}
-              onPointerDown={(event) => {
-                if (event.button === 0) event.currentTarget.focus({ preventScroll: true });
-              }}
-              title={tab.isMissing ? `文件已删除：${tab.path || tab.name}` : (tab.path || tab.name)}
-              onClick={() => setActiveTab(tab.id)}
               onContextMenu={(e) => handleContextMenu(e, tab.id)}
               className={`group relative flex items-center gap-1.5 pl-3 pr-2 h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-gray-200 dark:border-[#2d2d2d] text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-gradient-to-r after:from-blue-400 after:to-blue-600 after:transition-all after:duration-200 ${
                 isActive
@@ -143,6 +137,27 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
                   : 'bg-gray-100 dark:bg-[#252526] text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-[#2a2a2b] after:opacity-0 after:scale-x-0'
               }`}
             >
+              <FocusSafeNavigationItem
+                role="tab"
+                aria-selected={isActive}
+                tabIndex={isActive ? 0 : -1}
+                title={tab.isMissing ? `文件已删除：${tab.path || tab.name}` : (tab.path || tab.name)}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(event) => {
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                  const tabList = event.currentTarget.closest('[role="tablist"]');
+                  const tabButtons = Array.from(tabList?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
+                  const currentIndex = tabButtons.indexOf(event.currentTarget);
+                  if (currentIndex < 0 || tabButtons.length === 0) return;
+                  event.preventDefault();
+                  const nextIndex = event.key === 'Home' ? 0
+                    : event.key === 'End' ? tabButtons.length - 1
+                      : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabButtons.length) % tabButtons.length;
+                  tabButtons[nextIndex].focus({ preventScroll: true });
+                  tabButtons[nextIndex].click();
+                }}
+                className="flex min-w-0 flex-1 items-center gap-1.5 bg-transparent text-left"
+              >
               {/* 文件类型彩色图标 */}
               {tab.isMissing ? (
                 <FileWarning className="shrink-0 w-3.5 h-3.5 text-amber-500" />
@@ -153,10 +168,12 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
               <span className={`truncate flex-1 ${tab.isMissing ? 'text-amber-600 dark:text-amber-400' : ''}`}>
                 {tab.name}
               </span>
+              </FocusSafeNavigationItem>
 
               {/* Close button / dirty dot */}
               <Tooltip content="关闭标签">
                 <FocusSafeButton
+                  aria-label={`关闭 ${tab.name}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     onCloseTab(tab.id);

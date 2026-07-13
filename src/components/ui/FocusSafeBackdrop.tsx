@@ -14,7 +14,16 @@ function FocusSafeBackdrop({
     onDismiss();
   };
 
-  return <div {...props} onPointerDown={handlePointerDown} />;
+  return (
+    <>
+      {/* focus-policy: modal-backdrop-dismiss - only a primary press on the backdrop itself dismisses */}
+      <div
+        {...props}
+        data-focus-policy-exception="modal-backdrop-dismiss"
+        onPointerDown={handlePointerDown}
+      />
+    </>
+  );
 }
 
 export default FocusSafeBackdrop;

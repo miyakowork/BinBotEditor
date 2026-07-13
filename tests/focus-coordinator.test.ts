@@ -7,6 +7,7 @@ import {
   restoreFocusLayer,
   scheduleFocus,
 } from '../src/utils/focusCoordinator.ts';
+import { isFocusEligible } from '../src/utils/focusEligibility.ts';
 import {
   getTemporaryFocusCandidates,
   handleTemporaryFocusKeyDown,
@@ -50,15 +51,38 @@ test('restores nested layers in LIFO order with preventScroll', () => {
   const calls: boolean[] = [];
   const target = {
     isConnected: true,
-    matches: () => true,
+    matches: () => false,
+    closest: () => null,
+    getClientRects: () => [{}],
+    ownerDocument: { defaultView: { getComputedStyle: () => ({ display: 'block', visibility: 'visible' }) } },
     focus: ({ preventScroll }: FocusOptions) => calls.push(Boolean(preventScroll)),
   } as unknown as HTMLElement;
   const outer = pushFocusLayer(target);
   const inner = pushFocusLayer(target);
-  assert.equal(restoreFocusLayer(outer), false);
   assert.equal(restoreFocusLayer(inner), true);
   assert.equal(restoreFocusLayer(outer), true);
   assert.deepEqual(calls, [true, true]);
+});
+
+test('out-of-order cleanup defers restoration and leaves no stale layer', () => {
+  const restored: string[] = [];
+  const target = (name: string) => ({
+    isConnected: true,
+    matches: () => false,
+    closest: () => null,
+    getClientRects: () => [{}],
+    ownerDocument: { defaultView: { getComputedStyle: () => ({ display: 'block', visibility: 'visible' }) } },
+    focus: ({ preventScroll }: FocusOptions) => restored.push(`${name}:${preventScroll}`),
+  }) as unknown as HTMLElement;
+  const outer = pushFocusLayer(target('outer'));
+  const inner = pushFocusLayer(target('inner'));
+
+  assert.equal(restoreFocusLayer(outer), false);
+  assert.equal(restoreFocusLayer(inner), true);
+  const fresh = pushFocusLayer(target('fresh'));
+  assert.equal(restoreFocusLayer(fresh), true);
+
+  assert.deepEqual(restored, ['inner:true', 'fresh:true']);
 });
 
 test('falls back to the editor when the captured target is invalid', () => {
@@ -127,7 +151,10 @@ test('nested Escape closes only the innermost layer before LIFO outer cleanup', 
   const restored: string[] = [];
   const target = (name: string) => ({
     isConnected: true,
-    matches: () => true,
+    matches: () => false,
+    closest: () => null,
+    getClientRects: () => [{}],
+    ownerDocument: { defaultView: { getComputedStyle: () => ({ display: 'block', visibility: 'visible' }) } },
     focus: () => restored.push(name),
   }) as unknown as HTMLElement;
   const outerToken = pushFocusLayer(target('outer'));
@@ -207,4 +234,38 @@ test('temporary focus candidates exclude disconnected, hidden, inert, disabled, 
   } as unknown as HTMLElement;
 
   assert.deepEqual(getTemporaryFocusCandidates(container), [eligible]);
+});
+
+test('restoration eligibility rejects hidden and non-rendered targets', () => {
+  const target = (overrides: Record<string, unknown> = {}) => ({
+    isConnected: true,
+    matches: () => false,
+    closest: () => null,
+    getClientRects: () => [{}],
+    ownerDocument: { defaultView: { getComputedStyle: () => ({ display: 'block', visibility: 'visible' }) } },
+    ...overrides,
+  }) as unknown as HTMLElement;
+
+  assert.equal(isFocusEligible(target()), true);
+  assert.equal(isFocusEligible(target({ matches: (selector: string) => selector === '[hidden]' })), false);
+  assert.equal(isFocusEligible(target({ closest: (selector: string) => selector.includes('[inert]') ? {} : null })), false);
+  assert.equal(isFocusEligible(target({ closest: (selector: string) => selector.includes('[aria-hidden="true"]') ? {} : null })), false);
+  assert.equal(isFocusEligible(target({ ownerDocument: { defaultView: { getComputedStyle: () => ({ display: 'none', visibility: 'visible' }) } } })), false);
+  assert.equal(isFocusEligible(target({ getClientRects: () => [] })), false);
+});
+
+test('invalid restoration target falls back to CodeMirror', () => {
+  let editorFocused = 0;
+  const unregister = registerEditorFocusFallback(() => { editorFocused += 1; });
+  const token = pushFocusLayer({
+    isConnected: true,
+    matches: () => false,
+    closest: () => ({ hidden: true }),
+    getClientRects: () => [{}],
+    ownerDocument: { defaultView: { getComputedStyle: () => ({ display: 'block', visibility: 'visible' }) } },
+    focus: () => assert.fail('hidden target must not receive focus'),
+  } as unknown as HTMLElement);
+  assert.equal(restoreFocusLayer(token), true);
+  assert.equal(editorFocused, 1);
+  unregister();
 });

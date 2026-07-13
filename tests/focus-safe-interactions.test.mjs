@@ -95,6 +95,7 @@ test('dialog Enter behavior uses native button and form semantics exactly once',
   assert.match(deleteDialog, /<form[\s\S]*?onSubmit=\{handleSubmit\}/);
   assert.match(deleteDialog, /type="button"[\s\S]*?onClick=\{onCancel\}/);
   assert.match(deleteDialog, /type="submit"/);
+  assert.doesNotMatch(deleteDialog, /type="submit"[\s\S]*?onPointerDown=/);
   assert.match(deleteDialog, /if \(deleting\) return;/);
 });
 
@@ -104,7 +105,8 @@ test('shared focus hook is the sole Global Search Escape owner', () => {
 
 test('focus coordinator supports the current TypeScript target', () => {
   assert.doesNotMatch(focusCoordinatorSource, /layers\.at\(-1\)/);
-  assert.match(focusCoordinatorSource, /layers\[layers\.length - 1\]/);
+  assert.match(focusCoordinatorSource, /layers\.findIndex/);
+  assert.match(focusCoordinatorSource, /layers\.splice/);
 });
 
 test('remaining ordinary action surfaces use focus-safe buttons', () => {

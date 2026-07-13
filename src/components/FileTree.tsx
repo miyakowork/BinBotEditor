@@ -18,6 +18,7 @@ import { isPathAffected } from '../utils/fileTreeActions';
 import { getFileIcon } from '../utils/fileIcons';
 import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
+import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import DeletePathDialog from './DeletePathDialog';
 import RenamePathDialog from './RenamePathDialog';
@@ -128,7 +129,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
     setPendingRename(entry);
   };
 
-  const handleContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+  const handleContextMenu = (event: ReactMouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
     const items: MenuItem[] = [
@@ -226,12 +227,10 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
 
   return (
     <div>
-      <div
-        data-focus-navigation-owner
-        tabIndex={-1}
-        onPointerDown={(event) => {
-          if (event.button === 0) event.currentTarget.focus({ preventScroll: true });
-        }}
+      <FocusSafeNavigationItem
+        role="treeitem"
+        aria-expanded={entry.is_dir ? expanded : undefined}
+        tabIndex={isActive ? 0 : -1}
         onClick={handleClick}
         onContextMenu={handleContextMenu}
         title={entry.path}
@@ -292,7 +291,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
           )}
         </span>
         {loading && <span className="text-xs text-gray-400 animate-pulse">…</span>}
-      </div>
+      </FocusSafeNavigationItem>
 
       {/* 子项：条件渲染 */}
       {entry.is_dir && expanded && children && children.length > 0 && (

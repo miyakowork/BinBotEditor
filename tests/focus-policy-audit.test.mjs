@@ -39,7 +39,7 @@ function editorFocusOffenders(source, approvedScopes, file = 'fixture.tsx') {
   const lines = source.split('\n');
   const offenders = [];
   // Enumerate every focus call conservatively, including bracket-derived receivers.
-  for (const match of source.matchAll(/\.focus\s*\(\s*\)/g)) {
+  for (const match of source.matchAll(/\.focus\s*\(/g)) {
     const lineNumber = lineNumberAt(source, match.index);
     const precedingLine = lines[lineNumber - 2]?.trim() ?? '';
     const policyPath = precedingLine.match(/^\/\/ focus-policy: ([a-z-]+)\b/)?.[1];
@@ -47,6 +47,19 @@ function editorFocusOffenders(source, approvedScopes, file = 'fixture.tsx') {
     if (!approvedScope || policyPath !== approvedScope.policyPath) offenders.push(`${file}:${lineNumber}`);
   }
   return offenders;
+}
+
+function clickableElementOffenders(source, file = 'fixture.tsx') {
+  return [...source.matchAll(/<(div|span)\b[^>]*\b(?:onClick|onPointerDown)\s*=\s*\{[^>]*>/gs)].flatMap((match) => {
+    const tag = match[0];
+    const precedingLine = source.slice(0, match.index).split('\n').at(-2)?.trim() ?? '';
+    const semanticRole = /\brole="(?:button|tab|menuitem|treeitem|option|link)"/.test(tag);
+    const keyboardBehavior = /\bonKeyDown\s*=/.test(tag) && /\btabIndex\s*=/.test(tag);
+    const exceptionName = tag.match(/\bdata-focus-policy-exception="([a-z][a-z0-9]+(?:-[a-z0-9]{2,})+)"/)?.[1];
+    const policyComment = precedingLine.match(/^\{\/\* focus-policy: ([a-z][a-z0-9-]+) - (\S(?:.*\S)?) \*\/\}$/);
+    const namedException = exceptionName !== undefined && policyComment?.[1] === exceptionName;
+    return semanticRole || keyboardBehavior || namedException ? [] : [`${file}:${lineNumberAt(source, match.index)}`];
+  });
 }
 
 test('raw-control exceptions require a meaningful matching identifier and reason', () => {
@@ -68,11 +81,20 @@ test('raw-control exceptions require a meaningful matching identifier and reason
 });
 
 test('editor focus enumeration rejects alternate identifiers without approved comments', () => {
-  for (const call of ['editorView.focus()', 'editor.focus()', "viewRef['current'].focus()"]) {
+  for (const call of ['editorView.focus()', 'editor.focus({ preventScroll: true })', "viewRef['current'].focus(\n    { preventScroll: true },\n  )"]) {
     const source = `const fixture = () => {\n  ${call};\n};`;
     const scopes = [{ start: 0, end: source.length, policyPath: 'editor-pointer-capture' }];
     assert.deepEqual(editorFocusOffenders(source, scopes), ['fixture.tsx:2']);
   }
+});
+
+test('clickable divs and spans require semantic keyboard behavior or a named exception', () => {
+  assert.deepEqual(clickableElementOffenders('<div onClick={() => act()} />'), ['fixture.tsx:1']);
+  assert.deepEqual(clickableElementOffenders('<span\n onPointerDown={act}\n/>'), ['fixture.tsx:1']);
+  assert.deepEqual(clickableElementOffenders('<div role="tab" tabIndex={0} onClick={act} />'), []);
+  assert.deepEqual(clickableElementOffenders('<div tabIndex={0} onKeyDown={keys} onClick={act} />'), []);
+  assert.deepEqual(clickableElementOffenders('<div data-focus-policy-exception="modal-backdrop-dismiss" onPointerDown={act} />'), ['fixture.tsx:1']);
+  assert.deepEqual(clickableElementOffenders('{/* focus-policy: modal-backdrop-dismiss - only the backdrop itself dismisses */}\n<div data-focus-policy-exception="modal-backdrop-dismiss" onPointerDown={act} />'), []);
 });
 
 test('ordinary component buttons use focus-safe primitives or line-level exceptions', () => {
@@ -82,6 +104,14 @@ test('ordinary component buttons use focus-safe primitives or line-level excepti
     return rawButtonOffenders(source, relative('.', file));
   });
 
+  assert.deepEqual(offenders, []);
+});
+
+test('clickable divs and spans expose interaction semantics', () => {
+  const offenders = componentFiles().flatMap((file) => clickableElementOffenders(
+    readFileSync(file, 'utf8'),
+    relative('.', file),
+  ));
   assert.deepEqual(offenders, []);
 });
 

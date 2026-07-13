@@ -24,14 +24,9 @@ const searchSource = readFileSync(
 );
 
 test('file-tree pointer interaction owns focus before opening a file', () => {
-  const treeRow = fileTreeSource.match(/<div\s+[\s\S]*?onClick=\{handleClick\}[\s\S]*?>/)?.[0] ?? '';
-
-  assert.match(treeRow, /data-focus-navigation-owner/);
-  assert.match(treeRow, /tabIndex=\{-1\}/);
-  assert.match(
-    treeRow,
-    /onPointerDown=\{\(event\) => \{\s*if \(event\.button === 0\) event\.currentTarget\.focus\(\{ preventScroll: true \}\);\s*\}\}/,
-  );
+  assert.match(fileTreeSource, /import FocusSafeNavigationItem/);
+  assert.match(fileTreeSource, /<FocusSafeNavigationItem[\s\S]*?role="treeitem"[\s\S]*?onClick=\{handleClick\}/);
+  assert.match(fileTreeSource, /tabIndex=\{isActive \? 0 : -1\}/);
 });
 
 test('EditorView preserves document-switcher focus but keeps other auto-focus paths', () => {
@@ -48,16 +43,14 @@ test('EditorView preserves document-switcher focus but keeps other auto-focus pa
 });
 
 test('tab pointer interaction owns focus while switching documents', () => {
-  const tab = tabBarSource.match(
-    /<div\s+[\s\S]*?key=\{tab\.id\}[\s\S]*?onClick=\{\(\) => setActiveTab\(tab\.id\)\}[\s\S]*?>/,
-  )?.[0] ?? '';
-
-  assert.match(tab, /data-focus-navigation-owner/);
-  assert.match(tab, /tabIndex=\{-1\}/);
-  assert.match(
-    tab,
-    /onPointerDown=\{\(event\) => \{\s*if \(event\.button === 0\) event\.currentTarget\.focus\(\{ preventScroll: true \}\);\s*\}\}/,
-  );
+  assert.match(tabBarSource, /role="tablist"/);
+  assert.match(tabBarSource, /role="tab"/);
+  assert.match(tabBarSource, /aria-selected=\{isActive\}/);
+  assert.match(tabBarSource, /tabIndex=\{isActive \? 0 : -1\}/);
+  assert.match(tabBarSource, /<FocusSafeNavigationItem/);
+  assert.match(tabBarSource, /import FocusSafeNavigationItem/);
+  assert.match(tabBarSource, /tabButtons\[nextIndex\]\.focus\(\{ preventScroll: true \}\)/);
+  assert.doesNotMatch(tabBarSource, /role="tab"[\s\S]*?<FocusSafeButton[\s\S]*?<\/button>[\s\S]*?<\/button>/);
   assert.match(
     editorSource,
     /closest\('\[data-focus-navigation-owner\]'\)/,

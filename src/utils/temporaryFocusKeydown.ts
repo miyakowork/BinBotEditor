@@ -1,3 +1,5 @@
+import { isFocusEligible } from './focusEligibility.ts';
+
 const focusableSelector = [
   'a[href]',
   'button',
@@ -7,21 +9,12 @@ const focusableSelector = [
   '[tabindex]',
 ].join(',');
 
-function isVisible(element: HTMLElement): boolean {
-  const view = element.ownerDocument.defaultView;
-  return element.getClientRects().length > 0
-    && view?.getComputedStyle(element).visibility !== 'hidden';
-}
-
 export function getTemporaryFocusCandidates(container: HTMLElement): HTMLElement[] {
   return Array.from(
     container.querySelectorAll<HTMLElement>(focusableSelector),
   ).filter((element) => (
-    element.isConnected
+    isFocusEligible(element)
     && element.tabIndex >= 0
-    && !element.matches(':disabled')
-    && !element.closest('[hidden], [inert], [aria-hidden="true"]')
-    && isVisible(element)
   ));
 }
 

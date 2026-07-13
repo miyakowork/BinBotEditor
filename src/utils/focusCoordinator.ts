@@ -1,3 +1,5 @@
+import { isFocusEligible } from './focusEligibility.ts';
+
 export type FocusTarget = HTMLElement;
 
 interface FocusLayer {
@@ -9,14 +11,10 @@ const layers: FocusLayer[] = [];
 let editorFallback: (() => void) | null = null;
 let scheduledFrame: number | null = null;
 
-function canRestore(target: FocusTarget | null): target is FocusTarget {
-  return Boolean(target?.isConnected && target.matches(':not([disabled]):not([aria-hidden="true"])'));
-}
-
 export function captureFocusTarget(
   active: Element | null = typeof document === 'undefined' ? null : document.activeElement,
 ): FocusTarget | null {
-  return typeof HTMLElement !== 'undefined' && active instanceof HTMLElement && canRestore(active)
+  return typeof HTMLElement !== 'undefined' && active instanceof HTMLElement && isFocusEligible(active)
     ? active
     : null;
 }
@@ -39,10 +37,15 @@ export function pushFocusLayer(target = captureFocusTarget()): symbol {
 }
 
 export function restoreFocusLayer(token: symbol): boolean {
-  const layer = layers[layers.length - 1];
-  if (!layer || layer.token !== token) return false;
+  const index = layers.findIndex((layer) => layer.token === token);
+  if (index < 0) return false;
+  if (index !== layers.length - 1) {
+    layers.splice(index, 1);
+    return false;
+  }
+  const layer = layers[index];
   layers.pop();
-  if (canRestore(layer.target)) layer.target.focus({ preventScroll: true });
+  if (isFocusEligible(layer.target)) layer.target.focus({ preventScroll: true });
   else editorFallback?.();
   return true;
 }
