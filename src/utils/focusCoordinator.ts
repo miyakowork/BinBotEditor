@@ -45,12 +45,14 @@ export function restoreFocusLayer(token: symbol): boolean {
 
 export function scheduleFocus(action: () => void): () => void {
   if (scheduledFrame !== null) cancelAnimationFrame(scheduledFrame);
-  scheduledFrame = requestAnimationFrame(() => {
-    scheduledFrame = null;
+  const frame = requestAnimationFrame(() => {
+    if (scheduledFrame === frame) scheduledFrame = null;
     action();
   });
+  scheduledFrame = frame;
   return () => {
-    if (scheduledFrame !== null) cancelAnimationFrame(scheduledFrame);
+    if (scheduledFrame !== frame) return;
+    cancelAnimationFrame(frame);
     scheduledFrame = null;
   };
 }
