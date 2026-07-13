@@ -28,6 +28,10 @@ export function registerEditorFocusFallback(focus: () => void): () => void {
   };
 }
 
+export function restoreEditorFocus(): void {
+  editorFallback?.();
+}
+
 export function pushFocusLayer(target = captureFocusTarget()): symbol {
   const token = Symbol('focus-layer');
   layers.push({ token, target });

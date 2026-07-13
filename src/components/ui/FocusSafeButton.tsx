@@ -4,8 +4,11 @@ import type {
   MouseEvent,
   PointerEvent,
 } from 'react';
+import { restoreEditorFocus } from '../../utils/focusCoordinator';
 
-type FocusSafeButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
+export interface FocusSafeButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  restoreFocus?: 'editor' | 'none';
+}
 
 const FocusSafeButton = forwardRef<HTMLButtonElement, FocusSafeButtonProps>(
   function FocusSafeButton(
@@ -13,6 +16,7 @@ const FocusSafeButton = forwardRef<HTMLButtonElement, FocusSafeButtonProps>(
       disabled,
       onClick,
       onPointerDown,
+      restoreFocus = 'none',
       type = 'button',
       ...props
     },
@@ -24,11 +28,13 @@ const FocusSafeButton = forwardRef<HTMLButtonElement, FocusSafeButtonProps>(
 
       event.preventDefault();
       onClick?.(event);
+      if (restoreFocus === 'editor') restoreEditorFocus();
     };
 
     const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
       if (event.detail === 0) {
         onClick?.(event);
+        if (restoreFocus === 'editor') restoreEditorFocus();
         return;
       }
 

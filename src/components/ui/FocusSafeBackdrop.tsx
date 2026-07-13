@@ -1,6 +1,6 @@
 import type { HTMLAttributes, PointerEvent } from 'react';
 
-interface FocusSafeBackdropProps
+export interface FocusSafeBackdropProps
   extends Omit<HTMLAttributes<HTMLDivElement>, 'onPointerDown'> {
   onDismiss: () => void;
 }
