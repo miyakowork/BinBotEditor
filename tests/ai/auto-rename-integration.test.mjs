@@ -5,10 +5,12 @@ import test from 'node:test';
 const appSource = readFileSync(new URL('../../src/App.tsx', import.meta.url), 'utf8');
 const storeSource = readFileSync(new URL('../../src/store/editorStore.ts', import.meta.url), 'utf8');
 
-test('App loads the catalog once at startup and Settings does not issue a second load', () => {
+test('App loads the catalog once at startup and Settings only exposes a manual retry', () => {
   const settingsSource = readFileSync(new URL('../../src/components/Settings.tsx', import.meta.url), 'utf8');
   assert.equal((appSource.match(/useAiCatalogStore\.getState\(\)\.load\(\)/g) ?? []).length, 1);
-  assert.doesNotMatch(settingsSource, /useAiCatalogStore\(\(s\) => s\.load\)|void loadCatalog\(\)/);
+  assert.equal((settingsSource.match(/void loadAiCatalog\(\)/g) ?? []).length, 1);
+  assert.match(settingsSource, /onClick=\{\(\) => void loadAiCatalog\(\)\}/);
+  assert.doesNotMatch(settingsSource, /useEffect\(\(\) => \{\s*void loadAiCatalog\(\)/);
 });
 
 test('automatic naming snapshots catalog-gated provider/model settings and injects Provider Key lookup', () => {
