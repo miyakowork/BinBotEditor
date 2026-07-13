@@ -1,10 +1,11 @@
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useState, useCallback, useRef, useMemo } from 'react';
 import { Search, Loader2, CaseSensitive, FileText, Folder, ChevronRight, ChevronDown } from 'lucide-react';
 import { useEditorStore, SearchResultItem } from '../store/editorStore';
 import { searchFiles, openFile } from '../utils/fileOps';
 import Tooltip from './ui/Tooltip';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
 import FocusSafeButton from './ui/FocusSafeButton';
+import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 /** 按文件路径分组搜索结果 */
 function groupByFile(results: SearchResultItem[]): Map<string, SearchResultItem[]> {
@@ -55,14 +56,11 @@ function GlobalSearch() {
   const [searchScope, setSearchScope] = useState<'folder' | 'tabs'>('folder');
   const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
-  // 打开时自动聚焦
-  useEffect(() => {
-    const t = setTimeout(() => inputRef.current?.focus(), 80);
-    return () => clearTimeout(t);
-  }, []);
+  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: inputRef, onEscape: closeGlobalSearch });
 
   // 搜索逻辑
   const doSearch = useCallback(
@@ -154,24 +152,12 @@ function GlobalSearch() {
     });
   };
 
-  // Escape 关闭弹窗
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeGlobalSearch();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [closeGlobalSearch]);
-
   const grouped = useMemo(() => groupByFile(globalSearchResults), [globalSearchResults]);
   const fileCount = grouped.size;
   const resultCount = globalSearchResults.length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]">
+    <div ref={dialogRef} className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]" role="dialog" aria-modal="true" onKeyDown={(e) => { if (e.key === 'Escape') closeGlobalSearch(); }}>
       {/* 遮罩 */}
       <FocusSafeBackdrop
         className="absolute inset-0 bg-black/40 dark:bg-black/50"

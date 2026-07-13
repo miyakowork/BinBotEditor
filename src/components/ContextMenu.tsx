@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import FocusSafeButton from './ui/FocusSafeButton';
+import FocusSafeMenuItem from './ui/FocusSafeMenuItem';
+import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 export interface MenuItem {
   label: string;
@@ -20,7 +21,13 @@ interface ContextMenuProps {
 
 function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
+  const firstItemRef = useMemo(() => ({
+    get current() {
+      return menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? null;
+    },
+  }), []);
   const [pos, setPos] = useState({ x, y });
+  useTemporaryFocus({ active: true, containerRef: menuRef, initialFocusRef: firstItemRef, onEscape: onClose });
 
   // 根据菜单实际尺寸调整位置，避免超出窗口边界
   useLayoutEffect(() => {
@@ -46,23 +53,19 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
         onClose();
       }
     };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
     // 使用 capture 阶段，确保外部点击优先被捕获
     window.addEventListener('mousedown', handlePointerDown, true);
     window.addEventListener('contextmenu', handlePointerDown, true);
-    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       window.removeEventListener('mousedown', handlePointerDown, true);
       window.removeEventListener('contextmenu', handlePointerDown, true);
-      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [onClose]);
 
   return createPortal(
     <div
       ref={menuRef}
+      role="menu"
       className="fixed z-[9999] min-w-[200px] py-1 rounded-md shadow-lg select-none bg-white dark:bg-[#2a2a2b] border border-gray-200 dark:border-[#3a3a3a] text-gray-800 dark:text-gray-200"
       style={{ left: pos.x, top: pos.y }}
       onContextMenu={(e) => e.preventDefault()}
@@ -77,7 +80,7 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
           );
         }
         return (
-          <FocusSafeButton
+          <FocusSafeMenuItem
             key={`${item.label}-${idx}`}
             disabled={item.disabled}
             onClick={() => {
@@ -103,7 +106,7 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
                 {item.shortcut}
               </span>
             )}
-          </FocusSafeButton>
+          </FocusSafeMenuItem>
         );
       })}
     </div>,

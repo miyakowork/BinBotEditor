@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { Eye, EyeOff, FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
@@ -6,6 +6,7 @@ import { getLanguageName, languages } from '../utils/languages';
 import { getLanguageIcon } from '../utils/fileIcons';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
 import FocusSafeButton from './ui/FocusSafeButton';
+import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 function StatusBar() {
   const activeTab = useEditorStore((s) => s.getActiveTab());
@@ -15,14 +16,9 @@ function StatusBar() {
   const [langDialogOpen, setLangDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-
-  // 打开弹窗后自动聚焦搜索框
-  useEffect(() => {
-    if (langDialogOpen) {
-      setSearchTerm('');
-      setTimeout(() => inputRef.current?.focus(), 0);
-    }
-  }, [langDialogOpen]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeLanguageDialog = () => { setLangDialogOpen(false); setSearchTerm(''); };
+  useTemporaryFocus({ active: langDialogOpen, containerRef: dialogRef, initialFocusRef: inputRef, onEscape: closeLanguageDialog });
 
   const filteredLanguages = useMemo(() => {
     if (!searchTerm) return languages;
@@ -100,18 +96,9 @@ function StatusBar() {
       {langDialogOpen && (
         <FocusSafeBackdrop
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 dark:bg-black/40 animate-fade-in pb-[20vh]"
-          onDismiss={() => {
-            setLangDialogOpen(false);
-            setSearchTerm('');
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              setLangDialogOpen(false);
-              setSearchTerm('');
-            }
-          }}
+          onDismiss={closeLanguageDialog}
         >
-          <div className="w-[380px] max-h-[420px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c] flex flex-col overflow-hidden">
+          <div ref={dialogRef} role="dialog" aria-modal="true" className="w-[380px] max-h-[420px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c] flex flex-col overflow-hidden">
             {/* 标题 */}
             <div className="shrink-0 px-4 pt-4 pb-2">
               <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-200">Language</h2>

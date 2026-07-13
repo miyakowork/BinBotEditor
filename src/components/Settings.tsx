@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   X,
   Type,
@@ -24,6 +24,7 @@ import Tooltip from './ui/Tooltip';
 import ShortcutRecorder from './ui/ShortcutRecorder';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
 import FocusSafeButton from './ui/FocusSafeButton';
+import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 import {
   deleteProviderSecret,
   isProviderConfigured,
@@ -228,6 +229,9 @@ function Settings() {
   const [saving, setSaving] = useState(false);
   const [validating, setValidating] = useState(false);
   const [secretInput, setSecretInput] = useState('');
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: closeButtonRef, onEscape: closeSettings });
 
   useEffect(() => {
     let cancelled = false;
@@ -268,15 +272,6 @@ function Settings() {
 
   const set = <K extends keyof EditorSettings>(key: K, value: EditorSettings[K]) =>
     updateSetting(key, value);
-
-  // Esc 关闭设置面板。
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeSettings();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [closeSettings]);
 
   // 选择并保存默认工作目录（同时立即打开）。
   const handlePickDefaultFolder = async () => {
@@ -365,7 +360,7 @@ function Settings() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true">
+    <div ref={dialogRef} className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true">
       {/* 背景遮罩：模糊 + 点击关闭 */}
       <FocusSafeBackdrop
         className="absolute inset-0 bg-black/30 dark:bg-black/50 backdrop-blur-sm animate-backdrop-in"
@@ -382,6 +377,7 @@ function Settings() {
           </div>
           <Tooltip content="关闭 (Esc)">
             <FocusSafeButton
+              ref={closeButtonRef}
               onClick={closeSettings}
               className="flex items-center justify-center w-7 h-7 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] hover:text-gray-700 dark:hover:text-gray-200 transition-colors duration-100"
             >

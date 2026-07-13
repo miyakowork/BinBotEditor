@@ -5,6 +5,7 @@ import { getLanguageIcon } from '../utils/fileIcons';
 import { pickFolder } from '../utils/fileOps';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
 import FocusSafeButton from './ui/FocusSafeButton';
+import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 interface NewFileDialogProps {
   onConfirm: (name: string, language: string, dir: string | null) => void;
@@ -28,19 +29,15 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
   const [targetDir, setTargetDir] = useState<string | null>(defaultDir);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const langDropdownRef = useRef<HTMLDivElement>(null);
   const langSearchRef = useRef<HTMLInputElement>(null);
 
   // 当前语言对应的扩展名（只读）
   const ext = getDefaultExt(selectedLang);
 
-  // 打开时自动聚焦文件名输入框并全选
-  useEffect(() => {
-    if (nameInputRef.current) {
-      nameInputRef.current.focus();
-      nameInputRef.current.select();
-    }
-  }, []);
+  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: nameInputRef, onEscape: onCancel });
+  useTemporaryFocus({ active: langDropdownOpen, containerRef: langDropdownRef, initialFocusRef: langSearchRef, onEscape: () => { setLangDropdownOpen(false); setSearchTerm(''); } });
 
   // 点击外部关闭语言下拉
   useEffect(() => {
@@ -53,14 +50,6 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  }, [langDropdownOpen]);
-
-  // 下拉打开时聚焦搜索框
-  useEffect(() => {
-    if (langDropdownOpen) {
-      setSearchTerm('');
-      setTimeout(() => langSearchRef.current?.focus(), 0);
-    }
   }, [langDropdownOpen]);
 
   const filteredLanguages = useMemo(() => {
@@ -99,9 +88,6 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
     if (e.key === 'Enter') {
       e.preventDefault();
       handleSubmit();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      onCancel();
     }
   };
 
@@ -113,6 +99,9 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
       onDismiss={onCancel}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
         className="w-[400px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c]"
         onKeyDown={handleKeyDown}
       >
@@ -163,7 +152,7 @@ function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialog
               </FocusSafeButton>
 
               {langDropdownOpen && (
-                <div className="absolute top-full left-0 right-0 mt-1 max-h-52 bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md shadow-lg z-10 flex flex-col overflow-hidden">
+                <div ref={langDropdownRef} className="absolute top-full left-0 right-0 mt-1 max-h-52 bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md shadow-lg z-10 flex flex-col overflow-hidden">
                   <div className="px-2 py-1.5 border-b border-gray-200 dark:border-[#3c3c3c]">
                     <input
                       ref={langSearchRef}

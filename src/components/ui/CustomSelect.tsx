@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Search } from 'lucide-react';
 import FocusSafeButton from './FocusSafeButton';
+import { useTemporaryFocus } from '../../hooks/useTemporaryFocus';
 
 interface CustomSelectProps {
   options: { value: string; label: string }[];
@@ -32,6 +33,8 @@ export default function CustomSelect({ options, value, onChange, placeholder, se
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const firstOptionRef = useRef<HTMLButtonElement>(null);
+  const initialFocusRef = searchable ? inputRef : firstOptionRef;
 
   // Filtered options based on fuzzy search
   const filtered = useMemo(() => {
@@ -44,12 +47,7 @@ export default function CustomSelect({ options, value, onChange, placeholder, se
     setActiveIndex(filtered.length > 0 ? 0 : -1);
   }, [filtered]);
 
-  // Auto-focus search input when panel opens
-  useEffect(() => {
-    if (open && searchable) {
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, [open, searchable]);
+  useTemporaryFocus({ active: open, containerRef: dropdownRef, initialFocusRef, onEscape: () => { setOpen(false); setQuery(''); } });
 
   // Compute fixed position for dropdown panel based on trigger button
   const computePosition = useCallback((): { top: number; left: number } => {
@@ -242,6 +240,7 @@ export default function CustomSelect({ options, value, onChange, placeholder, se
               return (
                 <li key={o.value}>
                 <FocusSafeButton
+                  ref={idx === 0 ? firstOptionRef : undefined}
                   onClick={() => selectOption(o.value)}
                   onMouseEnter={() => setActiveIndex(idx)}
                   className={`w-full px-3 py-1.5 text-left text-xs cursor-pointer transition-colors duration-100 whitespace-nowrap ${

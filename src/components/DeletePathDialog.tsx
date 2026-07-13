@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useRef } from 'react';
 import { AlertTriangle, File, Folder } from 'lucide-react';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
 import FocusSafeButton from './ui/FocusSafeButton';
+import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 interface DeletePathDialogProps {
   name: string;
@@ -24,20 +25,9 @@ function DeletePathDialog({
   onConfirm,
   onCancel,
 }: DeletePathDialogProps) {
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (deleting) return;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onCancel();
-      } else if (event.key === 'Enter') {
-        event.preventDefault();
-        onConfirm();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [deleting, onCancel, onConfirm]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: cancelRef, onEscape: () => { if (!deleting) onCancel(); } });
 
   const TargetIcon = isDirectory ? Folder : File;
 
@@ -47,6 +37,7 @@ function DeletePathDialog({
       onDismiss={() => { if (!deleting) onCancel(); }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-path-title"
@@ -89,6 +80,7 @@ function DeletePathDialog({
 
         <div className="mt-5 flex justify-end gap-2 border-t border-gray-200 px-5 py-4 dark:border-[#3c3c3c]">
           <FocusSafeButton
+            ref={cancelRef}
             disabled={deleting}
             onClick={onCancel}
             className="rounded-md px-4 py-1.5 text-sm text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-[#333]"

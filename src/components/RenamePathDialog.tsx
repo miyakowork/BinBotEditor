@@ -3,6 +3,7 @@ import { FilePenLine } from 'lucide-react';
 import { validatePathName } from '../utils/pathRename';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
 import FocusSafeButton from './ui/FocusSafeButton';
+import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 interface RenamePathDialogProps {
   currentName: string;
@@ -26,6 +27,8 @@ function RenamePathDialog({
   const [name, setName] = useState(suggestion ?? currentName);
   const [validationError, setValidationError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLFormElement>(null);
+  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: inputRef, onEscape: () => { if (!renaming) onCancel(); } });
 
   useEffect(() => {
     inputRef.current?.select();
@@ -61,6 +64,7 @@ function RenamePathDialog({
       onDismiss={() => { if (!renaming) onCancel(); }}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="rename-path-title"

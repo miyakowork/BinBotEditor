@@ -13,6 +13,17 @@ const menuItemSource = readSource('src/components/ui/FocusSafeMenuItem.tsx');
 const navigationItemSource = readSource('src/components/ui/FocusSafeNavigationItem.tsx');
 const temporaryFocusSource = readSource('src/hooks/useTemporaryFocus.ts');
 const temporaryFocusKeydownSource = readSource('src/utils/temporaryFocusKeydown.ts');
+const temporarySurfaceSources = {
+  NewFileDialog: readSource('src/components/NewFileDialog.tsx'),
+  DefaultFolderDialog: readSource('src/components/DefaultFolderDialog.tsx'),
+  RenamePathDialog: readSource('src/components/RenamePathDialog.tsx'),
+  DeletePathDialog: readSource('src/components/DeletePathDialog.tsx'),
+  Settings: readSource('src/components/Settings.tsx'),
+  GlobalSearch: readSource('src/components/GlobalSearch.tsx'),
+  CustomSelect: readSource('src/components/ui/CustomSelect.tsx'),
+  StatusBar: readSource('src/components/StatusBar.tsx'),
+};
+const contextMenuSource = readSource('src/components/ContextMenu.tsx');
 
 test('focus-safe button activates primary pointer down once and preserves keyboard clicks', () => {
   assert.match(buttonSource, /forwardRef/);
@@ -41,4 +52,23 @@ test('temporary focus pushes, traps, escapes, and restores its focus layer', () 
   assert.match(temporaryFocusSource, /handleTemporaryFocusKeyDown/);
   assert.match(temporaryFocusKeydownSource, /Tab/);
   assert.match(temporaryFocusKeydownSource, /Escape/);
+});
+
+test('temporary surfaces use the shared focus lifecycle without fixed-delay initial focus', () => {
+  for (const [name, source] of Object.entries(temporarySurfaceSources)) {
+    assert.match(source, /useTemporaryFocus/, `${name} should use useTemporaryFocus`);
+    assert.match(source, /containerRef:/, `${name} should provide a focus container`);
+    assert.doesNotMatch(source, /setTimeout\(\(\) => [^\n]*\.focus\(/, `${name} should not delay focus with setTimeout`);
+  }
+  for (const name of ['NewFileDialog', 'DefaultFolderDialog', 'RenamePathDialog', 'DeletePathDialog', 'Settings', 'GlobalSearch', 'StatusBar']) {
+    const source = temporarySurfaceSources[name];
+    assert.match(source, /role="dialog"/, `${name} should expose a dialog role`);
+    assert.match(source, /aria-modal="true"/, `${name} should expose modal semantics`);
+  }
+});
+
+test('context menus use semantic focus-safe items and a temporary focus layer', () => {
+  assert.match(contextMenuSource, /useTemporaryFocus/);
+  assert.match(contextMenuSource, /role="menu"/);
+  assert.match(contextMenuSource, /FocusSafeMenuItem/);
 });
