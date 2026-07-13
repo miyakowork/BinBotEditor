@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 import { clampFilenameMaxChars, DEFAULT_AI_FILENAME_MAX_CHARS } from '../ai/filename.ts';
+import {
+  BOOTSTRAP_AI_MODEL_BY_PROVIDER,
+  DEFAULT_AI_PROVIDER_ID,
+} from '../ai/providers.ts';
+import type { AiProviderDescriptor } from '../ai/types.ts';
 import { defaultShortcuts, shortcutDef } from '../utils/shortcuts.ts';
 
 export interface EditorSettings {
@@ -15,6 +20,8 @@ export interface EditorSettings {
   markdownLivePreview: boolean;  // Typora 式 Markdown 实时预览，default true
   aiAutoFilename: boolean;
   aiFilenameMaxChars: number;
+  aiProviderId: string;
+  aiModelByProvider: Record<string, string>;
 
   // 侧边栏
   sidebarFontSize: number;     // 10-24, default 16
@@ -42,6 +49,9 @@ interface SettingsState {
   updateShortcut: (id: string, accel: string) => void;
   resetShortcut: (id: string) => void;
   resetAllShortcuts: () => void;
+  setAiProvider: (providerId: string) => void;
+  setAiModel: (providerId: string, modelId: string) => void;
+  reconcileAiSelection: (catalog: AiProviderDescriptor[]) => void;
   isOpen: boolean;
   initialCategory: 'ai' | null;
   openSettings: (category?: 'ai') => void;
@@ -62,6 +72,8 @@ const DEFAULT_SETTINGS: EditorSettings = {
   markdownLivePreview: true,
   aiAutoFilename: false,
   aiFilenameMaxChars: DEFAULT_AI_FILENAME_MAX_CHARS,
+  aiProviderId: DEFAULT_AI_PROVIDER_ID,
+  aiModelByProvider: { ...BOOTSTRAP_AI_MODEL_BY_PROVIDER },
   sidebarFontSize: 16,
   sidebarFontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
   sidebarLineHeight: 1.4,
@@ -79,21 +91,37 @@ function loadSettings(): EditorSettings {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const safeParsed = { ...parsed };
-    delete safeParsed.apiKey;
-    delete safeParsed.api_key;
+    const safeParsed = Object.fromEntries(
+      Object.entries(parsed).filter(([key]) => !/api_?key/i.test(key)),
+    );
+    const savedModels = parsed.aiModelByProvider;
+    const safeSavedModels = savedModels && typeof savedModels === 'object' && !Array.isArray(savedModels)
+      ? Object.fromEntries(
+        Object.entries(savedModels).filter(
+          ([providerId, modelId]) => providerId.length > 0 && typeof modelId === 'string',
+        ),
+      )
+      : {};
     const settings = {
       ...DEFAULT_SETTINGS,
       ...safeParsed,
       aiFilenameMaxChars: clampFilenameMaxChars(parsed.aiFilenameMaxChars),
       aiAutoFilename: parsed.aiAutoFilename === true,
+      aiProviderId: typeof parsed.aiProviderId === 'string'
+        ? parsed.aiProviderId
+        : DEFAULT_AI_PROVIDER_ID,
+      aiModelByProvider: {
+        ...BOOTSTRAP_AI_MODEL_BY_PROVIDER,
+        ...safeSavedModels,
+      },
       // 快捷键需要深合并，避免旧数据缺少新增命令的默认绑定。
       shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...(parsed.shortcuts ?? {}) },
     };
     if (
-      Object.prototype.hasOwnProperty.call(parsed, 'apiKey')
-      || Object.prototype.hasOwnProperty.call(parsed, 'api_key')
+      Object.keys(parsed).some((key) => /api_?key/i.test(key))
       || parsed.aiAutoFilename !== settings.aiAutoFilename
+      || parsed.aiProviderId !== settings.aiProviderId
+      || JSON.stringify(parsed.aiModelByProvider) !== JSON.stringify(settings.aiModelByProvider)
     ) {
       persistSettings(settings);
     }
@@ -153,6 +181,55 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       const next = { ...state.settings, shortcuts: defaultShortcuts() };
       persistSettings(next);
       return { settings: next };
+    });
+  },
+
+  setAiProvider: (providerId) => {
+    set((state) => {
+      if (state.settings.aiProviderId === providerId) return state;
+      const settings = { ...state.settings, aiProviderId: providerId };
+      persistSettings(settings);
+      return { settings };
+    });
+  },
+
+  setAiModel: (providerId, modelId) => {
+    set((state) => {
+      if (state.settings.aiModelByProvider[providerId] === modelId) return state;
+      const settings = {
+        ...state.settings,
+        aiModelByProvider: { ...state.settings.aiModelByProvider, [providerId]: modelId },
+      };
+      persistSettings(settings);
+      return { settings };
+    });
+  },
+
+  reconcileAiSelection: (catalog) => {
+    set((state) => {
+      const providerIds = new Set(catalog.map(({ id }) => id));
+      const aiProviderId = providerIds.has(state.settings.aiProviderId)
+        ? state.settings.aiProviderId
+        : providerIds.has(DEFAULT_AI_PROVIDER_ID)
+          ? DEFAULT_AI_PROVIDER_ID
+          : catalog[0]?.id ?? DEFAULT_AI_PROVIDER_ID;
+      const aiModelByProvider = Object.fromEntries(catalog.map((provider) => {
+        const savedModelId = state.settings.aiModelByProvider[provider.id];
+        const modelId = provider.models.some(({ id }) => id === savedModelId)
+          ? savedModelId
+          : provider.defaultModelId;
+        return [provider.id, modelId];
+      }));
+      const currentModels = state.settings.aiModelByProvider;
+      const modelIdsChanged = Object.keys(currentModels).length !== Object.keys(aiModelByProvider).length
+        || Object.entries(aiModelByProvider).some(([providerId, modelId]) => (
+          currentModels[providerId] !== modelId
+        ));
+      if (state.settings.aiProviderId === aiProviderId && !modelIdsChanged) return state;
+
+      const settings = { ...state.settings, aiProviderId, aiModelByProvider };
+      persistSettings(settings);
+      return { settings };
     });
   },
 

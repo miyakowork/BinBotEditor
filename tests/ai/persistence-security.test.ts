@@ -64,6 +64,32 @@ test('only literal true enables automatic filename generation and unsafe values 
   }
 });
 
+test('settings bootstrap accepts only string provider and model IDs without introducing secrets', async () => {
+  storage.clear();
+  storage.set('editorSettings', JSON.stringify({
+    aiProviderId: 42,
+    aiModelByProvider: {
+      deepseek: 42,
+      qwen: 'qwen3.7-plus',
+      '': 'malformed-provider-key',
+    },
+    providerApiKey: sentinel,
+  }));
+
+  const { useSettingsStore } = await loadIsolatedSettingsStore('unsafe-provider-model-ids');
+  const loaded = useSettingsStore.getState().settings as unknown as Record<string, unknown>;
+  assert.equal(loaded.aiProviderId, 'deepseek');
+  assert.deepEqual(loaded.aiModelByProvider, {
+    deepseek: 'deepseek-v4-flash',
+    qwen: 'qwen3.7-plus',
+  });
+  assert.equal(loaded.providerApiKey, undefined);
+
+  const serialized = storage.get('editorSettings')!;
+  assert.doesNotMatch(serialized, /apiKey|api_key/i);
+  assert.doesNotMatch(serialized, new RegExp(sentinel));
+});
+
 test('real editor saveSession persists only the session projection without secrets', () => {
   saveSession({
     tabs: [{

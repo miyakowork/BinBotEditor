@@ -8,8 +8,10 @@ export type AiErrorCode =
   | 'invalid_response'
   | 'provider_not_found';
 
+export type ModelNotFound = 'model_not_found';
+
 export interface AiError {
-  code: AiErrorCode;
+  code: AiErrorCode | ModelNotFound;
   message: string;
 }
 
@@ -31,4 +33,16 @@ export interface AiResponse {
   providerId: string;
   modelId: string;
   usage?: AiUsage;
+}
+
+export interface AiModelDescriptor {
+  id: string;
+  name: string;
+}
+
+export interface AiProviderDescriptor {
+  id: string;
+  name: string;
+  defaultModelId: string;
+  models: AiModelDescriptor[];
 }
