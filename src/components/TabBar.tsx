@@ -129,9 +129,11 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
           return (
             <div
               key={tab.id}
-              data-editor-tab
+              data-focus-navigation-owner
               tabIndex={-1}
-              onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
+              onPointerDown={(event) => {
+                if (event.button === 0) event.currentTarget.focus({ preventScroll: true });
+              }}
               title={tab.isMissing ? `文件已删除：${tab.path || tab.name}` : (tab.path || tab.name)}
               onClick={() => setActiveTab(tab.id)}
               onContextMenu={(e) => handleContextMenu(e, tab.id)}

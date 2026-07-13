@@ -5,6 +5,7 @@ import { searchFiles, openFile } from '../utils/fileOps';
 import Tooltip from './ui/Tooltip';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
 import FocusSafeButton from './ui/FocusSafeButton';
+import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 /** 按文件路径分组搜索结果 */
@@ -244,7 +245,7 @@ function GlobalSearch() {
             return (
               <div key={filePath}>
                 {/* 文件标题行 */}
-                <FocusSafeButton
+                <FocusSafeNavigationItem
                   onClick={() => toggleCollapse(filePath)}
                   className="flex items-center gap-1.5 w-full px-4 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-[#2a2a2a] transition-colors sticky top-0 bg-white dark:bg-[#252526] z-10"
                 >
@@ -260,13 +261,13 @@ function GlobalSearch() {
                   <span className="text-xs text-gray-400 dark:text-gray-500 ml-1 shrink-0 bg-gray-100 dark:bg-[#333] px-1.5 py-0.5 rounded-full">
                     {items.length}
                   </span>
-                </FocusSafeButton>
+                </FocusSafeNavigationItem>
 
                 {/* 匹配行 */}
                 {!collapsed && (
                   <div>
                     {items.map((item, idx) => (
-                      <FocusSafeButton
+                      <FocusSafeNavigationItem
                         key={`${filePath}-${item.line_number}-${idx}`}
                         onClick={() => handleResultClick(item)}
                         className="flex items-center gap-2 w-full px-4 pl-10 py-1 text-left hover:bg-blue-50 dark:hover:bg-[#2a2d3e] transition-colors group"
@@ -281,7 +282,7 @@ function GlobalSearch() {
                             caseSensitive={caseSensitive}
                           />
                         </span>
-                      </FocusSafeButton>
+                      </FocusSafeNavigationItem>
                     ))}
                   </div>
                 )}

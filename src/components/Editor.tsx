@@ -273,7 +273,7 @@ function Editor() {
 
     const focusShouldStayOutsideEditor =
       document.activeElement instanceof Element &&
-      document.activeElement.closest('[data-file-tree-item], [data-editor-tab]') !== null;
+      document.activeElement.closest('[data-focus-navigation-owner]') !== null;
 
     const view = new EditorView({
       state,

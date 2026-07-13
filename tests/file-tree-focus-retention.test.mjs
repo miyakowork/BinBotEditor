@@ -14,22 +14,30 @@ const tabBarSource = readFileSync(
   new URL('../src/components/TabBar.tsx', import.meta.url),
   'utf8',
 );
+const outlineSource = readFileSync(
+  new URL('../src/components/MarkdownOutline.tsx', import.meta.url),
+  'utf8',
+);
+const searchSource = readFileSync(
+  new URL('../src/components/GlobalSearch.tsx', import.meta.url),
+  'utf8',
+);
 
 test('file-tree pointer interaction owns focus before opening a file', () => {
   const treeRow = fileTreeSource.match(/<div\s+[\s\S]*?onClick=\{handleClick\}[\s\S]*?>/)?.[0] ?? '';
 
-  assert.match(treeRow, /data-file-tree-item/);
+  assert.match(treeRow, /data-focus-navigation-owner/);
   assert.match(treeRow, /tabIndex=\{-1\}/);
   assert.match(
     treeRow,
-    /onPointerDown=\{\(event\) => event\.currentTarget\.focus\(\{ preventScroll: true \}\)\}/,
+    /onPointerDown=\{\(event\) => \{\s*if \(event\.button === 0\) event\.currentTarget\.focus\(\{ preventScroll: true \}\);\s*\}\}/,
   );
 });
 
 test('EditorView preserves document-switcher focus but keeps other auto-focus paths', () => {
   assert.match(
     editorSource,
-    /const focusShouldStayOutsideEditor =[\s\S]*?document\.activeElement[\s\S]*?closest\('\[data-file-tree-item\], \[data-editor-tab\]'\)/,
+    /const focusShouldStayOutsideEditor =[\s\S]*?document\.activeElement[\s\S]*?closest\('\[data-focus-navigation-owner\]'\)/,
   );
   assert.match(editorSource, /if \(!focusShouldStayOutsideEditor\) view\.focus\(\);/);
 
@@ -44,15 +52,33 @@ test('tab pointer interaction owns focus while switching documents', () => {
     /<div\s+[\s\S]*?key=\{tab\.id\}[\s\S]*?onClick=\{\(\) => setActiveTab\(tab\.id\)\}[\s\S]*?>/,
   )?.[0] ?? '';
 
-  assert.match(tab, /data-editor-tab/);
+  assert.match(tab, /data-focus-navigation-owner/);
   assert.match(tab, /tabIndex=\{-1\}/);
   assert.match(
     tab,
-    /onPointerDown=\{\(event\) => event\.currentTarget\.focus\(\{ preventScroll: true \}\)\}/,
+    /onPointerDown=\{\(event\) => \{\s*if \(event\.button === 0\) event\.currentTarget\.focus\(\{ preventScroll: true \}\);\s*\}\}/,
   );
   assert.match(
     editorSource,
-    /closest\('\[data-file-tree-item\], \[data-editor-tab\]'\)/,
+    /closest\('\[data-focus-navigation-owner\]'\)/,
+  );
+});
+
+test('outline and search navigation buttons own focus consistently', () => {
+  assert.match(outlineSource, /import FocusSafeNavigationItem from '\.\/ui\/FocusSafeNavigationItem';/);
+  assert.match(
+    outlineSource,
+    /<FocusSafeNavigationItem[\s\S]*?onClick=\{\(\) => setPendingGoToLine\(item\.line\)\}/,
+  );
+
+  assert.match(searchSource, /import FocusSafeNavigationItem from '\.\/ui\/FocusSafeNavigationItem';/);
+  assert.match(
+    searchSource,
+    /<FocusSafeNavigationItem[\s\S]*?onClick=\{\(\) => toggleCollapse\(filePath\)\}/,
+  );
+  assert.match(
+    searchSource,
+    /<FocusSafeNavigationItem[\s\S]*?onClick=\{\(\) => handleResultClick\(item\)\}/,
   );
 });
 

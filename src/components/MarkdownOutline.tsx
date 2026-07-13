@@ -3,7 +3,7 @@ import { Hash } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { parseMarkdownOutline } from '../utils/markdownOutline';
-import FocusSafeButton from './ui/FocusSafeButton';
+import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import SidebarModeToggle from './SidebarModeToggle';
 
 interface MarkdownOutlineProps {
@@ -38,9 +38,8 @@ function MarkdownOutline({ width, content, documentName, onShowFiles }: Markdown
           </div>
         ) : (
           items.map((item, index) => (
-            <FocusSafeButton
+            <FocusSafeNavigationItem
               key={`${item.line}-${item.level}-${index}`}
-              data-file-tree-item
               title={item.text}
               onClick={() => setPendingGoToLine(item.line)}
               style={{ paddingLeft: 8 + (item.level - 1) * indent, fontSize: `${fontSize}px`, lineHeight }}
@@ -48,7 +47,7 @@ function MarkdownOutline({ width, content, documentName, onShowFiles }: Markdown
             >
               <span className="shrink-0 text-[10px] text-gray-400 dark:text-gray-600">H{item.level}</span>
               <span className="truncate">{item.text}</span>
-            </FocusSafeButton>
+            </FocusSafeNavigationItem>
           ))
         )}
       </nav>

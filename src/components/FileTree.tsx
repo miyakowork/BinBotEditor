@@ -227,9 +227,11 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
   return (
     <div>
       <div
-        data-file-tree-item
+        data-focus-navigation-owner
         tabIndex={-1}
-        onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
+        onPointerDown={(event) => {
+          if (event.button === 0) event.currentTarget.focus({ preventScroll: true });
+        }}
         onClick={handleClick}
         onContextMenu={handleContextMenu}
         title={entry.path}
