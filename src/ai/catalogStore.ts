@@ -69,7 +69,8 @@ export const createAiCatalogStore = (
       if (inFlight) return inFlight;
 
       set({ status: 'loading', errorCode: undefined });
-      inFlight = loadCatalog()
+      inFlight = Promise.resolve()
+        .then(loadCatalog)
         .then(validateCatalog)
         .then((providers) => {
           useSettingsStore.getState().reconcileAiSelection(providers);

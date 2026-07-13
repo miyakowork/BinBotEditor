@@ -6,12 +6,13 @@ export type AiErrorCode =
   | 'timeout'
   | 'service_unavailable'
   | 'invalid_response'
-  | 'provider_not_found';
+  | 'provider_not_found'
+  | 'model_not_found';
 
-export type ModelNotFound = 'model_not_found';
+export type ModelNotFound = Extract<AiErrorCode, 'model_not_found'>;
 
 export interface AiError {
-  code: AiErrorCode | ModelNotFound;
+  code: AiErrorCode;
   message: string;
 }
 

@@ -104,11 +104,31 @@ test('catalog load deduplicates concurrent requests', async () => {
   const second = store.getState().load();
 
   assert.equal(store.getState().status, 'loading');
-  assert.equal(loads, 1);
   assert.equal(first, second);
+
+  await Promise.resolve();
+  assert.equal(loads, 1);
 
   resolveCatalog(catalog);
   await Promise.all([first, second]);
+  assert.equal(store.getState().status, 'ready');
+});
+
+test('catalog load captures a synchronous loader throw and can retry', async () => {
+  let loads = 0;
+  const store = createAiCatalogStore(() => {
+    loads += 1;
+    if (loads === 1) throw new Error('synchronous catalog failure');
+    return Promise.resolve(catalog);
+  });
+
+  await store.getState().load();
+  assert.equal(store.getState().status, 'error');
+  assert.equal(store.getState().errorCode, 'catalog_unavailable');
+  assert.deepEqual(store.getState().providers, []);
+
+  await store.getState().load();
+  assert.equal(loads, 2);
   assert.equal(store.getState().status, 'ready');
 });
 

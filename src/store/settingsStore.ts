@@ -85,6 +85,16 @@ const DEFAULT_SETTINGS: EditorSettings = {
   shortcuts: defaultShortcuts(),
 };
 
+function stringRecordEquals(value: unknown, expected: Record<string, string>): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const entries = Object.entries(value);
+  const expectedKeys = Object.keys(expected);
+  return entries.length === expectedKeys.length
+    && entries.every(([key, entryValue]) => (
+      typeof entryValue === 'string' && expected[key] === entryValue
+    ));
+}
+
 /** 从 localStorage 读取设置，与默认值合并以兼容旧数据。 */
 function loadSettings(): EditorSettings {
   try {
@@ -121,7 +131,7 @@ function loadSettings(): EditorSettings {
       Object.keys(parsed).some((key) => /api_?key/i.test(key))
       || parsed.aiAutoFilename !== settings.aiAutoFilename
       || parsed.aiProviderId !== settings.aiProviderId
-      || JSON.stringify(parsed.aiModelByProvider) !== JSON.stringify(settings.aiModelByProvider)
+      || !stringRecordEquals(parsed.aiModelByProvider, settings.aiModelByProvider)
     ) {
       persistSettings(settings);
     }

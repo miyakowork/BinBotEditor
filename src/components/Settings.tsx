@@ -88,6 +88,7 @@ const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   service_unavailable: 'AI 服务暂不可用',
   invalid_response: 'AI 返回内容无效',
   provider_not_found: '未找到 AI 提供商',
+  model_not_found: '未找到 AI 模型',
 };
 
 function aiErrorMessage(error: unknown): string {

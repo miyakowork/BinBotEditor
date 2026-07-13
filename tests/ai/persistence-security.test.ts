@@ -90,6 +90,26 @@ test('settings bootstrap accepts only string provider and model IDs without intr
   assert.doesNotMatch(serialized, new RegExp(sentinel));
 });
 
+test('settings bootstrap does not persist when model selections only differ in key order', async () => {
+  storage.clear();
+  const serialized = JSON.stringify({
+    aiProviderId: 'deepseek',
+    aiModelByProvider: {
+      qwen: 'qwen3.6-flash',
+      deepseek: 'deepseek-v4-flash',
+    },
+    aiAutoFilename: false,
+  });
+  storage.set('editorSettings', serialized);
+
+  const { useSettingsStore } = await loadIsolatedSettingsStore('selection-key-order');
+  assert.deepEqual(useSettingsStore.getState().settings.aiModelByProvider, {
+    deepseek: 'deepseek-v4-flash',
+    qwen: 'qwen3.6-flash',
+  });
+  assert.equal(storage.get('editorSettings'), serialized);
+});
+
 test('real editor saveSession persists only the session projection without secrets', () => {
   saveSession({
     tabs: [{
