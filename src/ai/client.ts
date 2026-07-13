@@ -1,5 +1,4 @@
 import { invoke } from '@tauri-apps/api/core';
-import { BOOTSTRAP_AI_MODEL_BY_PROVIDER } from './providers.ts';
 import type { AiProviderDescriptor, AiRequest, AiResponse } from './types';
 
 export function getProviderCatalog(): Promise<AiProviderDescriptor[]> {
@@ -10,18 +9,7 @@ export function completeAi(
   providerId: string,
   modelId: string,
   request: AiRequest,
-): Promise<AiResponse>;
-/** @deprecated Pass the selected model ID explicitly. */
-export function completeAi(providerId: string, request: AiRequest): Promise<AiResponse>;
-export function completeAi(
-  providerId: string,
-  modelIdOrRequest: string | AiRequest,
-  maybeRequest?: AiRequest,
 ): Promise<AiResponse> {
-  const modelId = typeof modelIdOrRequest === 'string'
-    ? modelIdOrRequest
-    : BOOTSTRAP_AI_MODEL_BY_PROVIDER[providerId];
-  const request = typeof modelIdOrRequest === 'string' ? maybeRequest : modelIdOrRequest;
   return invoke<AiResponse>('ai_complete', { providerId, modelId, request });
 }
 

@@ -10,10 +10,30 @@ import type { AiResponse } from './types.ts';
 
 export interface GenerateFilenameInput {
   providerId: string;
+  modelId: string;
   language: string;
   currentName: string;
   content: string;
   maxChars: number;
+}
+
+export interface ManualFilenameRequestSnapshot {
+  requestId: number;
+  tabId: string;
+  path: string | null;
+  providerId: string;
+  modelId: string;
+}
+
+export function isManualFilenameRequestCurrent(
+  start: ManualFilenameRequestSnapshot,
+  current: ManualFilenameRequestSnapshot,
+): boolean {
+  return start.requestId === current.requestId
+    && start.tabId === current.tabId
+    && start.path === current.path
+    && start.providerId === current.providerId
+    && start.modelId === current.modelId;
 }
 
 type CompleteFilenameRequest = typeof completeAi;
@@ -27,7 +47,7 @@ export async function generateFilenameSuggestion(
   if (!sample.trim()) throw new Error('Cannot generate a filename from empty content');
 
   const extension = splitFileName(input.currentName).extension || '(none)';
-  const response: AiResponse = await complete(input.providerId, {
+  const response: AiResponse = await complete(input.providerId, input.modelId, {
     capability: 'filename_generation',
     systemPrompt: [
       'Suggest a concise filename for the provided file content.',

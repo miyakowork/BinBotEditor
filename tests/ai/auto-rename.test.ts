@@ -22,8 +22,12 @@ function harness(overrides: Record<string, unknown> = {}) {
   const refreshed: string[] = [];
   const notices: string[] = [];
   const existing = new Set<string>();
+  let selection = { providerId: 'deepseek', modelId: 'deepseek-v4-pro' };
   const dependencies = {
-    getSettings: () => ({ enabled: true, configured: true, providerId: 'deepseek', maxChars: 1024 }),
+    getSettings: () => ({ enabled: true, configured: true, ...selection, maxChars: 1024 }),
+    isSelectionCurrent: (providerId: string, modelId: string) => (
+      selection.providerId === providerId && selection.modelId === modelId
+    ),
     getTab: (id: string) => tab?.id === id ? tab : undefined,
     generateFilenameSuggestion: async () => { generated.push('call'); return 'user-service.ts'; },
     fileExists: async (path: string) => existing.has(path),
@@ -46,13 +50,14 @@ function harness(overrides: Record<string, unknown> = {}) {
     snapshot: { tabId: 'tab-1', path: '/work/untitled.ts', name: 'untitled.ts', content: 'export const x = 1', language: 'typescript' },
     generated, renamed, migrated, refreshed, notices, existing,
     setTab(next: Tab | undefined) { tab = next; },
+    setSelection(providerId: string, modelId: string) { selection = { providerId, modelId }; },
   };
 }
 
 test('does nothing when disabled, unconfigured, or basename is not untitled', async () => {
   for (const settings of [
-    { enabled: false, configured: true, providerId: 'deepseek', maxChars: 1024 },
-    { enabled: true, configured: false, providerId: 'deepseek', maxChars: 1024 },
+    { enabled: false, configured: true, providerId: 'deepseek', modelId: 'deepseek-v4-pro', maxChars: 1024 },
+    { enabled: true, configured: false, providerId: 'deepseek', modelId: 'deepseek-v4-pro', maxChars: 1024 },
   ]) {
     const h = harness({ getSettings: () => settings });
     await h.coordinator.afterSuccessfulSave(h.snapshot);
@@ -72,7 +77,7 @@ test('starts only after caller reports a successful save', async () => {
 });
 
 test('deduplicates concurrent saves for the same tab and path', async () => {
-  const pendingSettings = deferred<{ enabled: boolean; configured: boolean; providerId: string; maxChars: number }>();
+  const pendingSettings = deferred<{ enabled: boolean; configured: boolean; providerId: string; modelId: string; maxChars: number }>();
   const pending = deferred<string>();
   let settingsCalls = 0;
   let calls = 0;
@@ -83,7 +88,7 @@ test('deduplicates concurrent saves for the same tab and path', async () => {
   const first = h.coordinator.afterSuccessfulSave(h.snapshot);
   const second = h.coordinator.afterSuccessfulSave(h.snapshot);
   assert.equal(settingsCalls, 1);
-  pendingSettings.resolve({ enabled: true, configured: true, providerId: 'deepseek', maxChars: 1024 });
+  pendingSettings.resolve({ enabled: true, configured: true, providerId: 'deepseek', modelId: 'deepseek-v4-pro', maxChars: 1024 });
   await Promise.resolve();
   assert.equal(calls, 1);
   pending.resolve('user-service.ts');
@@ -105,6 +110,53 @@ test('discards a response after close, path change, or manual rename', async () 
     await task;
     assert.equal(h.renamed.length, 0);
   }
+});
+
+test('forwards the reconciled selection and discards completion after provider/model switch', async () => {
+  const completion = deferred<string>();
+  const generationStarted = deferred<void>();
+  const generated: Array<{ providerId: string; modelId: string }> = [];
+  let saveSucceeded = false;
+  const h = harness({
+    generateFilenameSuggestion: (input: { providerId: string; modelId: string }) => {
+      generated.push(input);
+      generationStarted.resolve();
+      return completion.promise;
+    },
+  });
+
+  const pending = Promise.resolve().then(() => {
+    saveSucceeded = true;
+    return h.coordinator.afterSuccessfulSave(h.snapshot);
+  });
+  await generationStarted.promise;
+  assert.equal(generated.length, 1);
+  assert.equal(generated[0].providerId, 'deepseek');
+  assert.equal(generated[0].modelId, 'deepseek-v4-pro');
+  h.setSelection('qwen', 'qwen3.7-plus');
+  completion.resolve('stale-name.ts');
+  await pending;
+
+  assert.equal(saveSucceeded, true);
+  assert.equal(h.renamed.length, 0);
+});
+
+test('discards a provider/model switch while waiting for the disk mutation queue', async () => {
+  const pathMutations = createPathMutationCoordinator();
+  const writeStarted = deferred<void>();
+  const finishWrite = deferred<void>();
+  const blocker = pathMutations.write('/work/untitled.ts', 'saved', async () => {
+    writeStarted.resolve();
+    await finishWrite.promise;
+  });
+  await writeStarted.promise;
+  const h = harness({ pathMutations });
+  const pending = h.coordinator.afterSuccessfulSave(h.snapshot);
+  await Promise.resolve();
+  h.setSelection('qwen', 'qwen3.7-plus');
+  finishWrite.resolve();
+  await Promise.all([blocker, pending]);
+  assert.equal(h.renamed.length, 0);
 });
 
 test('uses name-2 then name-3 when targets already exist', async () => {
@@ -192,7 +244,10 @@ test('rename and save interleaving keeps content and dirty state attached to the
   const renameStarted = deferred<void>(); const finishRename = deferred<void>();
   const auto = createAutoFilenameCoordinator({
     pathMutations,
-    getSettings: () => ({ enabled: true, configured: true, providerId: 'deepseek', maxChars: 1024 }),
+    getSettings: () => ({ enabled: true, configured: true, providerId: 'deepseek', modelId: 'deepseek-v4-pro', maxChars: 1024 }),
+    isSelectionCurrent: (providerId: string, modelId: string) => (
+      providerId === 'deepseek' && modelId === 'deepseek-v4-pro'
+    ),
     getTab: () => tab,
     generateFilenameSuggestion: async () => 'user-service.ts',
     fileExists: async () => false,

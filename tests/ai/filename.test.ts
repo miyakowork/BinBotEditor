@@ -7,8 +7,17 @@ import {
   normalizeGeneratedBaseName,
   sampleFilenameContent,
 } from '../../src/ai/filename.ts';
-import { generateFilenameSuggestion } from '../../src/ai/generateFilename.ts';
+import {
+  generateFilenameSuggestion,
+  isManualFilenameRequestCurrent,
+} from '../../src/ai/generateFilename.ts';
 import type { AiRequest } from '../../src/ai/types.ts';
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => { resolve = res; });
+  return { promise, resolve };
+}
 
 test('samples only the first N Unicode characters', () => {
   assert.equal(sampleFilenameContent('甲乙丙丁tail', 3), '甲乙丙');
@@ -36,22 +45,24 @@ test('reserves basename space for the conflict suffix', () => {
   assert.equal(conflictCandidate(`${base}.ts`, 2), `${'a'.repeat(78)}-2.ts`);
 });
 
-test('filename generation clamps and samples content at the request boundary', async () => {
-  const requests: Array<{ providerId: string; request: AiRequest }> = [];
+test('filename generation forwards the selected provider and model', async () => {
+  const requests: Array<{ providerId: string; modelId: string; request: AiRequest }> = [];
   const content = `${'x'.repeat(17000)}PRIVATE_TAIL`;
   const filename = await generateFilenameSuggestion({
     providerId: 'configured-provider',
+    modelId: 'configured-model',
     language: 'typescript',
     currentName: 'untitled.ts',
     content,
     maxChars: 99999,
-  }, async (providerId, request) => {
-    requests.push({ providerId, request });
+  }, async (providerId, modelId, request) => {
+    requests.push({ providerId, modelId, request });
     return { content: '{"filename":"user service.ts"}', providerId, modelId: 'configured-model' };
   });
 
   assert.equal(filename, 'user-service.ts');
   assert.equal(requests[0].providerId, 'configured-provider');
+  assert.equal(requests[0].modelId, 'configured-model');
   assert.equal(Array.from(requests[0].request.userContent).length, 16384);
   assert.doesNotMatch(requests[0].request.userContent, /PRIVATE_TAIL/);
   assert.match(requests[0].request.systemPrompt, /typescript/);
@@ -65,6 +76,7 @@ test('filename generation rejects blank samples before invoking the provider', a
   await assert.rejects(
     generateFilenameSuggestion({
       providerId: 'configured-provider',
+      modelId: 'configured-model',
       language: 'python',
       currentName: 'untitled.py',
       content: '   \n',
@@ -82,15 +94,34 @@ test('filename generation parses only the filename property', async () => {
   await assert.rejects(
     generateFilenameSuggestion({
       providerId: 'configured-provider',
+      modelId: 'configured-model',
       language: 'typescript',
       currentName: 'untitled.ts',
       content: 'const value = 1;',
       maxChars: 1024,
-    }, async (providerId) => ({
+    }, async (providerId, modelId) => ({
       content: '{"name":"wrong.ts"}',
       providerId,
-      modelId: 'configured-model',
+      modelId,
     })),
     /filename/i,
   );
+});
+
+test('manual filename request becomes stale when provider/model switches before completion', async () => {
+  const completion = deferred<string>();
+  const start = {
+    requestId: 1,
+    tabId: 'tab-1',
+    path: '/work/file.ts',
+    providerId: 'deepseek',
+    modelId: 'deepseek-v4-pro',
+  };
+  let current = { ...start };
+  const pending = completion.promise.then(() => isManualFilenameRequestCurrent(start, current));
+
+  current = { ...current, providerId: 'qwen', modelId: 'qwen3.7-plus' };
+  completion.resolve('stale-name.ts');
+
+  assert.equal(await pending, false);
 });

@@ -9,7 +9,26 @@ const clientSource = readFileSync(new URL('../../src/ai/client.ts', import.meta.
 
 test('editor menu exposes AI filename generation near Format and disables it while loading', () => {
   assert.match(editorSource, /label: '格式化'[\s\S]*?label: 'AI 生成文件名'/);
-  assert.match(editorSource, /label: 'AI 生成文件名'[\s\S]*?disabled: isGeneratingFilename/);
+  assert.match(editorSource, /label: 'AI 生成文件名'[\s\S]*?disabled: catalogStatus !== 'ready' \|\| isGeneratingFilename/);
+});
+
+test('manual generation requires a ready catalog and forwards the reconciled provider/model', () => {
+  const generationHandler = editorSource.slice(
+    editorSource.indexOf('const handleGenerateFilename'),
+    editorSource.indexOf('const handleRefreshFolderTree'),
+  );
+  assert.match(generationHandler, /catalogStatus !== 'ready'/);
+  assert.match(generationHandler, /providerId: settings\.aiProviderId[\s\S]*?modelId: settings\.aiModelByProvider\[settings\.aiProviderId\]/);
+  assert.match(generationHandler, /generateFilenameSuggestion\(\{[\s\S]*?providerId: start\.providerId,[\s\S]*?modelId: start\.modelId/);
+});
+
+test('manual success and error discard deferred results after provider/model switch', () => {
+  const generationHandler = editorSource.slice(
+    editorSource.indexOf('const handleGenerateFilename'),
+    editorSource.indexOf('const handleRefreshFolderTree'),
+  );
+  assert.match(generationHandler, /providerId: currentSettings\.aiProviderId[\s\S]*?modelId: currentSettings\.aiModelByProvider\[currentSettings\.aiProviderId\]/);
+  assert.equal((generationHandler.match(/isManualFilenameRequestCurrent\(start, current\)/g) ?? []).length, 2);
 });
 
 test('editor passes the generated suggestion to RenamePathDialog', () => {
@@ -49,7 +68,7 @@ test('stale generation failures cannot show a notice on a changed tab or path', 
   );
   assert.match(
     generationHandler,
-    /catch \(error\) \{[\s\S]*?const current: AiFilenameRequestSnapshot[\s\S]*?isAiFilenameResultCurrent\(start, current\)[\s\S]*?setFilenameNotice\(\{[\s\S]*?tone: 'error'/,
+    /catch \(error\) \{[\s\S]*?const current: ManualFilenameRequestSnapshot[\s\S]*?isManualFilenameRequestCurrent\(start, current\)[\s\S]*?setFilenameNotice\(\{[\s\S]*?tone: 'error'/,
   );
 });
 
@@ -63,4 +82,9 @@ test('public frontend command response types expose no secret field', () => {
   const typesSource = readFileSync(new URL('../../src/ai/types.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(typesSource, /(?:apiKey|api_key)\s*[?:]/);
   assert.doesNotMatch(clientSource, /ai_secret_get|getProviderSecret/);
+});
+
+test('AI completion requires explicit provider and model without a local fallback', () => {
+  assert.doesNotMatch(clientSource, /@deprecated|modelIdOrRequest|BOOTSTRAP_AI_MODEL_BY_PROVIDER/);
+  assert.match(clientSource, /completeAi\([\s\S]*?providerId: string,[\s\S]*?modelId: string,[\s\S]*?request: AiRequest/);
 });

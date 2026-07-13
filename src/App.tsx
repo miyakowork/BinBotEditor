@@ -27,7 +27,7 @@ import { generateFilenameSuggestion } from './ai/generateFilename';
 import { isProviderConfigured } from './ai/client';
 import { createAutoFilenameCoordinator } from './ai/autoRename';
 import { pathMutationCoordinator } from './ai/pathMutationCoordinator';
-import { DEEPSEEK_PROVIDER_ID } from './ai/providers';
+import { useAiCatalogStore } from './ai/catalogStore';
 import TabBar from './components/TabBar';
 import Toolbar from './components/Toolbar';
 import Editor from './components/Editor';
@@ -113,23 +113,50 @@ function App() {
     autoFilenameCoordinator.current = createAutoFilenameCoordinator({
       pathMutations: pathMutationCoordinator,
       getSettings: async () => {
-        const { aiAutoFilename } = useSettingsStore.getState().settings;
-        if (!aiAutoFilename) {
+        const catalog = useAiCatalogStore.getState();
+        const initialSettings = useSettingsStore.getState().settings;
+        const providerId = initialSettings.aiProviderId;
+        const modelId = initialSettings.aiModelByProvider[providerId] ?? '';
+        if (catalog.status !== 'ready' || !initialSettings.aiAutoFilename) {
           return {
             enabled: false,
             configured: false,
-            providerId: DEEPSEEK_PROVIDER_ID,
-            maxChars: useSettingsStore.getState().settings.aiFilenameMaxChars,
+            providerId,
+            modelId,
+            maxChars: initialSettings.aiFilenameMaxChars,
           };
         }
-        const configured = await isProviderConfigured(DEEPSEEK_PROVIDER_ID);
+        let configured: boolean;
+        try {
+          configured = await isProviderConfigured(providerId);
+        } catch (error) {
+          const current = useSettingsStore.getState().settings;
+          if (
+            current.aiProviderId !== providerId
+            || current.aiModelByProvider[providerId] !== modelId
+          ) {
+            return {
+              enabled: false,
+              configured: false,
+              providerId,
+              modelId,
+              maxChars: initialSettings.aiFilenameMaxChars,
+            };
+          }
+          throw error;
+        }
         const settings = useSettingsStore.getState().settings;
         return {
           enabled: settings.aiAutoFilename,
           configured,
-          providerId: DEEPSEEK_PROVIDER_ID,
+          providerId,
+          modelId,
           maxChars: settings.aiFilenameMaxChars,
         };
+      },
+      isSelectionCurrent: (providerId, modelId) => {
+        const { aiProviderId, aiModelByProvider } = useSettingsStore.getState().settings;
+        return aiProviderId === providerId && aiModelByProvider[providerId] === modelId;
       },
       getTab: (tabId) => useEditorStore.getState().tabs.find((tab) => tab.id === tabId),
       generateFilenameSuggestion,
@@ -284,6 +311,7 @@ function App() {
     if (startupStarted) return;
     startupStarted = true;
     const startupStartedAt = performance.now();
+    void useAiCatalogStore.getState().load();
 
     (async () => {
       setSplashStatus('正在初始化应用…');

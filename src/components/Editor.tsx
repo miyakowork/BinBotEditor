@@ -36,7 +36,7 @@ import { lintKeymap } from '@codemirror/lint';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { DEEPSEEK_PROVIDER_ID } from '../ai/providers';
+import { useAiCatalogStore } from '../ai/catalogStore';
 import { getLanguageSupport, loadLanguage } from '../utils/languages';
 import { markdownLivePreview } from '../utils/markdownLivePreview';
 import { markdownInput } from '../editor/markdownInput';
@@ -46,14 +46,16 @@ import {
   cursorTargetForContextMenu,
   getContextMenuAvailability,
   isFormatResultCurrent,
-  isAiFilenameResultCurrent,
   aiFilenameErrorMessage,
   replacementForSelection,
   type FormatRequestSnapshot,
-  type AiFilenameRequestSnapshot,
 } from '../editor/contextMenuActions';
 import { formatSource } from '../formatters/service';
-import { generateFilenameSuggestion } from '../ai/generateFilename';
+import {
+  generateFilenameSuggestion,
+  isManualFilenameRequestCurrent,
+  type ManualFilenameRequestSnapshot,
+} from '../ai/generateFilename';
 import { listDirectory, renamePath } from '../utils/fileOps';
 import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import RenamePathDialog from './RenamePathDialog';
@@ -150,6 +152,7 @@ function Editor() {
   const editorLineHeight = useSettingsStore((s) => s.settings.editorLineHeight);
   const mdLivePreview = useSettingsStore((s) => s.settings.markdownLivePreview);
   const aiFilenameMaxChars = useSettingsStore((s) => s.settings.aiFilenameMaxChars);
+  const catalogStatus = useAiCatalogStore((s) => s.status);
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
   const openSettings = useSettingsStore((s) => s.openSettings);
 
@@ -588,16 +591,24 @@ function Editor() {
     const view = viewRef.current;
     const tabId = mountedTabId.current;
     const tab = useEditorStore.getState().tabs.find((item) => item.id === tabId);
-    if (!view || !tabId || !tab || isGeneratingFilename) return;
+    if (!view || !tabId || !tab || catalogStatus !== 'ready' || isGeneratingFilename) return;
 
     const requestId = ++filenameRequestId.current;
-    const start: AiFilenameRequestSnapshot = { requestId, tabId, path: tab.path };
+    const settings = useSettingsStore.getState().settings;
+    const start: ManualFilenameRequestSnapshot = {
+      requestId,
+      tabId,
+      path: tab.path,
+      providerId: settings.aiProviderId,
+      modelId: settings.aiModelByProvider[settings.aiProviderId],
+    };
     setIsGeneratingFilename(true);
     setFilenameRenameError(null);
     setFilenameNotice(null);
     try {
       const suggestion = await generateFilenameSuggestion({
-        providerId: DEEPSEEK_PROVIDER_ID,
+        providerId: start.providerId,
+        modelId: start.modelId,
         language: tab.language,
         currentName: tab.name,
         content: view.state.doc.toString(),
@@ -605,12 +616,15 @@ function Editor() {
       });
       const currentTabId = mountedTabId.current ?? '';
       const currentTab = useEditorStore.getState().tabs.find((item) => item.id === currentTabId);
-      const current: AiFilenameRequestSnapshot = {
+      const currentSettings = useSettingsStore.getState().settings;
+      const current: ManualFilenameRequestSnapshot = {
         requestId: filenameRequestId.current,
         tabId: currentTabId,
         path: currentTab?.path ?? null,
+        providerId: currentSettings.aiProviderId,
+        modelId: currentSettings.aiModelByProvider[currentSettings.aiProviderId],
       };
-      if (!currentTab || !isAiFilenameResultCurrent(start, current)) return;
+      if (!currentTab || !isManualFilenameRequestCurrent(start, current)) return;
       setPendingFilenameRename({
         tabId,
         path: tab.path,
@@ -620,12 +634,15 @@ function Editor() {
     } catch (error) {
       const currentTabId = mountedTabId.current ?? '';
       const currentTab = useEditorStore.getState().tabs.find((item) => item.id === currentTabId);
-      const current: AiFilenameRequestSnapshot = {
+      const currentSettings = useSettingsStore.getState().settings;
+      const current: ManualFilenameRequestSnapshot = {
         requestId: filenameRequestId.current,
         tabId: currentTabId,
         path: currentTab?.path ?? null,
+        providerId: currentSettings.aiProviderId,
+        modelId: currentSettings.aiModelByProvider[currentSettings.aiProviderId],
       };
-      if (!currentTab || !isAiFilenameResultCurrent(start, current)) return;
+      if (!currentTab || !isManualFilenameRequestCurrent(start, current)) return;
       const notConfigured = (error as { code?: string } | null)?.code === 'not_configured';
       setFilenameNotice({
         tone: 'error',
@@ -708,7 +725,7 @@ function Editor() {
   );
   const menuItems: MenuItem[] = [
     { label: '格式化', shortcut: '⌥⇧F', disabled: !availability.format, onClick: () => void handleFormat() },
-    { label: 'AI 生成文件名', disabled: isGeneratingFilename, onClick: () => void handleGenerateFilename() },
+    { label: 'AI 生成文件名', disabled: catalogStatus !== 'ready' || isGeneratingFilename, onClick: () => void handleGenerateFilename() },
     { label: '', separator: true },
     { label: '剪切', shortcut: '⌘X', disabled: !availability.cut, onClick: () => void handleCut() },
     { label: '复制', shortcut: '⌘C', disabled: !availability.copy, onClick: () => void handleCopy() },

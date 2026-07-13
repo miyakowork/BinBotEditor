@@ -226,7 +226,6 @@ function Settings() {
   const openFolder = useEditorStore((s) => s.openFolder);
   const catalogStatus = useAiCatalogStore((s) => s.status);
   const providers = useAiCatalogStore((s) => s.providers);
-  const loadCatalog = useAiCatalogStore((s) => s.load);
 
   const [category, setCategory] = useState<Category>(initialCategory ?? 'editor');
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
@@ -260,10 +259,6 @@ function Settings() {
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    if (catalogStatus === 'idle') void loadCatalog();
-  }, [catalogStatus, loadCatalog]);
 
   const currentProvider = providers.find(({ id }) => id === settings.aiProviderId);
   const currentModelId = currentProvider

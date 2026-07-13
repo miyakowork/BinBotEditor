@@ -13,6 +13,7 @@ export interface AutoFilenameSettings {
   enabled: boolean;
   configured: boolean;
   providerId: string;
+  modelId: string;
   maxChars: number;
 }
 
@@ -25,9 +26,11 @@ interface CurrentTab {
 export interface AutoFilenameDependencies<Tree = unknown> {
   pathMutations?: ReturnType<typeof createPathMutationCoordinator>;
   getSettings(): AutoFilenameSettings | Promise<AutoFilenameSettings>;
+  isSelectionCurrent(providerId: string, modelId: string): boolean;
   getTab(tabId: string): CurrentTab | undefined;
   generateFilenameSuggestion(input: {
     providerId: string;
+    modelId: string;
     language: string;
     currentName: string;
     content: string;
@@ -62,8 +65,15 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
   const inFlight = new Map<string, symbol>();
   const pathMutations = dependencies.pathMutations ?? pathMutationCoordinator;
 
-  const isCurrent = (snapshot: AutoFilenameSnapshot, token: symbol): boolean => {
+  const isCurrent = (
+    snapshot: AutoFilenameSnapshot,
+    token: symbol,
+    selection?: Pick<AutoFilenameSettings, 'providerId' | 'modelId'> | null,
+  ): boolean => {
     if (!snapshot.path || inFlight.get(`${snapshot.tabId}:${snapshot.path}`) !== token) return false;
+    if (selection && !dependencies.isSelectionCurrent(selection.providerId, selection.modelId)) {
+      return false;
+    }
     const tab = dependencies.getTab(snapshot.tabId);
     return Boolean(
       tab
@@ -82,33 +92,36 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
       const token = Symbol(key);
       inFlight.set(key, token);
       let renamed = false;
+      let settings: AutoFilenameSettings | null = null;
 
       try {
-        const settings = await dependencies.getSettings();
+        settings = await dependencies.getSettings();
         if (!settings.enabled || !settings.configured) return;
+        if (!isCurrent(snapshot, token, settings)) return;
         const suggestedName = await dependencies.generateFilenameSuggestion({
           providerId: settings.providerId,
+          modelId: settings.modelId,
           language: snapshot.language,
           currentName: snapshot.name,
           content: snapshot.content,
           maxChars: settings.maxChars,
         });
-        if (!isCurrent(snapshot, token)) return;
+        if (!isCurrent(snapshot, token, settings)) return;
 
         const directory = directoryOf(snapshot.path);
         let attempt = 1;
         let candidate = conflictCandidate(suggestedName, attempt);
         while (await dependencies.fileExists(joinPath(directory, candidate))) {
-          if (!isCurrent(snapshot, token)) return;
+          if (!isCurrent(snapshot, token, settings)) return;
           candidate = conflictCandidate(suggestedName, ++attempt);
         }
-        if (!isCurrent(snapshot, token)) return;
+        if (!isCurrent(snapshot, token, settings)) return;
 
         const destinationPath = joinPath(directory, candidate);
         const newPath = await pathMutations.rename(
           snapshot.path,
           destinationPath,
-          (currentPath) => isCurrent(snapshot, token)
+          (currentPath) => isCurrent(snapshot, token, settings)
             ? dependencies.renamePath(currentPath, candidate)
             : Promise.resolve(null),
         );
@@ -124,7 +137,7 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
       } catch (error) {
         if (renamed) {
           dependencies.notify('文件已自动重命名，但文件树刷新失败', error);
-        } else if (isCurrent(snapshot, token)) {
+        } else if (isCurrent(snapshot, token, settings)) {
           dependencies.notify('自动生成文件名失败', error);
         }
       } finally {
