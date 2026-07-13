@@ -85,7 +85,7 @@ test('outline and search navigation buttons own focus consistently', () => {
 test('editor host restores CodeMirror focus during pointer capture before mousedown', () => {
   assert.match(
     editorSource,
-    /const handleEditorPointerDownCapture = \(event: React\.PointerEvent<HTMLDivElement>\) => \{\s*if \(event\.button !== 0\) return;\s*const view = viewRef\.current;\s*if \(view && !view\.hasFocus\) view\.focus\(\);\s*\};/,
+    /const handleEditorPointerDownCapture = \(event: React\.PointerEvent<HTMLDivElement>\) => \{\s*if \(event\.button !== 0\) return;\s*const view = viewRef\.current;\s*\/\/ focus-policy: editor-pointer-capture[^\n]*\s*if \(view && !view\.hasFocus\) view\.focus\(\);\s*\};/,
   );
   assert.match(
     editorSource,

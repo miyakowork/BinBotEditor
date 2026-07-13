@@ -197,6 +197,7 @@ function Editor() {
   const handleEditorPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     const view = viewRef.current;
+    // focus-policy: editor-pointer-capture restores focus for an explicit editor press.
     if (view && !view.hasFocus) view.focus();
   };
 
@@ -285,8 +286,10 @@ function Editor() {
     mountedTabId.current = activeTab.id;
     const unregisterEditorFallback = registerEditorFocusFallback(() => {
       const current = viewRef.current;
+      // focus-policy: coordinator-fallback-registration is the shared recovery path.
       if (current && !current.hasFocus) current.focus();
     });
+    // focus-policy: coordinator-fallback-registration preserves an external focus owner.
     if (!focusShouldStayOutsideEditor) view.focus();
 
     // Fade the new document in on the next frame.
@@ -313,6 +316,7 @@ function Editor() {
       selection: { anchor: pos },
       scrollIntoView: true,
     });
+    // focus-policy: explicit-line-jump moves focus with the requested cursor jump.
     view.focus();
     setPendingGoToLine(null);
   }, [pendingGoToLine, setPendingGoToLine]);
@@ -423,6 +427,7 @@ function Editor() {
         annotations: Transaction.userEvent.of('input.json-tool'),
       });
       showJsonStatus({ tone: 'success', message: successMessage });
+      // focus-policy: transform-cursor-restoration returns to the transformed document.
       view.focus();
     } catch {
       showJsonStatus({ tone: 'error', message: '操作失败：内容不是有效 JSON' });
@@ -438,6 +443,7 @@ function Editor() {
     } catch {
       showJsonStatus({ tone: 'error', message: '复制失败，请检查 JSON 或剪贴板权限' });
     } finally {
+      // focus-policy: transform-cursor-restoration returns after the explicit JSON action.
       if (viewRef.current === view) view.focus();
     }
   };
@@ -464,6 +470,7 @@ function Editor() {
     } catch (error) {
       console.error('Failed to copy editor selection:', error);
     } finally {
+      // focus-policy: transform-cursor-restoration returns after the explicit copy action.
       if (viewRef.current === view) view.focus();
     }
   };
@@ -491,6 +498,7 @@ function Editor() {
     } catch (error) {
       console.error('Failed to cut editor selection:', error);
     } finally {
+      // focus-policy: transform-cursor-restoration returns after the explicit cut action.
       if (viewRef.current === view) view.focus();
     }
   };
@@ -517,6 +525,7 @@ function Editor() {
     } catch (error) {
       console.error('Failed to paste into editor:', error);
     } finally {
+      // focus-policy: transform-cursor-restoration returns after the explicit paste action.
       if (viewRef.current === view) view.focus();
     }
   };
@@ -570,6 +579,7 @@ function Editor() {
       }
     } finally {
       if (formatRequestId.current === requestId) setIsFormatting(false);
+      // focus-policy: transform-cursor-restoration returns after the explicit format action.
       if (viewRef.current === view) view.focus();
     }
   };
