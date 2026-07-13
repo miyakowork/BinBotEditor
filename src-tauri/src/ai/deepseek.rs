@@ -3,8 +3,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 
+use super::http::{HttpRequest, HttpTransport, ReqwestTransport};
 use super::provider::AiProvider;
 use super::types::{
     AiError, AiErrorCode, AiModelDescriptor, AiProviderDescriptor, AiRequest, AiResponse,
@@ -13,82 +14,13 @@ use super::types::{
 
 pub(crate) const DEEPSEEK_PROVIDER_ID: &str = "deepseek";
 const DEEPSEEK_CONFIG: DeepSeekConfig = DeepSeekConfig {
-    provider_id: DEEPSEEK_PROVIDER_ID,
     base_url: "https://api.deepseek.com",
-    model_id: "deepseek-v4-flash",
     timeout: Duration::from_secs(15),
 };
 
 struct DeepSeekConfig {
-    provider_id: &'static str,
     base_url: &'static str,
-    model_id: &'static str,
     timeout: Duration,
-}
-
-#[derive(Clone)]
-pub(crate) struct HttpRequest {
-    pub url: String,
-    pub bearer_token: String,
-    pub json: Value,
-}
-
-#[derive(Clone)]
-pub(crate) struct HttpResponse {
-    pub status: u16,
-    pub body: String,
-}
-
-#[async_trait]
-pub(crate) trait HttpTransport: Send + Sync {
-    async fn post_json(&self, request: HttpRequest) -> Result<HttpResponse, AiError>;
-}
-
-struct ReqwestTransport {
-    client: reqwest::Client,
-}
-
-impl ReqwestTransport {
-    fn new() -> Result<Self, AiError> {
-        reqwest::Client::builder()
-            .timeout(DEEPSEEK_CONFIG.timeout)
-            .build()
-            .map(|client| Self { client })
-            .map_err(|_| {
-                AiError::new(
-                    AiErrorCode::ServiceUnavailable,
-                    "Unable to initialize the AI HTTP client",
-                )
-            })
-    }
-}
-
-#[async_trait]
-impl HttpTransport for ReqwestTransport {
-    async fn post_json(&self, request: HttpRequest) -> Result<HttpResponse, AiError> {
-        let response = self
-            .client
-            .post(request.url)
-            .bearer_auth(request.bearer_token)
-            .json(&request.json)
-            .send()
-            .await
-            .map_err(map_transport_error)?;
-        let status = response.status().as_u16();
-        let body = response.text().await.map_err(map_transport_error)?;
-        Ok(HttpResponse { status, body })
-    }
-}
-
-fn map_transport_error(error: reqwest::Error) -> AiError {
-    if error.is_timeout() {
-        AiError::new(AiErrorCode::Timeout, "The AI request timed out")
-    } else {
-        AiError::new(
-            AiErrorCode::ServiceUnavailable,
-            "The AI service is unavailable",
-        )
-    }
 }
 
 pub(crate) struct DeepSeekProvider {
@@ -99,7 +31,7 @@ pub(crate) struct DeepSeekProvider {
 impl DeepSeekProvider {
     pub(crate) fn new() -> Result<Self, AiError> {
         Ok(Self {
-            transport: Arc::new(ReqwestTransport::new()?),
+            transport: Arc::new(ReqwestTransport::new(DEEPSEEK_CONFIG.timeout)?),
             descriptor: descriptor(),
         })
     }
@@ -118,13 +50,19 @@ impl DeepSeekProvider {
 
 fn descriptor() -> AiProviderDescriptor {
     AiProviderDescriptor {
-        id: DEEPSEEK_CONFIG.provider_id.into(),
+        id: DEEPSEEK_PROVIDER_ID.into(),
         name: "DeepSeek".into(),
-        default_model_id: DEEPSEEK_CONFIG.model_id.into(),
-        models: vec![AiModelDescriptor {
-            id: DEEPSEEK_CONFIG.model_id.into(),
-            name: "DeepSeek V4 Flash".into(),
-        }],
+        default_model_id: "deepseek-v4-flash".into(),
+        models: vec![
+            AiModelDescriptor {
+                id: "deepseek-v4-flash".into(),
+                name: "DeepSeek V4 Flash".into(),
+            },
+            AiModelDescriptor {
+                id: "deepseek-v4-pro".into(),
+                name: "DeepSeek V4 Pro".into(),
+            },
+        ],
     }
 }
 
@@ -218,7 +156,7 @@ impl AiProvider for DeepSeekProvider {
 
         Ok(AiResponse {
             content,
-            provider_id: DEEPSEEK_CONFIG.provider_id.into(),
+            provider_id: DEEPSEEK_PROVIDER_ID.into(),
             model_id: model_id.into(),
             usage: parsed.usage.map(|usage| AiUsage {
                 input_tokens: usage.prompt_tokens,
@@ -256,7 +194,8 @@ mod tests {
 
     use async_trait::async_trait;
 
-    use super::{DeepSeekProvider, HttpRequest, HttpResponse, HttpTransport, DEEPSEEK_CONFIG};
+    use super::DeepSeekProvider;
+    use crate::ai::http::{HttpRequest, HttpResponse, HttpTransport};
     use crate::ai::provider::AiProvider;
     use crate::ai::types::{AiCapability, AiError, AiErrorCode, AiRequest, AiResponseFormat};
 
@@ -311,10 +250,29 @@ mod tests {
         });
         let provider = DeepSeekProvider::with_transport(transport.clone());
         let result = tauri::async_runtime::block_on(provider.complete(
-            DEEPSEEK_CONFIG.model_id,
+            "deepseek-v4-flash",
             &request(),
             "secret",
         ));
+        (result, transport)
+    }
+
+    fn complete_model(
+        model_id: &str,
+    ) -> (
+        Result<crate::ai::types::AiResponse, AiError>,
+        Arc<FakeTransport>,
+    ) {
+        let transport = Arc::new(FakeTransport {
+            response: HttpResponse {
+                status: 200,
+                body: r#"{"choices":[{"message":{"content":"{\"filename\":\"main\"}"}}]}"#.into(),
+            },
+            captured: Mutex::new(None),
+        });
+        let provider = DeepSeekProvider::with_transport(transport.clone());
+        let result =
+            tauri::async_runtime::block_on(provider.complete(model_id, &request(), "secret"));
         (result, transport)
     }
 
@@ -354,6 +312,36 @@ mod tests {
         assert_eq!(captured.json["stream"], false);
         assert_eq!(captured.json["response_format"]["type"], "json_object");
         assert_eq!(captured.json["max_tokens"], 64);
+    }
+
+    #[test]
+    fn exposes_and_maps_both_deepseek_models() {
+        let provider = DeepSeekProvider::with_transport(Arc::new(FakeTransport {
+            response: HttpResponse {
+                status: 200,
+                body: String::new(),
+            },
+            captured: Mutex::new(None),
+        }));
+        let descriptor = provider.descriptor();
+        assert_eq!(descriptor.default_model_id, "deepseek-v4-flash");
+        assert_eq!(
+            descriptor
+                .models
+                .iter()
+                .map(|model| model.id.as_str())
+                .collect::<Vec<_>>(),
+            ["deepseek-v4-flash", "deepseek-v4-pro"]
+        );
+
+        for model_id in ["deepseek-v4-flash", "deepseek-v4-pro"] {
+            let (response, transport) = complete_model(model_id);
+            assert_eq!(response.unwrap().model_id, model_id);
+            assert_eq!(
+                transport.captured.lock().unwrap().as_ref().unwrap().json["model"],
+                model_id
+            );
+        }
     }
 
     #[test]
@@ -410,7 +398,7 @@ mod tests {
     fn maps_timeout_without_leaking_request_credentials_or_content() {
         let provider = DeepSeekProvider::with_transport(Arc::new(TimeoutTransport));
         let error = tauri::async_runtime::block_on(provider.complete(
-            DEEPSEEK_CONFIG.model_id,
+            "deepseek-v4-flash",
             &AiRequest {
                 user_content: "request-body-marker".into(),
                 ..request()

@@ -1,5 +1,7 @@
 mod deepseek;
+mod http;
 mod provider;
+mod qwen;
 pub(crate) mod secrets;
 mod types;
 
@@ -8,7 +10,44 @@ pub(crate) use secrets::AiState;
 
 pub(crate) fn build_ai_service() -> Result<AiService, types::AiError> {
     let deepseek = std::sync::Arc::new(deepseek::DeepSeekProvider::new()?);
-    AiService::builder().register(deepseek).build()
+    let qwen = std::sync::Arc::new(qwen::QwenProvider::new()?);
+    AiService::builder()
+        .register(deepseek)
+        .register(qwen)
+        .build()
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::build_ai_service;
+
+    #[test]
+    fn registers_the_complete_provider_and_model_catalog_in_order() {
+        let catalog = build_ai_service().unwrap().catalog();
+        assert_eq!(
+            catalog
+                .iter()
+                .map(|provider| provider.id.as_str())
+                .collect::<Vec<_>>(),
+            ["deepseek", "qwen"]
+        );
+        assert_eq!(catalog[0].default_model_id, "deepseek-v4-flash");
+        assert_eq!(catalog[1].default_model_id, "qwen3.6-flash");
+        assert_eq!(
+            catalog
+                .iter()
+                .flat_map(|provider| provider.models.iter())
+                .map(|model| model.id.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "deepseek-v4-flash",
+                "deepseek-v4-pro",
+                "qwen3.6-flash",
+                "qwen3.7-plus",
+                "qwen3.7-max",
+            ]
+        );
+    }
 }
 
 #[cfg(test)]
