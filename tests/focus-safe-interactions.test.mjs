@@ -95,6 +95,7 @@ test('dialog Enter behavior uses native button and form semantics exactly once',
   assert.match(deleteDialog, /<form[\s\S]*?onSubmit=\{handleSubmit\}/);
   assert.match(deleteDialog, /type="button"[\s\S]*?onClick=\{onCancel\}/);
   assert.match(deleteDialog, /type="submit"/);
+  assert.doesNotMatch(deleteDialog, /type="submit"[\s\S]*?onClick=\{onConfirm\}/);
   assert.doesNotMatch(deleteDialog, /type="submit"[\s\S]*?onPointerDown=/);
   assert.match(deleteDialog, /if \(deleting\) return;/);
 });

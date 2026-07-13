@@ -248,6 +248,7 @@ test('restoration eligibility rejects hidden and non-rendered targets', () => {
 
   assert.equal(isFocusEligible(target()), true);
   assert.equal(isFocusEligible(target({ matches: (selector: string) => selector === '[hidden]' })), false);
+  assert.equal(isFocusEligible(target({ matches: (selector: string) => selector === '[aria-disabled="true"]' })), false);
   assert.equal(isFocusEligible(target({ closest: (selector: string) => selector.includes('[inert]') ? {} : null })), false);
   assert.equal(isFocusEligible(target({ closest: (selector: string) => selector.includes('[aria-hidden="true"]') ? {} : null })), false);
   assert.equal(isFocusEligible(target({ ownerDocument: { defaultView: { getComputedStyle: () => ({ display: 'none', visibility: 'visible' }) } } })), false);

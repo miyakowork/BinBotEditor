@@ -58,7 +58,7 @@ function clickableElementOffenders(source, file = 'fixture.tsx') {
     const exceptionName = tag.match(/\bdata-focus-policy-exception="([a-z][a-z0-9]+(?:-[a-z0-9]{2,})+)"/)?.[1];
     const policyComment = precedingLine.match(/^\{\/\* focus-policy: ([a-z][a-z0-9-]+) - (\S(?:.*\S)?) \*\/\}$/);
     const namedException = exceptionName !== undefined && policyComment?.[1] === exceptionName;
-    return semanticRole || keyboardBehavior || namedException ? [] : [`${file}:${lineNumberAt(source, match.index)}`];
+    return (semanticRole && keyboardBehavior) || namedException ? [] : [`${file}:${lineNumberAt(source, match.index)}`];
   });
 }
 
@@ -91,8 +91,12 @@ test('editor focus enumeration rejects alternate identifiers without approved co
 test('clickable divs and spans require semantic keyboard behavior or a named exception', () => {
   assert.deepEqual(clickableElementOffenders('<div onClick={() => act()} />'), ['fixture.tsx:1']);
   assert.deepEqual(clickableElementOffenders('<span\n onPointerDown={act}\n/>'), ['fixture.tsx:1']);
-  assert.deepEqual(clickableElementOffenders('<div role="tab" tabIndex={0} onClick={act} />'), []);
-  assert.deepEqual(clickableElementOffenders('<div tabIndex={0} onKeyDown={keys} onClick={act} />'), []);
+  assert.deepEqual(clickableElementOffenders('<div role="button" onClick={act} />'), ['fixture.tsx:1']);
+  assert.deepEqual(clickableElementOffenders('<div role="tab" onClick={act} />'), ['fixture.tsx:1']);
+  assert.deepEqual(clickableElementOffenders('<div role="tab" tabIndex={0} onClick={act} />'), ['fixture.tsx:1']);
+  assert.deepEqual(clickableElementOffenders('<div tabIndex={0} onKeyDown={keys} onClick={act} />'), ['fixture.tsx:1']);
+  assert.deepEqual(clickableElementOffenders('<div role="button" tabIndex={0} onKeyDown={keys} onClick={act} />'), []);
+  assert.deepEqual(clickableElementOffenders('<div role="tab" tabIndex={0} onKeyDown={keys} onClick={act} />'), []);
   assert.deepEqual(clickableElementOffenders('<div data-focus-policy-exception="modal-backdrop-dismiss" onPointerDown={act} />'), ['fixture.tsx:1']);
   assert.deepEqual(clickableElementOffenders('{/* focus-policy: modal-backdrop-dismiss - only the backdrop itself dismisses */}\n<div data-focus-policy-exception="modal-backdrop-dismiss" onPointerDown={act} />'), []);
 });

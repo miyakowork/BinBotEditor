@@ -97,7 +97,6 @@ function DeletePathDialog({
           <FocusSafeButton
             type="submit"
             disabled={deleting}
-            onClick={onConfirm}
             className="rounded-md bg-red-600 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
           >
             {deleting ? '正在删除…' : '永久删除'}
