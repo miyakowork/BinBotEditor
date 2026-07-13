@@ -68,20 +68,33 @@ mod secret_tests {
     }
 
     impl CapturingProvider {
-        fn deepseek() -> Self {
+        fn new(id: &str, name: &str, model_id: &str, model_name: &str) -> Self {
             Self {
                 descriptor: AiProviderDescriptor {
-                    id: "deepseek".into(),
-                    name: "DeepSeek".into(),
-                    default_model_id: "deepseek-v4-flash".into(),
+                    id: id.into(),
+                    name: name.into(),
+                    default_model_id: model_id.into(),
                     models: vec![AiModelDescriptor {
-                        id: "deepseek-v4-flash".into(),
-                        name: "DeepSeek V4 Flash".into(),
+                        id: model_id.into(),
+                        name: model_name.into(),
                     }],
                 },
                 api_key: Mutex::new(None),
                 calls: AtomicUsize::new(0),
             }
+        }
+
+        fn deepseek() -> Self {
+            Self::new(
+                "deepseek",
+                "DeepSeek",
+                "deepseek-v4-flash",
+                "DeepSeek V4 Flash",
+            )
+        }
+
+        fn qwen() -> Self {
+            Self::new("qwen", "Qwen", "qwen3.6-flash", "Qwen 3.6 Flash")
         }
     }
 
@@ -101,7 +114,7 @@ mod secret_tests {
             *self.api_key.lock().unwrap() = Some(api_key.to_owned());
             Ok(AiResponse {
                 content: "ok".into(),
-                provider_id: "deepseek".into(),
+                provider_id: self.descriptor.id.clone(),
                 model_id: model_id.into(),
                 usage: None,
             })
@@ -224,11 +237,14 @@ mod secret_tests {
     fn rejects_a_cross_provider_model_before_secret_lookup() {
         let store = Arc::new(FakeSecretStore::default());
         store.set("deepseek", "stored-fixture").unwrap();
-        let provider = Arc::new(CapturingProvider::deepseek());
+        let deepseek = Arc::new(CapturingProvider::deepseek());
+        let qwen = Arc::new(CapturingProvider::qwen());
         let service = AiService::builder()
-            .register(provider.clone())
+            .register(deepseek.clone())
+            .register(qwen.clone())
             .build()
             .unwrap();
+        assert!(service.ensure_model("qwen", "qwen3.6-flash").is_ok());
         let state = AiState::new(service, store.clone());
 
         let error =
@@ -237,7 +253,8 @@ mod secret_tests {
 
         assert_eq!(error.code, AiErrorCode::ModelNotFound);
         assert_eq!(store.get_calls.load(Ordering::SeqCst), 0);
-        assert_eq!(provider.calls.load(Ordering::SeqCst), 0);
+        assert_eq!(deepseek.calls.load(Ordering::SeqCst), 0);
+        assert_eq!(qwen.calls.load(Ordering::SeqCst), 0);
     }
 
     #[test]
