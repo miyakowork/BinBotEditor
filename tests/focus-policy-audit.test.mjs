@@ -17,19 +17,69 @@ function lineNumberAt(source, offset) {
   return source.slice(0, offset).split('\n').length;
 }
 
+function rawButtonOffenders(source, file = 'fixture.tsx') {
+  return [...source.matchAll(/<button\b[^>]*>/gs)].flatMap((match) => {
+    const openingTag = match[0];
+    const precedingLine = source.slice(0, match.index).split('\n').at(-2)?.trim() ?? '';
+    const exceptionName = openingTag.match(/\bdata-focus-policy-exception="([^"]*)"/)?.[1];
+    const policyComment = precedingLine.match(
+      /^\{\/\* focus-policy: ([a-z][a-z0-9]*(?:-[a-z0-9]+)+) - (\S(?:.*\S)?) \*\/\}$/,
+    );
+    const genericNames = new Set(['focus-exception', 'policy-exception', 'raw-control']);
+    const hasNarrowException = exceptionName !== undefined
+      && /^[a-z][a-z0-9]+(?:-[a-z0-9]{2,})+$/.test(exceptionName)
+      && !genericNames.has(exceptionName)
+      && policyComment?.[1] === exceptionName
+      && policyComment[2].length > 0;
+    return hasNarrowException ? [] : [`${file}:${lineNumberAt(source, match.index)}`];
+  });
+}
+
+function editorFocusOffenders(source, approvedScopes, file = 'fixture.tsx') {
+  const lines = source.split('\n');
+  const offenders = [];
+  // Enumerate every focus call conservatively, including bracket-derived receivers.
+  for (const match of source.matchAll(/\.focus\s*\(\s*\)/g)) {
+    const lineNumber = lineNumberAt(source, match.index);
+    const precedingLine = lines[lineNumber - 2]?.trim() ?? '';
+    const policyPath = precedingLine.match(/^\/\/ focus-policy: ([a-z-]+)\b/)?.[1];
+    const approvedScope = approvedScopes.find(({ start, end }) => start <= match.index && match.index < end);
+    if (!approvedScope || policyPath !== approvedScope.policyPath) offenders.push(`${file}:${lineNumber}`);
+  }
+  return offenders;
+}
+
+test('raw-control exceptions require a meaningful matching identifier and reason', () => {
+  const invalidFixtures = new Map([
+    ['empty identifier', '{/* focus-policy: drag-handle - drag control */}\n<button data-focus-policy-exception="" />'],
+    ['one-character identifier', '{/* focus-policy: a - drag control */}\n<button data-focus-policy-exception="a" />'],
+    ['generic identifier', '{/* focus-policy: focus-exception - drag control */}\n<button data-focus-policy-exception="focus-exception" />'],
+    ['mismatched identifier', '{/* focus-policy: drag-handle - drag control */}\n<button data-focus-policy-exception="range-input" />'],
+    ['missing reason', '{/* focus-policy: drag-handle */}\n<button data-focus-policy-exception="drag-handle" />'],
+    ['empty reason', '{/* focus-policy: drag-handle - */}\n<button data-focus-policy-exception="drag-handle" />'],
+    ['missing comment', '<button data-focus-policy-exception="drag-handle" />'],
+  ]);
+  for (const [name, fixture] of invalidFixtures) {
+    assert.equal(rawButtonOffenders(fixture).length, 1, name);
+  }
+
+  const valid = '{/* focus-policy: drag-handle - pointer movement owns activation */}\n<button data-focus-policy-exception="drag-handle" />';
+  assert.deepEqual(rawButtonOffenders(valid), []);
+});
+
+test('editor focus enumeration rejects alternate identifiers without approved comments', () => {
+  for (const call of ['editorView.focus()', 'editor.focus()', "viewRef['current'].focus()"]) {
+    const source = `const fixture = () => {\n  ${call};\n};`;
+    const scopes = [{ start: 0, end: source.length, policyPath: 'editor-pointer-capture' }];
+    assert.deepEqual(editorFocusOffenders(source, scopes), ['fixture.tsx:2']);
+  }
+});
+
 test('ordinary component buttons use focus-safe primitives or line-level exceptions', () => {
   const offenders = componentFiles().flatMap((file) => {
     if (file.endsWith('/ui/FocusSafeButton.tsx')) return [];
     const source = readFileSync(file, 'utf8');
-    return [...source.matchAll(/<button\b[^>]*>/gs)].flatMap((match) => {
-      const openingTag = match[0];
-      const precedingLine = source.slice(0, match.index).split('\n').at(-2)?.trim() ?? '';
-      const hasNarrowException = /\bdata-focus-policy-exception="[a-z-]+"/.test(openingTag)
-        && precedingLine.includes('focus-policy:');
-      return hasNarrowException
-        ? []
-        : [`${relative('.', file)}:${lineNumberAt(source, match.index)}`];
-    });
+    return rawButtonOffenders(source, relative('.', file));
   });
 
   assert.deepEqual(offenders, []);
@@ -38,7 +88,6 @@ test('ordinary component buttons use focus-safe primitives or line-level excepti
 test('direct EditorView focusing stays on named approved focus-policy paths', () => {
   const file = 'src/components/Editor.tsx';
   const source = readFileSync(file, 'utf8');
-  const lines = source.split('\n');
   const scope = (name, startMarker, endMarker, policyPath) => {
     const start = source.indexOf(startMarker);
     const end = source.indexOf(endMarker, start);
@@ -57,17 +106,7 @@ test('direct EditorView focusing stays on named approved focus-policy paths', ()
     scope('handlePaste', 'const handlePaste =', '\n  };', 'transform-cursor-restoration'),
     scope('handleFormat', 'const handleFormat =', '\n  };', 'transform-cursor-restoration'),
   ];
-  const offenders = [];
-
-  for (const match of source.matchAll(/\b(?:view|current)\.focus\(\)/g)) {
-    const lineNumber = lineNumberAt(source, match.index);
-    const precedingLine = lines[lineNumber - 2]?.trim() ?? '';
-    const policyPath = precedingLine.match(/^\/\/ focus-policy: ([a-z-]+)\b/)?.[1];
-    const approvedScope = approvedScopes.find(({ start, end }) => start <= match.index && match.index < end);
-    if (!approvedScope || policyPath !== approvedScope.policyPath) {
-      offenders.push(`${file}:${lineNumber}`);
-    }
-  }
+  const offenders = editorFocusOffenders(source, approvedScopes, file);
 
   assert.deepEqual(offenders, []);
 });
