@@ -1,5 +1,21 @@
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AiModelDescriptor {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AiProviderDescriptor {
+    pub id: String,
+    pub name: String,
+    pub default_model_id: String,
+    pub models: Vec<AiModelDescriptor>,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum AiCapability {
@@ -49,6 +65,7 @@ pub(crate) enum AiErrorCode {
     ServiceUnavailable,
     InvalidResponse,
     ProviderNotFound,
+    ModelNotFound,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]

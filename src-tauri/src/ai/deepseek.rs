@@ -6,11 +6,14 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::provider::AiProvider;
-use super::types::{AiError, AiErrorCode, AiRequest, AiResponse, AiResponseFormat, AiUsage};
+use super::types::{
+    AiError, AiErrorCode, AiModelDescriptor, AiProviderDescriptor, AiRequest, AiResponse,
+    AiResponseFormat, AiUsage,
+};
 
 pub(crate) const DEEPSEEK_PROVIDER_ID: &str = "deepseek";
 const DEEPSEEK_CONFIG: DeepSeekConfig = DeepSeekConfig {
-    provider_id: "deepseek",
+    provider_id: DEEPSEEK_PROVIDER_ID,
     base_url: "https://api.deepseek.com",
     model_id: "deepseek-v4-flash",
     timeout: Duration::from_secs(15),
@@ -90,12 +93,14 @@ fn map_transport_error(error: reqwest::Error) -> AiError {
 
 pub(crate) struct DeepSeekProvider {
     transport: Arc<dyn HttpTransport + Send + Sync>,
+    descriptor: AiProviderDescriptor,
 }
 
 impl DeepSeekProvider {
     pub(crate) fn new() -> Result<Self, AiError> {
         Ok(Self {
             transport: Arc::new(ReqwestTransport::new()?),
+            descriptor: descriptor(),
         })
     }
 
@@ -104,7 +109,22 @@ impl DeepSeekProvider {
     where
         T: HttpTransport + Send + Sync + 'static,
     {
-        Self { transport }
+        Self {
+            transport,
+            descriptor: descriptor(),
+        }
+    }
+}
+
+fn descriptor() -> AiProviderDescriptor {
+    AiProviderDescriptor {
+        id: DEEPSEEK_CONFIG.provider_id.into(),
+        name: "DeepSeek".into(),
+        default_model_id: DEEPSEEK_CONFIG.model_id.into(),
+        models: vec![AiModelDescriptor {
+            id: DEEPSEEK_CONFIG.model_id.into(),
+            name: "DeepSeek V4 Flash".into(),
+        }],
     }
 }
 
@@ -142,7 +162,16 @@ struct DeepSeekErrorBody {
 
 #[async_trait]
 impl AiProvider for DeepSeekProvider {
-    async fn complete(&self, request: &AiRequest, api_key: &str) -> Result<AiResponse, AiError> {
+    fn descriptor(&self) -> &AiProviderDescriptor {
+        &self.descriptor
+    }
+
+    async fn complete(
+        &self,
+        model_id: &str,
+        request: &AiRequest,
+        api_key: &str,
+    ) -> Result<AiResponse, AiError> {
         let response_format = match request.response_format {
             AiResponseFormat::JsonObject => "json_object",
         };
@@ -152,7 +181,7 @@ impl AiProvider for DeepSeekProvider {
                 url: format!("{}/chat/completions", DEEPSEEK_CONFIG.base_url),
                 bearer_token: api_key.to_owned(),
                 json: json!({
-                    "model": DEEPSEEK_CONFIG.model_id,
+                    "model": model_id,
                     "messages": [
                         { "role": "system", "content": request.system_prompt },
                         { "role": "user", "content": request.user_content }
@@ -190,7 +219,7 @@ impl AiProvider for DeepSeekProvider {
         Ok(AiResponse {
             content,
             provider_id: DEEPSEEK_CONFIG.provider_id.into(),
-            model_id: DEEPSEEK_CONFIG.model_id.into(),
+            model_id: model_id.into(),
             usage: parsed.usage.map(|usage| AiUsage {
                 input_tokens: usage.prompt_tokens,
                 output_tokens: usage.completion_tokens,
@@ -227,7 +256,7 @@ mod tests {
 
     use async_trait::async_trait;
 
-    use super::{DeepSeekProvider, HttpRequest, HttpResponse, HttpTransport};
+    use super::{DeepSeekProvider, HttpRequest, HttpResponse, HttpTransport, DEEPSEEK_CONFIG};
     use crate::ai::provider::AiProvider;
     use crate::ai::types::{AiCapability, AiError, AiErrorCode, AiRequest, AiResponseFormat};
 
@@ -241,7 +270,10 @@ mod tests {
     #[async_trait]
     impl HttpTransport for TimeoutTransport {
         async fn post_json(&self, _request: HttpRequest) -> Result<HttpResponse, AiError> {
-            Err(AiError::new(AiErrorCode::Timeout, "The AI request timed out"))
+            Err(AiError::new(
+                AiErrorCode::Timeout,
+                "The AI request timed out",
+            ))
         }
     }
 
@@ -278,7 +310,11 @@ mod tests {
             captured: Mutex::new(None),
         });
         let provider = DeepSeekProvider::with_transport(transport.clone());
-        let result = tauri::async_runtime::block_on(provider.complete(&request(), "secret"));
+        let result = tauri::async_runtime::block_on(provider.complete(
+            DEEPSEEK_CONFIG.model_id,
+            &request(),
+            "secret",
+        ));
         (result, transport)
     }
 
@@ -322,7 +358,10 @@ mod tests {
 
     #[test]
     fn maps_authentication_failure_without_leaking_the_body() {
-        let (result, _) = complete(401, r#"{"error":{"message":"raw-response-marker sentinel-account-service-api-key-diagnostic Authorization: Bearer request-body-marker"}}"#);
+        let (result, _) = complete(
+            401,
+            r#"{"error":{"message":"raw-response-marker sentinel-account-service-api-key-diagnostic Authorization: Bearer request-body-marker"}}"#,
+        );
         let error = result.unwrap_err();
         assert_eq!(error.code, AiErrorCode::AuthenticationFailed);
         assert_error_is_redacted(&error);
@@ -330,7 +369,10 @@ mod tests {
 
     #[test]
     fn maps_rate_limiting() {
-        let (result, _) = complete(429, r#"{"error":{"message":"raw-response-marker sentinel-account-service-api-key-diagnostic"}}"#);
+        let (result, _) = complete(
+            429,
+            r#"{"error":{"message":"raw-response-marker sentinel-account-service-api-key-diagnostic"}}"#,
+        );
         let error = result.unwrap_err();
         assert_eq!(error.code, AiErrorCode::RateLimited);
         assert_error_is_redacted(&error);
@@ -355,7 +397,10 @@ mod tests {
 
     #[test]
     fn rejects_malformed_json() {
-        let (result, _) = complete(200, "raw-response-marker sentinel-account-service-api-key-diagnostic not-json");
+        let (result, _) = complete(
+            200,
+            "raw-response-marker sentinel-account-service-api-key-diagnostic not-json",
+        );
         let error = result.unwrap_err();
         assert_eq!(error.code, AiErrorCode::InvalidResponse);
         assert_error_is_redacted(&error);
@@ -365,6 +410,7 @@ mod tests {
     fn maps_timeout_without_leaking_request_credentials_or_content() {
         let provider = DeepSeekProvider::with_transport(Arc::new(TimeoutTransport));
         let error = tauri::async_runtime::block_on(provider.complete(
+            DEEPSEEK_CONFIG.model_id,
             &AiRequest {
                 user_content: "request-body-marker".into(),
                 ..request()

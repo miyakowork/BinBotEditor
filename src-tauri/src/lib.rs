@@ -157,6 +157,7 @@ pub fn run() {
             ai::secrets::ai_secret_set,
             ai::secrets::ai_secret_delete,
             ai::secrets::ai_secret_is_configured,
+            ai::secrets::ai_provider_catalog,
             ai::secrets::ai_provider_validate,
             ai::secrets::ai_complete,
             apply_shortcuts,
