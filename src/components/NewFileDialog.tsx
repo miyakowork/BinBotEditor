@@ -12,6 +12,8 @@ interface NewFileDialogProps {
   onCancel: () => void;
   /** 新文件的默认存放目录（已打开的文件夹，或设置中的默认工作目录） */
   defaultDir?: string | null;
+  initialBaseName?: string;
+  initialLanguage?: string;
 }
 
 /** 根据语言 id 获取默认扩展名（取 extensions 数组第一项，plaintext 无扩展名） */
@@ -21,9 +23,15 @@ function getDefaultExt(langId: string): string {
   return lang?.extensions[0] || '';
 }
 
-function NewFileDialog({ onConfirm, onCancel, defaultDir = null }: NewFileDialogProps) {
-  const [baseName, setBaseName] = useState('untitled');
-  const [selectedLang, setSelectedLang] = useState('markdown');
+function NewFileDialog({
+  onConfirm,
+  onCancel,
+  defaultDir = null,
+  initialBaseName = 'untitled',
+  initialLanguage = 'markdown',
+}: NewFileDialogProps) {
+  const [baseName, setBaseName] = useState(initialBaseName);
+  const [selectedLang, setSelectedLang] = useState(initialLanguage);
   const [searchTerm, setSearchTerm] = useState('');
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [targetDir, setTargetDir] = useState<string | null>(defaultDir);

@@ -32,3 +32,12 @@ test('new-file backdrop applies the shared gaussian blur treatment', () => {
     /className="fixed inset-0[^\"]*\bbackdrop-blur-sm\b[^\"]*"/,
   );
 });
+
+test('new-file dialog accepts initial filename and language while preserving defaults', () => {
+  assert.match(source, /initialBaseName\?: string/);
+  assert.match(source, /initialLanguage\?: string/);
+  assert.match(source, /initialBaseName = 'untitled'/);
+  assert.match(source, /initialLanguage = 'markdown'/);
+  assert.match(source, /useState\(initialBaseName\)/);
+  assert.match(source, /useState\(initialLanguage\)/);
+});

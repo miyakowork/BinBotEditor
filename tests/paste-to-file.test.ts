@@ -82,14 +82,36 @@ test('allows paste-to-file handling for non-editable or missing targets', () => 
   assert.equal(isEditablePasteTarget(null), false);
 });
 
-test('App handles supported plain-text paste through the native save flow', () => {
+test('App routes supported plain-text paste through the shared new-file dialog', () => {
+  const pasteHandler = appSource.match(
+    /const handlePaste = async[\s\S]*?window\.addEventListener\('paste', handlePaste\)/,
+  )?.[0] ?? '';
+
   assert.match(appSource, /detectPastedFile/);
   assert.match(appSource, /isEditablePasteTarget/);
   assert.match(appSource, /window\.addEventListener\('paste',\s*handlePaste\)/);
   assert.match(appSource, /window\.removeEventListener\('paste',\s*handlePaste\)/);
   assert.match(appSource, /event\.clipboardData\?\.getData\('text\/plain'\)/);
-  assert.match(appSource, /pickFileToSave\(detected\.defaultName\)/);
-  assert.match(appSource, /pathMutationCoordinator\.write\(path,\s*text,\s*saveFile\)/);
-  assert.match(appSource, /openFile\(path\)/);
-  assert.match(appSource, /addTab\(fileData\)/);
+  assert.doesNotMatch(pasteHandler, /pickFileToSave/);
+  assert.match(
+    pasteHandler,
+    /setPendingPastedFile\(\{ content: text, language: detected\.language \}\)/,
+  );
+  assert.match(pasteHandler, /setNewFileOpen\(true\)/);
+  assert.match(appSource, /initialBaseName="untitled"/);
+  assert.match(appSource, /initialLanguage=\{pendingPastedFile\?\.language \?\? 'markdown'\}/);
+});
+
+test('App consumes or clears pending pasted content across dialog outcomes', () => {
+  assert.match(appSource, /const content = pendingPastedFile\?\.content \?\? ''/);
+  assert.match(appSource, /createFile\(currentPath, content\)/);
+  assert.match(appSource, /addTab\(\{ name, path: null, content, language \}\)/);
+  assert.match(
+    appSource,
+    /const handleNewFileCancel = \(\) => \{[\s\S]*?setPendingPastedFile\(null\)/,
+  );
+  assert.match(
+    appSource,
+    /const handleNewFile = async \(\) => \{[\s\S]*?setPendingPastedFile\(null\)/,
+  );
 });
