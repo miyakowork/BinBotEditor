@@ -75,3 +75,7 @@ test('all app-owned version metadata is synchronized', () => {
     new RegExp(`<key>CFBundleVersion</key>\\s*<string>${APP_VERSION}</string>`),
   );
 });
+
+test('macOS release bundles use a complete ad-hoc signature without a certificate', () => {
+  assert.equal(tauriConfig.bundle.macOS.signingIdentity, '-');
+});
