@@ -6,6 +6,20 @@ import test from 'node:test';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+test('splash keeps its configured logical size across display scale factors', () => {
+  const source = readFileSync(resolve(repoRoot, 'src-tauri/src/lib.rs'), 'utf8');
+  const pluginStart = source.indexOf('tauri_plugin_window_state::Builder::new()');
+  const pluginEnd = source.indexOf('.build(),', pluginStart);
+  const pluginBuilder = source.slice(pluginStart, pluginEnd);
+
+  assert.ok(pluginStart >= 0, 'window-state plugin must be configured');
+  assert.match(
+    pluginBuilder,
+    /\.with_denylist\(&\["splash"\]\)/,
+    'splash must not restore physical dimensions saved under another display scale factor',
+  );
+});
+
 test('main window restores a valid saved position and otherwise starts centered', () => {
   const source = readFileSync(resolve(repoRoot, 'src-tauri/src/lib.rs'), 'utf8');
   const flagsStart = source.indexOf('.with_state_flags(');

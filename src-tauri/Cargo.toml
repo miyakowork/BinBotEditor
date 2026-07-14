@@ -1,6 +1,6 @@
 [package]
 name = "binbot-editor"
-version = "0.1.0-beta"
+version = "0.1.0-beta.1"
 description = "BinBot Editor - A modern code editor"
 authors = ["Binbot"]
 license = "MIT"

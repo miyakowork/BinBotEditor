@@ -52,11 +52,14 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(
-            // Let the window-state plugin restore the last valid position, but
-            // keep visibility under the "app-ready" flow below to avoid the
+            // Restore only persistent application windows. Splash dimensions
+            // are fixed logical pixels; restoring their saved physical pixels
+            // on a display with a different scale factor clips the layout.
+            // Keep visibility under the "app-ready" flow below to avoid the
             // transparent shell flash from restoring visible=true too early.
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
+                .with_denylist(&["splash"])
                 .build(),
         )
         .setup(|app| {
