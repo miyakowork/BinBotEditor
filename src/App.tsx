@@ -16,6 +16,7 @@ import {
   pickFileToSave,
   openFile,
   saveFile,
+  createFile,
   pickFolder,
   listDirectory,
   ensureDefaultFolder,
@@ -36,6 +37,8 @@ import FileTree from './components/FileTree';
 import Settings from './components/Settings';
 import GlobalSearch from './components/GlobalSearch';
 import DefaultFolderDialog from './components/DefaultFolderDialog';
+import NewFileDialog from './components/NewFileDialog';
+import SaveChangesDialog from './components/SaveChangesDialog';
 import MarkdownOutline from './components/MarkdownOutline';
 
 // Module-level guard so the one-time startup sequence is not run twice under
@@ -144,6 +147,24 @@ function App() {
 
   // 默认工作目录引导弹窗（首次启动且未设置默认目录时显示）
   const [defaultFolderGuideOpen, setDefaultFolderGuideOpen] = useState(false);
+
+  // 无路径标签首次保存时，使用应用内的新建文件弹窗选择名称、语言与目录。
+  const [pendingNewFileSave, setPendingNewFileSave] = useState<{
+    tabId: string;
+    defaultDir: string | null;
+    closeAfterSave?: boolean;
+  } | null>(null);
+  const pendingNewFileSaveTab = pendingNewFileSave
+    ? tabs.find((tab) => tab.id === pendingNewFileSave.tabId && !tab.path)
+    : undefined;
+
+  // 所有标签关闭入口共享同一确认队列，避免批量关闭绕过未保存提示。
+  const [pendingCloseTabIds, setPendingCloseTabIds] = useState<string[]>([]);
+  const [savingClosingTab, setSavingClosingTab] = useState(false);
+  const [closeSaveError, setCloseSaveError] = useState<string | null>(null);
+  const pendingCloseTab = pendingCloseTabIds.length > 0
+    ? tabs.find((tab) => tab.id === pendingCloseTabIds[0])
+    : undefined;
 
   // ---- File drop state ----
   const [isDragging, setIsDragging] = useState(false);
@@ -479,6 +500,58 @@ function App() {
     setDefaultFolderGuideOpen(false);
   };
 
+  const completePendingTabClose = (tabId: string) => {
+    const remainingIds = pendingCloseTabIds.filter((id) => id !== tabId);
+    closeTab(tabId);
+    setPendingCloseTabIds(remainingIds);
+    setSavingClosingTab(false);
+    setCloseSaveError(null);
+    if (remainingIds[0] && useEditorStore.getState().tabs.some((tab) => tab.id === remainingIds[0])) {
+      useEditorStore.getState().setActiveTab(remainingIds[0]);
+    }
+  };
+
+  const requestCloseTabs = (tabIds: string[]) => {
+    const uniqueIds = [...new Set(tabIds)];
+    const requestedTabs = useEditorStore.getState().tabs.filter((tab) => uniqueIds.includes(tab.id));
+    const tabsNeedingConfirmation = requestedTabs.filter((tab) => {
+      const requiresConfirmation = !tab.path || tab.isDirty;
+      return requiresConfirmation;
+    });
+
+    requestedTabs
+      .filter((tab) => tab.path && !tab.isDirty)
+      .forEach((tab) => closeTab(tab.id));
+
+    const confirmationIds = tabsNeedingConfirmation.map((tab) => tab.id);
+    setPendingCloseTabIds(confirmationIds);
+    setCloseSaveError(null);
+    if (confirmationIds[0]) useEditorStore.getState().setActiveTab(confirmationIds[0]);
+  };
+
+  const handleSaveBeforeClose = async () => {
+    const tab = pendingCloseTab;
+    if (!tab || savingClosingTab) return;
+    setSavingClosingTab(true);
+    setCloseSaveError(null);
+
+    try {
+      if (!tab.path) {
+        const defaultDir = useEditorStore.getState().folderPath ?? await prepareDefaultFolder();
+        setPendingNewFileSave({ tabId: tab.id, defaultDir, closeAfterSave: true });
+        return;
+      }
+
+      await pathMutationCoordinator.write(tab.path, tab.content, saveFile);
+      markSaved(tab.id);
+      completePendingTabClose(tab.id);
+    } catch (error) {
+      setCloseSaveError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSavingClosingTab(false);
+    }
+  };
+
   const handleSaveFile = async () => {
     const tab = useEditorStore.getState().getActiveTab();
     if (!tab) return;
@@ -493,7 +566,52 @@ function App() {
         language: tab.language,
       });
     } else {
-      await handleSaveAs();
+      const defaultDir = useEditorStore.getState().folderPath ?? await prepareDefaultFolder();
+      setPendingNewFileSave({ tabId: tab.id, defaultDir });
+    }
+  };
+
+  const handleNewFileSaveConfirm = async (
+    name: string,
+    language: string,
+    dir: string | null,
+  ) => {
+    if (!pendingNewFileSave || !dir) return;
+    const tab = useEditorStore.getState().tabs.find(
+      (candidate) => candidate.id === pendingNewFileSave.tabId && !candidate.path,
+    );
+    if (!tab) {
+      setPendingNewFileSave(null);
+      return;
+    }
+
+    const path = `${dir.replace(/[\\/]$/, '')}/${name}`;
+    try {
+      await pathMutationCoordinator.create(path, (currentPath) => createFile(currentPath, tab.content));
+      markSaved(tab.id, path);
+      const closeAfterSave = pendingNewFileSave.closeAfterSave === true;
+      setPendingNewFileSave(null);
+      if (closeAfterSave) completePendingTabClose(tab.id);
+
+      const openedFolder = useEditorStore.getState().folderPath;
+      if (openedFolder && (path === openedFolder || path.startsWith(`${openedFolder.replace(/[\\/]$/, '')}/`))) {
+        try {
+          const tree = await listDirectory(openedFolder, showHidden);
+          refreshFolderTree(tree);
+        } catch (refreshError) {
+          console.error('Saved new file but failed to refresh folder tree:', refreshError);
+        }
+      }
+
+      void autoFilenameCoordinator.current?.afterSuccessfulSave({
+        tabId: tab.id,
+        path,
+        name,
+        content: tab.content,
+        language,
+      });
+    } catch (err) {
+      console.error('Failed to save new file:', err);
     }
   };
 
@@ -513,11 +631,6 @@ function App() {
     });
   };
 
-  const handleCloseTab = () => {
-    const activeId = useEditorStore.getState().activeTabId;
-    if (activeId) closeTab(activeId);
-  };
-
   // ---- Register Tauri menu event listeners ----
   useEffect(() => {
     const unlistenFns: Array<() => void> = [];
@@ -528,7 +641,10 @@ function App() {
       unlistenFns.push(await listen('menu-open-folder', () => handleOpenFolder()));
       unlistenFns.push(await listen('menu-save-file', () => handleSaveFile()));
       unlistenFns.push(await listen('menu-save-as', () => handleSaveAs()));
-      unlistenFns.push(await listen('menu-close-tab', () => handleCloseTab()));
+      unlistenFns.push(await listen('menu-close-tab', () => {
+        const activeId = useEditorStore.getState().activeTabId;
+        if (activeId) requestCloseTabs([activeId]);
+      }));
       unlistenFns.push(await listen('menu-find-in-files', () => openGlobalSearch()));
       unlistenFns.push(await listen('menu-toggle-theme', () => toggleThemeAnimated()));
       unlistenFns.push(
@@ -583,6 +699,34 @@ function App() {
         />
       )}
 
+      {/* 无路径文件首次保存：复用应用内的新建文件弹窗。 */}
+      {pendingNewFileSave && pendingNewFileSaveTab && (
+        <NewFileDialog
+          key={pendingNewFileSaveTab.id}
+          initialBaseName={pendingNewFileSaveTab.name.replace(/\.[^.]+$/, '')}
+          initialLanguage={pendingNewFileSaveTab.language}
+          defaultDir={pendingNewFileSave.defaultDir}
+          onConfirm={handleNewFileSaveConfirm}
+          onCancel={() => setPendingNewFileSave(null)}
+        />
+      )}
+
+      {pendingCloseTab && !pendingNewFileSave && (
+        <SaveChangesDialog
+          name={pendingCloseTab.name}
+          saving={savingClosingTab}
+          error={closeSaveError}
+          onSave={handleSaveBeforeClose}
+          onDiscard={() => completePendingTabClose(pendingCloseTab.id)}
+          onCancel={() => {
+            if (!savingClosingTab) {
+              setPendingCloseTabIds([]);
+              setCloseSaveError(null);
+            }
+          }}
+        />
+      )}
+
       {/* 顶部工具栏 */}
       <Toolbar
         onOpenFolder={handleOpenFolder}
@@ -619,7 +763,7 @@ function App() {
         {/* 主编辑区 */}
         <div className="flex-1 min-w-0 flex flex-col relative">
           {/* 有打开文件时才显示标签栏（加号跟在标签之后） */}
-          {tabs.length > 0 && <TabBar onNewFile={handleNewFile} onCloseTab={closeTab} />}
+          {tabs.length > 0 && <TabBar onNewFile={handleNewFile} onCloseTabs={requestCloseTabs} />}
 
           <div
             key={tabs.length > 0 ? 'editor' : 'welcome'}

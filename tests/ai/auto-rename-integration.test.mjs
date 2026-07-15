@@ -38,9 +38,11 @@ test('Save As derives a Windows basename that can trigger automatic naming', () 
   assert.match(body, /path\.split\(\/\[\\\\\/\]\//);
 });
 
-test('App routes Save and Save As writes through the shared disk mutation singleton', () => {
+test('App routes existing writes and first-time creation through the shared disk mutation singleton', () => {
   assert.match(appSource, /await pathMutationCoordinator\.write\(tab\.path, tab\.content, saveFile\)/);
   assert.match(appSource, /await pathMutationCoordinator\.write\(path, tab\.content, saveFile\)/);
-  assert.doesNotMatch(appSource, /pathMutationCoordinator\.create\(/);
-  assert.doesNotMatch(appSource, /createFile\(/);
+  assert.match(
+    appSource,
+    /await pathMutationCoordinator\.create\(path, \(currentPath\) => createFile\(currentPath, tab\.content\)\)/,
+  );
 });

@@ -1,4 +1,4 @@
-export type PastedFileLanguage = 'java' | 'javascript' | 'json' | 'markdown';
+export type PastedFileLanguage = 'java' | 'javascript' | 'json' | 'markdown' | 'shell';
 
 export interface PastedFileType {
   language: PastedFileLanguage;
@@ -10,7 +10,15 @@ const PASTED_FILE_TYPES: Record<PastedFileLanguage, PastedFileType> = {
   javascript: { language: 'javascript', defaultName: 'untitled.js' },
   json: { language: 'json', defaultName: 'untitled.json' },
   markdown: { language: 'markdown', defaultName: 'untitled.md' },
+  shell: { language: 'shell', defaultName: 'untitled.sh' },
 };
+
+function isCurlCommand(text: string): boolean {
+  const command = text.replace(/\\\r?\n/g, ' ').trim();
+  if (!/^(?:\$\s*)?curl(?:\.exe)?\s+/i.test(command)) return false;
+
+  return /(?:https?:\/\/[^\s'"\\]+|localhost(?::\d+)?(?:\/[^\s'"\\]*)?)/i.test(command);
+}
 
 function isJsonDocument(text: string): boolean {
   if (!text.startsWith('{') && !text.startsWith('[')) return false;
@@ -58,6 +66,7 @@ export function detectPastedFile(rawText: string): PastedFileType | null {
   const text = rawText.trim();
   if (!text) return null;
   if (isJsonDocument(text)) return PASTED_FILE_TYPES.json;
+  if (isCurlCommand(text)) return PASTED_FILE_TYPES.shell;
 
   const java = javaScore(text);
   const javascript = javascriptScore(text);

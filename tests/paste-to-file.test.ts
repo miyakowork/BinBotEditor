@@ -49,6 +49,34 @@ test('detects structured Markdown', () => {
   );
 });
 
+test('detects complete cURL commands as Shell source', () => {
+  assert.deepEqual(
+    detectPastedFile("curl -X POST 'https://api.example.com/users' -H 'Content-Type: application/json' -d '{\"name\":\"Ada\"}'"),
+    { language: 'shell', defaultName: 'untitled.sh' },
+  );
+  assert.deepEqual(
+    detectPastedFile(String.raw`$ curl --request PUT \
+  --url 'http://localhost:8080/items/1' \
+  --header 'Accept: application/json'`),
+    { language: 'shell', defaultName: 'untitled.sh' },
+  );
+  assert.deepEqual(
+    detectPastedFile('curl.exe https://example.com/health'),
+    { language: 'shell', defaultName: 'untitled.sh' },
+  );
+});
+
+test('does not treat curl prose or an incomplete executable name as a command', () => {
+  for (const text of [
+    'curl',
+    'curl is a command-line HTTP client.',
+    'Run curl https://example.com to test the endpoint.',
+    'curling is not a cURL command https://example.com',
+  ]) {
+    assert.equal(detectPastedFile(text), null, JSON.stringify(text));
+  }
+});
+
 test('rejects empty, scalar, prose, and ambiguous text', () => {
   for (const text of [
     '',
