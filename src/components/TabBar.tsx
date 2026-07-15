@@ -13,7 +13,7 @@ import RenamePathDialog from './RenamePathDialog';
 
 interface TabBarProps {
   onNewFile: () => void;
-  onCloseTab: (id: string) => void;
+  onCloseTabs: (ids: string[]) => void;
 }
 
 interface ContextMenuState {
@@ -22,14 +22,10 @@ interface ContextMenuState {
   tabId: string;
 }
 
-function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
+function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   const tabs = useEditorStore((s) => s.tabs);
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const setActiveTab = useEditorStore((s) => s.setActiveTab);
-  const closeOtherTabs = useEditorStore((s) => s.closeOtherTabs);
-  const closeAllTabs = useEditorStore((s) => s.closeAllTabs);
-  const closeSavedTabs = useEditorStore((s) => s.closeSavedTabs);
-  const closeTabsToRight = useEditorStore((s) => s.closeTabsToRight);
   const folderPath = useEditorStore((s) => s.folderPath);
   const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
   const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
@@ -48,15 +44,29 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
   const buildMenuItems = (tabId: string): MenuItem[] => {
     const idx = tabs.findIndex((t) => t.id === tabId);
     const hasTabsToRight = idx > -1 && idx < tabs.length - 1;
-    const hasSavedTabs = tabs.some((t) => !t.isDirty);
+    const hasSavedTabs = tabs.some((tab) => Boolean(tab.path) && !tab.isDirty);
     const targetTab = tabs.find((t) => t.id === tabId);
     const tabPath = targetTab?.path ?? null;
     return [
-      { label: '关闭', shortcut: '⌘W', onClick: () => onCloseTab(tabId) },
-      { label: '关闭其他标签', onClick: () => closeOtherTabs(tabId), disabled: tabs.length <= 1 },
-      { label: '关闭所有标签', onClick: () => closeAllTabs() },
-      { label: '关闭已保存标签', onClick: () => closeSavedTabs(), disabled: !hasSavedTabs },
-      { label: '关闭右侧标签', onClick: () => closeTabsToRight(tabId), disabled: !hasTabsToRight },
+      { label: '关闭', shortcut: '⌘W', onClick: () => onCloseTabs([tabId]) },
+      {
+        label: '关闭其他标签',
+        onClick: () => onCloseTabs(tabs.filter((tab) => tab.id !== tabId).map((tab) => tab.id)),
+        disabled: tabs.length <= 1,
+      },
+      { label: '关闭所有标签', onClick: () => onCloseTabs(tabs.map((tab) => tab.id)) },
+      {
+        label: '关闭已保存标签',
+        onClick: () => onCloseTabs(
+          tabs.filter((tab) => Boolean(tab.path) && !tab.isDirty).map((tab) => tab.id),
+        ),
+        disabled: !hasSavedTabs,
+      },
+      {
+        label: '关闭右侧标签',
+        onClick: () => onCloseTabs(tabs.slice(idx + 1).map((tab) => tab.id)),
+        disabled: !hasTabsToRight,
+      },
       { label: '', separator: true },
       {
         label: '在文件系统中打开',
@@ -176,7 +186,7 @@ function TabBar({ onNewFile, onCloseTab }: TabBarProps) {
                   aria-label={`关闭 ${tab.name}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onCloseTab(tab.id);
+                    onCloseTabs([tab.id]);
                   }}
                   className="shrink-0 flex items-center justify-center w-4 h-4 rounded transition-transform duration-100 hover:scale-110 hover:bg-gray-300 dark:hover:bg-[#3a3a3a]"
                 >

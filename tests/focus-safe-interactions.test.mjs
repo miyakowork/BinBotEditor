@@ -14,6 +14,8 @@ const navigationItemSource = readSource('src/components/ui/FocusSafeNavigationIt
 const temporaryFocusSource = readSource('src/hooks/useTemporaryFocus.ts');
 const temporaryFocusKeydownSource = readSource('src/utils/temporaryFocusKeydown.ts');
 const temporarySurfaceSources = {
+  NewFileDialog: readSource('src/components/NewFileDialog.tsx'),
+  SaveChangesDialog: readSource('src/components/SaveChangesDialog.tsx'),
   DefaultFolderDialog: readSource('src/components/DefaultFolderDialog.tsx'),
   RenamePathDialog: readSource('src/components/RenamePathDialog.tsx'),
   DeletePathDialog: readSource('src/components/DeletePathDialog.tsx'),
@@ -71,7 +73,7 @@ test('temporary surfaces use the shared focus lifecycle without fixed-delay init
     assert.match(source, /containerRef:/, `${name} should provide a focus container`);
     assert.doesNotMatch(source, /setTimeout\(\(\) => [^\n]*\.focus\(/, `${name} should not delay focus with setTimeout`);
   }
-  for (const name of ['DefaultFolderDialog', 'RenamePathDialog', 'DeletePathDialog', 'Settings', 'GlobalSearch', 'StatusBar']) {
+  for (const name of ['NewFileDialog', 'SaveChangesDialog', 'DefaultFolderDialog', 'RenamePathDialog', 'DeletePathDialog', 'Settings', 'GlobalSearch', 'StatusBar']) {
     const source = temporarySurfaceSources[name];
     assert.match(source, /role="dialog"/, `${name} should expose a dialog role`);
     assert.match(source, /aria-modal="true"/, `${name} should expose modal semantics`);

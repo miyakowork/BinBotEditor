@@ -13,14 +13,26 @@ test('all explicit new-file actions open an unsaved extensionless tab without a 
     newFileHandler,
     /addTab\(\{ name: '未命名', path: null, content: '', language: 'plaintext' \}\)/,
   );
-  assert.doesNotMatch(newFileHandler, /setNewFileOpen|prepareDefaultFolder|createFile/);
-  assert.doesNotMatch(appSource, /<NewFileDialog|import NewFileDialog/);
+  assert.doesNotMatch(newFileHandler, /setPendingNewFileSave|prepareDefaultFolder|createFile/);
 });
 
-test('first save of an untitled tab opens the save dialog using the extensionless name', () => {
+test('first save of an untitled tab opens the app NewFileDialog instead of the system save dialog', () => {
+  const saveFileHandler = appSource.match(
+    /const handleSaveFile = async \(\) => \{[\s\S]*?\n  \};/,
+  )?.[0] ?? '';
+
+  assert.match(
+    saveFileHandler,
+    /const defaultDir = useEditorStore\.getState\(\)\.folderPath \?\? await prepareDefaultFolder\(\);[\s\S]*?setPendingNewFileSave\(\{ tabId: tab\.id, defaultDir \}\)/,
+  );
+  assert.doesNotMatch(saveFileHandler, /handleSaveAs|pickFileToSave/);
+  assert.match(appSource, /import NewFileDialog from '\.\/components\/NewFileDialog';/);
   assert.match(
     appSource,
-    /if \(tab\.path\)[\s\S]*?else \{\s*await handleSaveAs\(\);\s*\}/,
+    /pendingNewFileSave && pendingNewFileSaveTab && \([\s\S]*?<NewFileDialog[\s\S]*?onConfirm=\{handleNewFileSaveConfirm\}/,
   );
-  assert.match(appSource, /pickFileToSave\(tab\.name\)/);
+  assert.match(
+    appSource,
+    /const handleNewFileSaveConfirm = async[\s\S]*?pathMutationCoordinator\.create\(path, \(currentPath\) => createFile\(currentPath, tab\.content\)\)[\s\S]*?markSaved\(tab\.id, path\)/,
+  );
 });
