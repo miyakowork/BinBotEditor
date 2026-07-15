@@ -25,7 +25,7 @@ test('settings exposes the AI category and approved privacy controls', () => {
   assert.match(settingsSource, /type Category = [^;]*'ai'/);
   assert.match(settingsSource, /\{ id: 'ai', label: 'AI'/);
   assert.match(settingsSource, /\$\{currentProvider\.name\} API Key/);
-  assert.match(settingsSource, /保存 untitled 文件时自动生成文件名/);
+  assert.match(settingsSource, /保存“未命名”文件时自动生成文件名/);
   assert.match(settingsSource, /最大发送字符数/);
   assert.match(settingsSource, /仅发送文件开头/);
 });
@@ -43,7 +43,7 @@ test('AI inputs and toggle have stable accessible names', () => {
   assert.match(settingsSource, /id=\{`ai-provider-\$\{currentProvider\.id\}-api-key`\}/);
   assert.match(settingsSource, /aria-label=\{`\$\{currentProvider\.name\} API Key`\}/);
   assert.match(settingsSource, /ariaLabel="最大发送字符数"/);
-  assert.match(settingsSource, /accessibleLabel="保存 untitled 文件时自动生成文件名"/);
+  assert.match(settingsSource, /accessibleLabel="保存“未命名”文件时自动生成文件名"/);
 });
 
 test('AI settings render catalog-driven Provider and model selectors', () => {

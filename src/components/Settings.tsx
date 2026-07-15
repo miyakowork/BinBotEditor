@@ -787,14 +787,14 @@ function Settings() {
 
                 <SectionTitle title="自动命名" />
                 <SettingRow
-                  label="保存 untitled 文件时自动生成文件名"
+                  label="保存“未命名”文件时自动生成文件名"
                   description="仅发送文件开头的内容用于生成文件名；当前服务商未配置 API Key 时不可启用"
                 >
                   <fieldset disabled={!configured} className={!configured ? 'opacity-50' : ''}>
                     <CustomToggle
                       checked={settings.aiAutoFilename}
                       onChange={(value) => set('aiAutoFilename', value)}
-                      accessibleLabel="保存 untitled 文件时自动生成文件名"
+                      accessibleLabel="保存“未命名”文件时自动生成文件名"
                     />
                   </fieldset>
                 </SettingRow>
@@ -889,7 +889,7 @@ function Settings() {
                 id="about-title"
                 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100"
               >BinBot Editor</h2>
-              <p className="mt-1.5 text-xs font-medium tracking-wide text-blue-600 dark:text-blue-400">版本 0.1.0-beta.1</p>
+              <p className="mt-1.5 text-xs font-medium tracking-wide text-blue-600 dark:text-blue-400">版本 0.1.0-beta.2</p>
               <p className="mt-5 max-w-sm text-sm leading-6 text-gray-500 dark:text-gray-400">
                 一款支持语法高亮与多标签页的现代代码编辑器
               </p>

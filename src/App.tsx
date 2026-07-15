@@ -16,7 +16,6 @@ import {
   pickFileToSave,
   openFile,
   saveFile,
-  createFile,
   pickFolder,
   listDirectory,
   ensureDefaultFolder,
@@ -36,7 +35,6 @@ import WelcomeScreen from './components/WelcomeScreen';
 import FileTree from './components/FileTree';
 import Settings from './components/Settings';
 import GlobalSearch from './components/GlobalSearch';
-import NewFileDialog from './components/NewFileDialog';
 import DefaultFolderDialog from './components/DefaultFolderDialog';
 import MarkdownOutline from './components/MarkdownOutline';
 
@@ -107,7 +105,6 @@ function App() {
   );
   const isResizing = useRef(false);
   const isFocusSyncing = useRef(false);
-  const pasteSaveInProgress = useRef(false);
   const autoFilenameCoordinator = useRef<ReturnType<typeof createAutoFilenameCoordinator> | null>(null);
   if (!autoFilenameCoordinator.current) {
     autoFilenameCoordinator.current = createAutoFilenameCoordinator({
@@ -144,15 +141,6 @@ function App() {
       },
     });
   }
-
-  // 新建文件弹框
-  const [newFileOpen, setNewFileOpen] = useState(false);
-  // 新建文件的默认存放目录（已打开的文件夹或设置中的默认工作目录）
-  const [newFileDir, setNewFileDir] = useState<string | null>(null);
-  const [pendingPastedFile, setPendingPastedFile] = useState<{
-    content: string;
-    language: string;
-  } | null>(null);
 
   // 默认工作目录引导弹窗（首次启动且未设置默认目录时显示）
   const [defaultFolderGuideOpen, setDefaultFolderGuideOpen] = useState(false);
@@ -245,34 +233,23 @@ function App() {
     syncMenuShortcuts(useSettingsStore.getState().settings.shortcuts);
   }, []);
 
-  // On non-editable app surfaces, route recognized source through NewFileDialog.
+  // On non-editable app surfaces, open recognized source as an unsaved file.
   // Editable controls and CodeMirror keep their native paste behavior.
   useEffect(() => {
-    const handlePaste = async (event: ClipboardEvent) => {
-      if (pasteSaveInProgress.current || newFileOpen || isEditablePasteTarget(event.target)) return;
+    const handlePaste = (event: ClipboardEvent) => {
+      if (isEditablePasteTarget(event.target)) return;
 
       const text = event.clipboardData?.getData('text/plain') ?? '';
       const detected = detectPastedFile(text);
       if (!detected) return;
 
       event.preventDefault();
-      pasteSaveInProgress.current = true;
-      try {
-        const openedFolder = useEditorStore.getState().folderPath;
-        const dir = openedFolder ?? (await prepareDefaultFolder());
-        setPendingPastedFile({ content: text, language: detected.language });
-        setNewFileDir(dir);
-        setNewFileOpen(true);
-      } catch (error) {
-        console.error('Failed to prepare pasted file creation:', error);
-      } finally {
-        pasteSaveInProgress.current = false;
-      }
+      addTab({ name: '未命名', path: null, content: text, language: detected.language });
     };
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [newFileOpen]);
+  }, [addTab]);
 
   // Notify the Rust backend that the UI has finished rendering.
   // This triggers the window to become visible, avoiding the transparent
@@ -444,45 +421,8 @@ function App() {
   }, [tabs, activeTabId, autoSave, markSaved]);
 
   // ---- Menu action handlers ----
-  const handleNewFile = async () => {
-    setPendingPastedFile(null);
-    // 存放目录：已打开文件夹时默认存到该文件夹；否则回退到设置中的默认工作目录。
-    const openedFolder = useEditorStore.getState().folderPath;
-    const dir = openedFolder ?? (await prepareDefaultFolder());
-    setNewFileDir(dir);
-    setNewFileOpen(true);
-  };
-
-  const handleNewFileConfirm = async (name: string, language: string, dir: string | null) => {
-    const content = pendingPastedFile?.content ?? '';
-    setNewFileOpen(false);
-    setPendingPastedFile(null);
-    // 未选择目录时，回退到旧行为：创建未保存的内存文件。
-    if (!dir) {
-      addTab({ name, path: null, content, language });
-      return;
-    }
-    const path = `${dir.replace(/\/$/, '')}/${name}`;
-    try {
-      await pathMutationCoordinator.create(path, (currentPath) => createFile(currentPath, content));
-      const fileData = await openFile(path);
-      addTab(fileData);
-      // 若新文件位于当前打开的文件夹内，刷新文件树使其出现。
-      const fp = useEditorStore.getState().folderPath;
-      if (fp && path.startsWith(fp)) {
-        const tree = await listDirectory(fp, showHidden);
-        openFolderState(fp, tree);
-      }
-    } catch (err) {
-      console.error('Failed to create file:', err);
-      // 创建失败（如文件已存在），回退到未保存的内存文件。
-      addTab({ name, path: null, content, language });
-    }
-  };
-
-  const handleNewFileCancel = () => {
-    setNewFileOpen(false);
-    setPendingPastedFile(null);
+  const handleNewFile = () => {
+    addTab({ name: '未命名', path: null, content: '', language: 'plaintext' });
   };
 
   const handleOpenFile = async () => {
@@ -633,17 +573,6 @@ function App() {
             松开鼠标以打开文件
           </div>
         </div>
-      )}
-
-      {/* 新建文件弹框 */}
-      {newFileOpen && (
-        <NewFileDialog
-          onConfirm={handleNewFileConfirm}
-          onCancel={handleNewFileCancel}
-          defaultDir={newFileDir}
-          initialBaseName="untitled"
-          initialLanguage={pendingPastedFile?.language ?? 'markdown'}
-        />
       )}
 
       {/* 默认工作目录引导弹窗 */}

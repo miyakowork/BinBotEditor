@@ -13,7 +13,7 @@ interface DefaultFolderDialogProps {
 
 /**
  * 首次启动且未配置默认工作目录时的居中引导弹窗。
- * 视觉风格与 NewFileDialog 保持一致（同样的圆角、边框、遮罩与按钮）。
+ * 使用应用统一的圆角、边框、遮罩与按钮视觉风格。
  */
 function DefaultFolderDialog({ onSelectFolder, onSkip }: DefaultFolderDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);

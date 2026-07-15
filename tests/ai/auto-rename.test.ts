@@ -79,6 +79,21 @@ test('starts only after caller reports a successful save', async () => {
   assert.deepEqual(h.renamed, [['/work/untitled.ts', 'user-service.ts']]);
 });
 
+test('starts after saving an extensionless Chinese untitled file', async () => {
+  const h = harness();
+  h.setTab({ id: 'tab-1', path: '/work/未命名', name: '未命名' });
+
+  await h.coordinator.afterSuccessfulSave({
+    ...h.snapshot,
+    path: '/work/未命名',
+    name: '未命名',
+    language: 'plaintext',
+  });
+
+  assert.equal(h.generated.length, 1);
+  assert.deepEqual(h.renamed, [['/work/未命名', 'user-service.ts']]);
+});
+
 test('deduplicates concurrent saves for the same tab and path', async () => {
   const pendingConfigured = deferred<boolean>();
   const pending = deferred<string>();

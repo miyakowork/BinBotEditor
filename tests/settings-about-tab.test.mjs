@@ -32,7 +32,7 @@ const macosDevInfoPlist = readFileSync(
   'utf8',
 );
 
-const APP_VERSION = '0.1.0-beta.1';
+const APP_VERSION = '0.1.0-beta.2';
 
 test('settings navigation includes an About tab after shortcuts', () => {
   assert.match(settingsSource, /type Category = [^;]*'about'/);
@@ -49,7 +49,7 @@ test('About tab shows the approved product information and existing app icon', (
     /new URL\('\.\.\/\.\.\/icon-source\.svg', import\.meta\.url\)\.href/,
   );
   assert.match(settingsSource, />BinBot Editor</);
-  assert.match(settingsSource, />版本 0\.1\.0-beta\.1</);
+  assert.match(settingsSource, />版本 0\.1\.0-beta\.2</);
   assert.match(settingsSource, /一款支持语法高亮与多标签页的现代代码编辑器/);
   assert.match(settingsSource, />BinBot</);
   assert.doesNotMatch(settingsSource, /许可证/);
@@ -60,10 +60,10 @@ test('all app-owned version metadata is synchronized', () => {
   assert.equal(packageLock.version, APP_VERSION);
   assert.equal(packageLock.packages[''].version, APP_VERSION);
   assert.equal(tauriConfig.version, APP_VERSION);
-  assert.match(cargoToml, /^version = "0\.1\.0-beta\.1"$/m);
+  assert.match(cargoToml, /^version = "0\.1\.0-beta\.2"$/m);
   assert.match(
     cargoLock,
-    /name = "binbot-editor"\nversion = "0\.1\.0-beta\.1"/,
+    /name = "binbot-editor"\nversion = "0\.1\.0-beta\.2"/,
   );
   assert.match(splashSource, new RegExp(`class="version">v${APP_VERSION}<`));
   assert.match(

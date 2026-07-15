@@ -61,6 +61,11 @@ function belongsToFolder(path: string, folder: string): boolean {
   return path === normalizedFolder || path.startsWith(`${normalizedFolder}/`) || path.startsWith(`${normalizedFolder}\\`);
 }
 
+function isUntitledName(name: string): boolean {
+  const base = splitFileName(name).base;
+  return base === 'untitled' || base === '未命名';
+}
+
 export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: AutoFilenameDependencies<Tree>) {
   const inFlight = new Map<string, symbol>();
   const pathMutations = dependencies.pathMutations ?? pathMutationCoordinator;
@@ -79,13 +84,13 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
       tab
       && tab.id === snapshot.tabId
       && tab.path === snapshot.path
-      && splitFileName(tab.name).base === 'untitled'
+      && isUntitledName(tab.name)
     );
   };
 
   return {
     async afterSuccessfulSave(snapshot: AutoFilenameSnapshot): Promise<void> {
-      if (!snapshot.path || splitFileName(snapshot.name).base !== 'untitled') return;
+      if (!snapshot.path || !isUntitledName(snapshot.name)) return;
 
       const key = `${snapshot.tabId}:${snapshot.path}`;
       if (inFlight.has(key)) return;

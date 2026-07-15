@@ -82,9 +82,9 @@ test('allows paste-to-file handling for non-editable or missing targets', () => 
   assert.equal(isEditablePasteTarget(null), false);
 });
 
-test('App routes supported plain-text paste through the shared new-file dialog', () => {
+test('App opens supported plain-text paste directly as an extensionless untitled tab', () => {
   const pasteHandler = appSource.match(
-    /const handlePaste = async[\s\S]*?window\.addEventListener\('paste', handlePaste\)/,
+    /const handlePaste = [\s\S]*?window\.addEventListener\('paste', handlePaste\)/,
   )?.[0] ?? '';
 
   assert.match(appSource, /detectPastedFile/);
@@ -95,23 +95,7 @@ test('App routes supported plain-text paste through the shared new-file dialog',
   assert.doesNotMatch(pasteHandler, /pickFileToSave/);
   assert.match(
     pasteHandler,
-    /setPendingPastedFile\(\{ content: text, language: detected\.language \}\)/,
+    /addTab\(\{ name: '未命名', path: null, content: text, language: detected\.language \}\)/,
   );
-  assert.match(pasteHandler, /setNewFileOpen\(true\)/);
-  assert.match(appSource, /initialBaseName="untitled"/);
-  assert.match(appSource, /initialLanguage=\{pendingPastedFile\?\.language \?\? 'markdown'\}/);
-});
-
-test('App consumes or clears pending pasted content across dialog outcomes', () => {
-  assert.match(appSource, /const content = pendingPastedFile\?\.content \?\? ''/);
-  assert.match(appSource, /createFile\(currentPath, content\)/);
-  assert.match(appSource, /addTab\(\{ name, path: null, content, language \}\)/);
-  assert.match(
-    appSource,
-    /const handleNewFileCancel = \(\) => \{[\s\S]*?setPendingPastedFile\(null\)/,
-  );
-  assert.match(
-    appSource,
-    /const handleNewFile = async \(\) => \{[\s\S]*?setPendingPastedFile\(null\)/,
-  );
+  assert.doesNotMatch(pasteHandler, /setPendingPastedFile|setNewFileOpen|prepareDefaultFolder/);
 });

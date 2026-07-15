@@ -133,14 +133,14 @@ function StatusBar() {
                   <li key={lang.id}>
                   <FocusSafeButton
                     onClick={() => handleSelect(lang.id)}
-                    className={`flex w-[calc(100%-0.5rem)] items-center gap-2 mx-1 px-3 py-1.5 text-sm rounded cursor-pointer transition-colors duration-100 ${
+                    className={`flex w-[calc(100%-0.5rem)] items-center justify-start gap-2 mx-1 px-3 py-1.5 text-left text-sm rounded cursor-pointer transition-colors duration-100 ${
                       lang.id === activeTab.language
                         ? 'bg-blue-50 dark:bg-[#094771] text-blue-600 dark:text-blue-300 font-medium'
                         : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2a2d2e]'
                     }`}
                   >
                     <Icon size={16} className={`shrink-0 ${color}`} />
-                    <span className="flex-1">{lang.name}</span>
+                    <span className="min-w-0 flex-1 text-left">{lang.name}</span>
                     {lang.id === activeTab.language && (
                       <span className="text-blue-400 dark:text-blue-500">✓</span>
                     )}
