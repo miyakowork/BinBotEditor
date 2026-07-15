@@ -13,6 +13,7 @@
     "test:editor-menu": "node --experimental-strip-types --test tests/editor-context-menu-actions.test.ts",
     "test:formatters": "node --experimental-strip-types --test tests/formatters/*.test.ts",
     "prepare:ktfmt": "node scripts/prepare-ktfmt.mjs",
+    "prepare:release-asset": "cp \"src-tauri/target/release/bundle/dmg/BinBot Editor_${npm_package_version}_aarch64.dmg\" \"src-tauri/target/release/bundle/dmg/BinBotEditor-${npm_package_version}-macOS-arm64.dmg\"",
     "build:fe": "tsc -b && vite build",
     "tauri": "tauri",
     "dev": "node scripts/dev.mjs",

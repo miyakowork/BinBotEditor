@@ -80,3 +80,10 @@ test('all app-owned version metadata is synchronized', () => {
 test('macOS release bundles use a complete ad-hoc signature without a certificate', () => {
   assert.equal(tauriConfig.bundle.macOS.signingIdentity, '-');
 });
+
+test('release packaging includes the app version in the public DMG filename', () => {
+  assert.equal(
+    packageJson.scripts['prepare:release-asset'],
+    'cp "src-tauri/target/release/bundle/dmg/BinBot Editor_${npm_package_version}_aarch64.dmg" "src-tauri/target/release/bundle/dmg/BinBotEditor-${npm_package_version}-macOS-arm64.dmg"',
+  );
+});
