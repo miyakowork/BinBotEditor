@@ -8,7 +8,7 @@ import FocusSafeButton from './ui/FocusSafeButton';
 import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 interface NewFileDialogProps {
-  onConfirm: (name: string, language: string, dir: string | null) => void;
+  onConfirm: (name: string, language: string, dir: string | null) => Promise<void>;
   onCancel: () => void;
   /** 新文件的默认存放目录（已打开的文件夹，或设置中的默认工作目录） */
   defaultDir?: string | null;
@@ -35,6 +35,8 @@ function NewFileDialog({
   const [searchTerm, setSearchTerm] = useState('');
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [targetDir, setTargetDir] = useState<string | null>(defaultDir);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -44,7 +46,11 @@ function NewFileDialog({
   // 当前语言对应的扩展名（只读）
   const ext = getDefaultExt(selectedLang);
 
-  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: nameInputRef, onEscape: onCancel });
+  const handleCancel = () => {
+    if (!submitting) onCancel();
+  };
+
+  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: nameInputRef, onEscape: handleCancel });
   useTemporaryFocus({ active: langDropdownOpen, containerRef: langDropdownRef, initialFocusRef: langSearchRef, onEscape: () => { setLangDropdownOpen(false); setSearchTerm(''); } });
 
   // 点击外部关闭语言下拉
@@ -72,30 +78,50 @@ function NewFileDialog({
   const handleBaseNameChange = (value: string) => {
     // 过滤掉 "." 字符，防止用户手动输入扩展名
     setBaseName(value.replace(/\./g, ''));
+    setSubmitError(null);
   };
 
   const handleSelectLang = (langId: string) => {
     setSelectedLang(langId);
     setLangDropdownOpen(false);
     setSearchTerm('');
+    setSubmitError(null);
     nameInputRef.current?.focus();
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (submitting) return;
+    if (!targetDir) {
+      setSubmitError('请选择文件的存放位置。');
+      return;
+    }
+
     const name = (baseName.trim() || 'untitled') + ext;
-    onConfirm(name, selectedLang, targetDir);
+    setSubmitError(null);
+    setSubmitting(true);
+    try {
+      await onConfirm(name, selectedLang, targetDir);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setSubmitError(message || '创建文件失败，请重试。');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   // 选择新文件的存放目录
   const handlePickDir = async () => {
     const dir = await pickFolder();
-    if (dir) setTargetDir(dir);
+    if (dir) {
+      setTargetDir(dir);
+      setSubmitError(null);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      handleSubmit();
+      void handleSubmit();
     }
   };
 
@@ -104,7 +130,7 @@ function NewFileDialog({
   return (
     <FocusSafeBackdrop
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/50 backdrop-blur-sm animate-fade-in"
-      onDismiss={onCancel}
+      onDismiss={handleCancel}
     >
       <div
         ref={dialogRef}
@@ -129,6 +155,7 @@ function NewFileDialog({
                 type="text"
                 value={baseName}
                 onChange={(e) => handleBaseNameChange(e.target.value)}
+                aria-describedby={submitError ? 'new-file-submit-error' : undefined}
                 placeholder="untitled"
                 className="flex-1 min-w-0 px-3 py-2 text-sm bg-transparent outline-none text-gray-800 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500"
               />
@@ -138,6 +165,15 @@ function NewFileDialog({
                 </span>
               )}
             </div>
+            {submitError && (
+              <p
+                id="new-file-submit-error"
+                role="alert"
+                className="mt-1.5 rounded-md bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300"
+              >
+                {submitError}
+              </p>
+            )}
           </div>
 
           {/* 语言类型 */}
@@ -189,14 +225,14 @@ function NewFileDialog({
                         <li key={lang.id}>
                         <FocusSafeButton
                           onClick={() => handleSelectLang(lang.id)}
-                          className={`flex w-full items-center gap-2 px-3 py-1.5 text-sm cursor-pointer transition-colors duration-100 ${
+                          className={`flex w-full items-center justify-start gap-2 px-3 py-1.5 text-left text-sm cursor-pointer transition-colors duration-100 ${
                             lang.id === selectedLang
                               ? 'bg-blue-50 dark:bg-[#094771] text-blue-600 dark:text-blue-300 font-medium'
                               : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2a2d2e]'
                           }`}
                         >
                           <Icon size={16} className={`shrink-0 ${color}`} />
-                          <span className="flex-1">{lang.name}</span>
+                          <span className="min-w-0 flex-1 text-left">{lang.name}</span>
                           {lang.id === selectedLang && (
                             <span className="text-blue-400 dark:text-blue-500">✓</span>
                           )}
@@ -236,16 +272,18 @@ function NewFileDialog({
         {/* 操作按钮 */}
         <div className="flex items-center justify-end gap-2 px-5 py-3 bg-gray-50 dark:bg-[#1e1e1e] border-t border-gray-200 dark:border-[#3c3c3c] rounded-b-lg overflow-hidden">
           <FocusSafeButton
-            onClick={onCancel}
-            className="px-4 py-1.5 text-sm rounded-md text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#2d2d2d] transition-colors"
+            disabled={submitting}
+            onClick={handleCancel}
+            className="px-4 py-1.5 text-sm rounded-md text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#2d2d2d] transition-colors disabled:opacity-50"
           >
             取消
           </FocusSafeButton>
           <FocusSafeButton
-            onClick={handleSubmit}
-            className="px-4 py-1.5 text-sm rounded-md bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors"
+            disabled={submitting}
+            onClick={() => { void handleSubmit(); }}
+            className="px-4 py-1.5 text-sm rounded-md bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors disabled:cursor-wait disabled:opacity-60"
           >
-            创建
+            {submitting ? '正在创建…' : '创建'}
           </FocusSafeButton>
         </div>
       </div>

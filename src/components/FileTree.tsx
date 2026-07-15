@@ -240,7 +240,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
           fontFamily: style.fontFamily,
           lineHeight: style.lineHeight,
         }}
-        className={`group flex items-center gap-1.5 pr-2 cursor-pointer select-none transition-colors duration-150 ${
+        className={`group flex min-h-7 w-full min-w-0 items-center gap-1.5 py-1.5 pr-2 text-left cursor-pointer select-none transition-colors duration-150 ${
           isActive
             ? 'bg-blue-100 dark:bg-[#37373d] text-gray-900 dark:text-gray-100'
             : isHidden

@@ -1,14 +1,14 @@
 {
   "name": "binbot-editor",
   "productName": "BinBot Editor",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A modern code editor with syntax highlighting and multi-tab support",
   "author": "Binbot",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev:fe": "vite",
-    "test:fe": "node --test tests/*.test.mjs && node --experimental-strip-types --test tests/file-tree-actions.test.ts tests/focus-coordinator.test.ts tests/focus-safe-submit.test.ts tests/json-tools.test.ts tests/markdown-code-fence.test.ts tests/markdown-outline.test.ts tests/paste-to-file.test.ts tests/path-rename.test.ts",
+    "test:fe": "node --test tests/*.test.mjs && node --experimental-strip-types --test tests/async-listener-registry.test.ts tests/file-tree-actions.test.ts tests/focus-coordinator.test.ts tests/focus-safe-submit.test.ts tests/json-tools.test.ts tests/markdown-code-fence.test.ts tests/markdown-outline.test.ts tests/paste-to-file.test.ts tests/path-rename.test.ts tests/untitled-name.test.ts",
     "test:focus-policy": "node --test tests/focus-policy-audit.test.mjs",
     "test:editor-menu": "node --experimental-strip-types --test tests/editor-context-menu-actions.test.ts",
     "test:formatters": "node --experimental-strip-types --test tests/formatters/*.test.ts",

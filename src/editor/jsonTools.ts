@@ -25,6 +25,14 @@ export function isStrictJsonFile(path: string | null, name: string): boolean {
   return path !== null && name.toLowerCase().endsWith('.json');
 }
 
+export function shouldShowJsonTools(
+  path: string | null,
+  name: string,
+  language: string | undefined,
+): boolean {
+  return isStrictJsonFile(path, name) || (path === null && language === 'json');
+}
+
 export function deepParseJson(source: string): string {
   return JSON.stringify(expandJsonStrings(JSON.parse(source)), null, 2);
 }

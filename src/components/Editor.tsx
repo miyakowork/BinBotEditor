@@ -65,7 +65,7 @@ import {
   compactJson,
   deepParseJson,
   escapeJsonContent,
-  isStrictJsonFile,
+  shouldShowJsonTools,
   unescapeJsonContent,
 } from '../editor/jsonTools';
 
@@ -731,7 +731,11 @@ function Editor() {
     { label: '复制', shortcut: '⌘C', disabled: !availability.copy, onClick: () => void handleCopy() },
     { label: '粘贴', shortcut: '⌘V', disabled: !availability.paste, onClick: () => void handlePaste() },
   ];
-  const showJsonToolbar = isStrictJsonFile(activeTab?.path ?? null, activeTab?.name ?? '');
+  const showJsonToolbar = shouldShowJsonTools(
+    activeTab?.path ?? null,
+    activeTab?.name ?? '',
+    activeTab?.language,
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

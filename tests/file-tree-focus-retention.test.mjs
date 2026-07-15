@@ -29,6 +29,31 @@ test('file-tree pointer interaction owns focus before opening a file', () => {
   assert.match(fileTreeSource, /tabIndex=\{isActive \? 0 : -1\}/);
 });
 
+test('file-tree active background spans the full row without centering its contents', () => {
+  const treeItem = fileTreeSource.match(
+    /<FocusSafeNavigationItem[\s\S]*?role="treeitem"[\s\S]*?<\/FocusSafeNavigationItem>/,
+  )?.[0] ?? '';
+
+  assert.match(treeItem, /className=\{`[^`]*\bw-full\b[^`]*\btext-left\b[^`]*`\}/);
+  assert.match(treeItem, /isActive[\s\S]*?'bg-blue-100 dark:bg-\[#37373d\]/);
+});
+
+test('file-tree rows keep a comfortable 28px minimum height', () => {
+  const treeItem = fileTreeSource.match(
+    /<FocusSafeNavigationItem[\s\S]*?role="treeitem"[\s\S]*?<\/FocusSafeNavigationItem>/,
+  )?.[0] ?? '';
+
+  assert.match(treeItem, /className=\{`[^`]*\bmin-h-7\b[^`]*`\}/);
+});
+
+test('file-tree row backgrounds keep 6px of vertical space around their labels', () => {
+  const treeItem = fileTreeSource.match(
+    /<FocusSafeNavigationItem[\s\S]*?role="treeitem"[\s\S]*?<\/FocusSafeNavigationItem>/,
+  )?.[0] ?? '';
+
+  assert.match(treeItem, /className=\{`[^`]*\bpy-1\.5\b[^`]*`\}/);
+});
+
 test('EditorView preserves document-switcher focus but keeps other auto-focus paths', () => {
   assert.match(
     editorSource,

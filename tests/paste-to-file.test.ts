@@ -123,7 +123,7 @@ test('App opens supported plain-text paste directly as an extensionless untitled
   assert.doesNotMatch(pasteHandler, /pickFileToSave/);
   assert.match(
     pasteHandler,
-    /addTab\(\{ name: '未命名', path: null, content: text, language: detected\.language \}\)/,
+    /addTab\(\{ name: createUntitledName\(\), path: null, content: text, language: detected\.language \}\)/,
   );
   assert.doesNotMatch(pasteHandler, /setPendingPastedFile|setNewFileOpen|prepareDefaultFolder/);
 });

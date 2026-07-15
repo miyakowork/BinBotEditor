@@ -11,6 +11,8 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { syncMenuShortcuts } from './utils/shortcuts';
 import { detectLanguage } from './utils/languages';
 import { detectPastedFile, isEditablePasteTarget } from './utils/pasteToFile';
+import { createUntitledName } from './utils/untitledName';
+import { createAsyncListenerRegistry } from './utils/asyncListenerRegistry';
 import {
   pickFileToOpen,
   pickFileToSave,
@@ -265,7 +267,7 @@ function App() {
       if (!detected) return;
 
       event.preventDefault();
-      addTab({ name: '未命名', path: null, content: text, language: detected.language });
+      addTab({ name: createUntitledName(), path: null, content: text, language: detected.language });
     };
 
     window.addEventListener('paste', handlePaste);
@@ -443,7 +445,7 @@ function App() {
 
   // ---- Menu action handlers ----
   const handleNewFile = () => {
-    addTab({ name: '未命名', path: null, content: '', language: 'plaintext' });
+    addTab({ name: createUntitledName(), path: null, content: '', language: 'plaintext' });
   };
 
   const handleOpenFile = async () => {
@@ -612,6 +614,11 @@ function App() {
       });
     } catch (err) {
       console.error('Failed to save new file:', err);
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes('文件已存在')) {
+        throw new Error('同名文件已存在，请修改文件名后重试。');
+      }
+      throw new Error(message || '创建文件失败，请重试。');
     }
   };
 
@@ -633,29 +640,26 @@ function App() {
 
   // ---- Register Tauri menu event listeners ----
   useEffect(() => {
-    const unlistenFns: Array<() => void> = [];
+    const listeners = createAsyncListenerRegistry();
 
-    const register = async () => {
-      unlistenFns.push(await listen('menu-new-file', () => handleNewFile()));
-      unlistenFns.push(await listen('menu-open-file', () => handleOpenFile()));
-      unlistenFns.push(await listen('menu-open-folder', () => handleOpenFolder()));
-      unlistenFns.push(await listen('menu-save-file', () => handleSaveFile()));
-      unlistenFns.push(await listen('menu-save-as', () => handleSaveAs()));
-      unlistenFns.push(await listen('menu-close-tab', () => {
+    void Promise.all([
+      listeners.add(listen('menu-new-file', () => handleNewFile())),
+      listeners.add(listen('menu-open-file', () => handleOpenFile())),
+      listeners.add(listen('menu-open-folder', () => handleOpenFolder())),
+      listeners.add(listen('menu-save-file', () => handleSaveFile())),
+      listeners.add(listen('menu-save-as', () => handleSaveAs())),
+      listeners.add(listen('menu-close-tab', () => {
         const activeId = useEditorStore.getState().activeTabId;
         if (activeId) requestCloseTabs([activeId]);
-      }));
-      unlistenFns.push(await listen('menu-find-in-files', () => openGlobalSearch()));
-      unlistenFns.push(await listen('menu-toggle-theme', () => toggleThemeAnimated()));
-      unlistenFns.push(
-        await listen('menu-settings', () => useSettingsStore.getState().openSettings()),
-      );
-    };
-    register();
+      })),
+      listeners.add(listen('menu-find-in-files', () => openGlobalSearch())),
+      listeners.add(listen('menu-toggle-theme', () => toggleThemeAnimated())),
+      listeners.add(listen('menu-settings', () => useSettingsStore.getState().openSettings())),
+    ]).catch((error) => {
+      console.error('Failed to register Tauri menu listeners:', error);
+    });
 
-    return () => {
-      unlistenFns.forEach((fn) => fn());
-    };
+    return () => listeners.dispose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

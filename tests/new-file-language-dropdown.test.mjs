@@ -19,10 +19,24 @@ test('language dropdown opens on pointer down before the filename input blur con
   assert.match(source, /import FocusSafeButton from '\.\/ui\/FocusSafeButton';/);
 });
 
-test('new-file backdrop closes on pointer down without treating dialog content as the backdrop', () => {
+test('language options keep each icon next to its left-aligned label', () => {
+  const option = source.match(
+    /<FocusSafeButton\s+onClick=\{\(\) => handleSelectLang\(lang\.id\)\}[\s\S]*?<\/FocusSafeButton>/,
+  )?.[0] ?? '';
+
+  assert.match(option, /className=\{`[^`]*\bjustify-start\b[^`]*\btext-left\b[^`]*`\}/);
+  assert.match(option, /<Icon size=\{16\} className=\{`shrink-0/);
+  assert.match(option, /<span className="min-w-0 flex-1 text-left">\{lang\.name\}<\/span>/);
+});
+
+test('new-file backdrop closes safely without interrupting an in-flight create', () => {
   assert.match(
     source,
-    /<FocusSafeBackdrop\s+className="fixed inset-0[^\"]*"\s+onDismiss=\{onCancel\}/,
+    /const handleCancel = \(\) => \{\s*if \(!submitting\) onCancel\(\);\s*\};/,
+  );
+  assert.match(
+    source,
+    /<FocusSafeBackdrop\s+className="fixed inset-0[^\"]*"\s+onDismiss=\{handleCancel\}/,
   );
 });
 

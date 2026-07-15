@@ -63,7 +63,7 @@ function belongsToFolder(path: string, folder: string): boolean {
 
 function isUntitledName(name: string): boolean {
   const base = splitFileName(name).base;
-  return base === 'untitled' || base === '未命名';
+  return base === 'untitled' || base === '未命名' || /^未命名\d{14}$/.test(base);
 }
 
 export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: AutoFilenameDependencies<Tree>) {

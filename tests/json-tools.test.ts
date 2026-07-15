@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as jsonTools from '../src/editor/jsonTools.ts';
 import {
   compactJson,
   deepParseJson,
@@ -13,6 +14,25 @@ test('strict JSON tools are available only for .json file names', () => {
   assert.equal(isStrictJsonFile('/tmp/SETTINGS.JSON', 'SETTINGS.JSON'), true);
   assert.equal(isStrictJsonFile('/tmp/settings.jsonc', 'settings.jsonc'), false);
   assert.equal(isStrictJsonFile(null, 'untitled.json'), false);
+});
+
+test('JSON toolbar also supports pathless tabs detected as JSON', () => {
+  assert.equal(
+    typeof jsonTools.shouldShowJsonTools,
+    'function',
+    'JSON toolbar visibility helper should exist',
+  );
+
+  const shouldShowJsonTools = jsonTools.shouldShowJsonTools as (
+    path: string | null,
+    name: string,
+    language: string | undefined,
+  ) => boolean;
+
+  assert.equal(shouldShowJsonTools(null, '未命名20260715211510', 'json'), true);
+  assert.equal(shouldShowJsonTools(null, '未命名20260715211510', 'plaintext'), false);
+  assert.equal(shouldShowJsonTools('/tmp/settings.json', 'settings.json', 'plaintext'), true);
+  assert.equal(shouldShowJsonTools('/tmp/settings.jsonc', 'settings.jsonc', 'json'), false);
 });
 
 test('deep parsing recursively expands JSON object and array strings', () => {

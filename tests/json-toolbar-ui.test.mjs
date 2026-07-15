@@ -11,8 +11,11 @@ const toolbarSource = readFileSync(
   'utf8',
 );
 
-test('editor shows the JSON toolbar only for strict JSON files', () => {
-  assert.match(editorSource, /isStrictJsonFile\(activeTab\?\.path[^)]*activeTab\?\.name/);
+test('editor shows the JSON toolbar for strict files or pathless tabs detected as JSON', () => {
+  assert.match(
+    editorSource,
+    /shouldShowJsonTools\(\s*activeTab\?\.path[^)]*activeTab\?\.name[^)]*activeTab\?\.language/,
+  );
   assert.match(editorSource, /showJsonToolbar\s*&&\s*\(/);
   assert.match(editorSource, /<JsonToolbar/);
 });

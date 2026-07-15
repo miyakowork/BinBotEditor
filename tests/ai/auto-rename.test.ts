@@ -94,6 +94,22 @@ test('starts after saving an extensionless Chinese untitled file', async () => {
   assert.deepEqual(h.renamed, [['/work/未命名', 'user-service.ts']]);
 });
 
+test('starts after saving a timestamped Chinese untitled file', async () => {
+  const h = harness();
+  const name = '未命名20260715211510';
+  h.setTab({ id: 'tab-1', path: `/work/${name}`, name });
+
+  await h.coordinator.afterSuccessfulSave({
+    ...h.snapshot,
+    path: `/work/${name}`,
+    name,
+    language: 'plaintext',
+  });
+
+  assert.equal(h.generated.length, 1);
+  assert.deepEqual(h.renamed, [[`/work/${name}`, 'user-service.ts']]);
+});
+
 test('deduplicates concurrent saves for the same tab and path', async () => {
   const pendingConfigured = deferred<boolean>();
   const pending = deferred<string>();
