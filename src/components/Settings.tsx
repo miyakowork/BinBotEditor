@@ -889,7 +889,7 @@ function Settings() {
                 id="about-title"
                 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100"
               >BinBot Editor</h2>
-              <p className="mt-1.5 text-xs font-medium tracking-wide text-blue-600 dark:text-blue-400">版本 0.2.2</p>
+              <p className="mt-1.5 text-xs font-medium tracking-wide text-blue-600 dark:text-blue-400">版本 0.2.3</p>
               <p className="mt-5 max-w-sm text-sm leading-6 text-gray-500 dark:text-gray-400">
                 一款支持语法高亮与多标签页的现代代码编辑器
               </p>
