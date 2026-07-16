@@ -141,7 +141,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
             <div
               key={tab.id}
               onContextMenu={(e) => handleContextMenu(e, tab.id)}
-              className={`group relative flex items-center gap-1.5 pl-3 pr-2 h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-gray-200 dark:border-[#2d2d2d] text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-gradient-to-r after:from-blue-400 after:to-blue-600 after:transition-all after:duration-200 ${
+              className={`group relative flex items-center h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-gray-200 dark:border-[#2d2d2d] text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-gradient-to-r after:from-blue-400 after:to-blue-600 after:transition-all after:duration-200 ${
                 isActive
                   ? 'bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-gray-100 after:opacity-100 after:scale-x-100'
                   : 'bg-gray-100 dark:bg-[#252526] text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-[#2a2a2b] after:opacity-0 after:scale-x-0'
@@ -166,7 +166,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                   tabButtons[nextIndex].focus({ preventScroll: true });
                   tabButtons[nextIndex].click();
                 }}
-                className="flex min-w-0 flex-1 items-center gap-1.5 bg-transparent text-left"
+                className="flex h-full min-w-0 flex-1 items-center gap-1.5 bg-transparent pl-3 pr-1.5 text-left"
               >
               {/* 文件类型彩色图标 */}
               {tab.isMissing ? (
@@ -188,7 +188,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                     e.stopPropagation();
                     onCloseTabs([tab.id]);
                   }}
-                  className="shrink-0 flex items-center justify-center w-4 h-4 rounded transition-transform duration-100 hover:scale-110 hover:bg-gray-300 dark:hover:bg-[#3a3a3a]"
+                  className="mr-2 shrink-0 flex items-center justify-center w-4 h-4 rounded transition-transform duration-100 hover:scale-110 hover:bg-gray-300 dark:hover:bg-[#3a3a3a]"
                 >
                   {tab.isDirty ? (
                     <>

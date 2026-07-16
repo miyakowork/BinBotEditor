@@ -22,6 +22,23 @@
   "bundle": {
     "active": true,
     "targets": ["dmg"],
+    "fileAssociations": [
+      {
+        "ext": [
+          "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts",
+          "json", "jsonc", "py", "pyw", "pyi", "java", "md", "mdx",
+          "markdown", "html", "htm", "svg", "css", "scss", "less", "c",
+          "cpp", "h", "hpp", "cc", "cxx", "rs", "php", "sql", "xml",
+          "xsl", "xsd", "plist", "yaml", "yml", "sh", "bash", "zsh",
+          "fish", "go", "rb", "swift", "kt", "kts", "toml", "properties",
+          "ini", "conf", "cfg", "env.local", "nginx", "nginxconf",
+          "dockerfile", "diff", "patch", "txt", "log", "env"
+        ],
+        "name": "Supported Code and Text Files",
+        "role": "Editor",
+        "rank": "Alternate"
+      }
+    ],
     "resources": {
       "resources/formatters/": "formatters/"
     },

@@ -10,6 +10,7 @@ import {
 import {
   generateFilenameSuggestion,
   isManualFilenameRequestCurrent,
+  isNewFileFilenameRequestCurrent,
 } from '../../src/ai/generateFilename.ts';
 import type { AiRequest } from '../../src/ai/types.ts';
 
@@ -124,4 +125,19 @@ test('manual filename request becomes stale when provider/model switches before 
   completion.resolve('stale-name.ts');
 
   assert.equal(await pending, false);
+});
+
+test('new-file filename results require the same request, language, provider, and model', () => {
+  const start = {
+    requestId: 4,
+    language: 'typescript',
+    providerId: 'deepseek',
+    modelId: 'deepseek-chat',
+  };
+
+  assert.equal(isNewFileFilenameRequestCurrent(start, start), true);
+  assert.equal(isNewFileFilenameRequestCurrent(start, { ...start, requestId: 5 }), false);
+  assert.equal(isNewFileFilenameRequestCurrent(start, { ...start, language: 'python' }), false);
+  assert.equal(isNewFileFilenameRequestCurrent(start, { ...start, providerId: 'qwen' }), false);
+  assert.equal(isNewFileFilenameRequestCurrent(start, { ...start, modelId: 'qwen-plus' }), false);
 });

@@ -1,12 +1,19 @@
+mod ai;
 mod commands;
 mod format_kotlin;
-mod ai;
+mod system_open;
 
 use std::collections::HashMap;
+use system_open::PendingOpenFiles;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{Emitter, Listener, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 use tauri::utils::TitleBarStyle;
+use tauri::{Emitter, Listener, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_window_state::StateFlags;
+
+#[cfg(target_os = "macos")]
+use system_open::handle_opened_urls;
+#[cfg(target_os = "macos")]
+use tauri::RunEvent;
 
 // Keep the native macOS window controls on the same center line as the
 // 44px React toolbar. Tauri treats this y value as the logical top inset
@@ -48,6 +55,7 @@ pub fn run() {
         .expect("failed to initialize AI providers");
     tauri::Builder::default()
         .manage(ai_state)
+        .manage(PendingOpenFiles::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
@@ -163,10 +171,20 @@ pub fn run() {
             ai::secrets::ai_provider_catalog,
             ai::secrets::ai_provider_validate,
             ai::secrets::ai_complete,
+            system_open::take_pending_open_files,
             apply_shortcuts,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app_handle, event| {
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Opened { urls } = event {
+                handle_opened_urls(app_handle, urls);
+            }
+
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app_handle, event);
+        });
 }
 
 /// Resolve the accelerator for a customizable menu item.

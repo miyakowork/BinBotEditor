@@ -82,6 +82,21 @@ test('tab pointer interaction owns focus while switching documents', () => {
   );
 });
 
+test('tab switch action owns all tab spacing outside the close button', () => {
+  assert.doesNotMatch(
+    tabBarSource,
+    /className=\{`group relative flex items-center gap-1\.5 pl-3 pr-2 h-full/,
+  );
+  assert.match(
+    tabBarSource,
+    /className="flex h-full min-w-0 flex-1 items-center gap-1\.5 bg-transparent pl-3 pr-1\.5 text-left"/,
+  );
+  assert.match(
+    tabBarSource,
+    /aria-label=\{`关闭 \$\{tab\.name\}`\}[\s\S]*?className="mr-2 shrink-0 flex items-center/,
+  );
+});
+
 test('outline and search navigation buttons own focus consistently', () => {
   assert.match(outlineSource, /import FocusSafeNavigationItem from '\.\/ui\/FocusSafeNavigationItem';/);
   assert.match(

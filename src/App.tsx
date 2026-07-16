@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import { listen, emit } from '@tauri-apps/api/event';
 import { message } from '@tauri-apps/plugin-dialog';
 import { useEditorStore, saveSession } from './store/editorStore';
@@ -13,6 +14,7 @@ import { detectLanguage } from './utils/languages';
 import { detectPastedFile, isEditablePasteTarget } from './utils/pasteToFile';
 import { createUntitledName } from './utils/untitledName';
 import { createAsyncListenerRegistry } from './utils/asyncListenerRegistry';
+import { openSystemFilePaths } from './utils/systemOpenFiles';
 import {
   pickFileToOpen,
   pickFileToSave,
@@ -110,6 +112,7 @@ function App() {
   );
   const isResizing = useRef(false);
   const isFocusSyncing = useRef(false);
+  const startupReady = useRef<Promise<void>>(Promise.resolve());
   const autoFilenameCoordinator = useRef<ReturnType<typeof createAutoFilenameCoordinator> | null>(null);
   if (!autoFilenameCoordinator.current) {
     autoFilenameCoordinator.current = createAutoFilenameCoordinator({
@@ -284,7 +287,7 @@ function App() {
     const startupStartedAt = performance.now();
     void useAiCatalogStore.getState().load();
 
-    (async () => {
+    startupReady.current = (async () => {
       setSplashStatus('正在初始化应用…');
 
       setSplashStatus('正在恢复活动文件…');
@@ -638,6 +641,44 @@ function App() {
     });
   };
 
+  // ---- Open files requested by the operating system ----
+  useEffect(() => {
+    const listeners = createAsyncListenerRegistry();
+    let active = true;
+
+    const drainPendingFiles = async () => {
+      try {
+        // Session restoration creates and activates tabs. Wait for it to finish
+        // so an OS-requested file remains the active tab after a cold launch.
+        await startupReady.current;
+        if (!active) return;
+        const paths = await invoke<string[]>('take_pending_open_files');
+        if (!active || paths.length === 0) return;
+        await openSystemFilePaths(paths, {
+          openFile,
+          addTab,
+          onError: (path, error) => {
+            console.error(`Failed to open system file: ${path}`, error);
+          },
+        });
+      } catch (error) {
+        if (active) console.error('Failed to drain system-open files:', error);
+      }
+    };
+
+    void listeners
+      .add(listen('system-open-files', () => { void drainPendingFiles(); }))
+      .then(() => { if (active) void drainPendingFiles(); })
+      .catch((error) => {
+        if (active) console.error('Failed to register system-open listener:', error);
+      });
+
+    return () => {
+      active = false;
+      listeners.dispose();
+    };
+  }, [addTab]);
+
   // ---- Register Tauri menu event listeners ----
   useEffect(() => {
     const listeners = createAsyncListenerRegistry();
@@ -704,12 +745,14 @@ function App() {
       )}
 
       {/* 无路径文件首次保存：复用应用内的新建文件弹窗。 */}
-      {pendingNewFileSave && pendingNewFileSaveTab && (
+      {!settingsOpen && pendingNewFileSave && pendingNewFileSaveTab && (
         <NewFileDialog
           key={pendingNewFileSaveTab.id}
           initialBaseName={pendingNewFileSaveTab.name.replace(/\.[^.]+$/, '')}
           initialLanguage={pendingNewFileSaveTab.language}
           defaultDir={pendingNewFileSave.defaultDir}
+          sourceContent={pendingNewFileSaveTab.content}
+          onConfigureAi={() => useSettingsStore.getState().openSettings('ai')}
           onConfirm={handleNewFileSaveConfirm}
           onCancel={() => setPendingNewFileSave(null)}
         />

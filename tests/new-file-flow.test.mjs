@@ -55,5 +55,8 @@ test('duplicate create failures stay visible in the new-file dialog for retry', 
     /const handleSubmit = async \(\) => \{[\s\S]*?await onConfirm\(name, selectedLang, targetDir\)[\s\S]*?catch \(error\)[\s\S]*?setSubmitError/,
   );
   assert.match(dialogSource, /<p[\s\S]*?role="alert"[\s\S]*?>\s*\{submitError\}\s*<\/p>/);
-  assert.match(dialogSource, /submitting \? '正在创建…' : '创建'/);
+  assert.match(
+    dialogSource,
+    /submitting \? '正在创建…' : isGenerating \? '等待 AI 命名…' : '创建'/,
+  );
 });

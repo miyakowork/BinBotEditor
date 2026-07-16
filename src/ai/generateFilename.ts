@@ -25,6 +25,13 @@ export interface ManualFilenameRequestSnapshot {
   modelId: string;
 }
 
+export interface NewFileFilenameRequestSnapshot {
+  requestId: number;
+  language: string;
+  providerId: string;
+  modelId: string;
+}
+
 export function isManualFilenameRequestCurrent(
   start: ManualFilenameRequestSnapshot,
   current: ManualFilenameRequestSnapshot,
@@ -32,6 +39,16 @@ export function isManualFilenameRequestCurrent(
   return start.requestId === current.requestId
     && start.tabId === current.tabId
     && start.path === current.path
+    && start.providerId === current.providerId
+    && start.modelId === current.modelId;
+}
+
+export function isNewFileFilenameRequestCurrent(
+  start: NewFileFilenameRequestSnapshot,
+  current: NewFileFilenameRequestSnapshot,
+): boolean {
+  return start.requestId === current.requestId
+    && start.language === current.language
     && start.providerId === current.providerId
     && start.modelId === current.modelId;
 }
