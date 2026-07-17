@@ -42,6 +42,7 @@ import { markdownLivePreview } from '../utils/markdownLivePreview';
 import { markdownInput } from '../editor/markdownInput';
 import ContextMenu, { type MenuItem } from './ContextMenu';
 import JsonToolbar, { type JsonToolStatus } from './JsonToolbar';
+import MarkdownToolbar from './MarkdownToolbar';
 import {
   cursorTargetForContextMenu,
   getContextMenuAvailability,
@@ -151,6 +152,7 @@ function Editor() {
   const bracketMatchingOn = useSettingsStore((s) => s.settings.bracketMatching);
   const editorLineHeight = useSettingsStore((s) => s.settings.editorLineHeight);
   const mdLivePreview = useSettingsStore((s) => s.settings.markdownLivePreview);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
   const aiFilenameMaxChars = useSettingsStore((s) => s.settings.aiFilenameMaxChars);
   const catalogStatus = useAiCatalogStore((s) => s.status);
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
@@ -736,6 +738,7 @@ function Editor() {
     activeTab?.name ?? '',
     activeTab?.language,
   );
+  const showMarkdownToolbar = activeTab?.language === 'markdown';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -798,6 +801,12 @@ function Editor() {
           onEscape={() => replaceWholeDocument(escapeJsonContent, '转义完成')}
           onUnescape={() => replaceWholeDocument(unescapeJsonContent, '已去除转义')}
           onCompactCopy={() => void handleCompactCopy()}
+        />
+      )}
+      {showMarkdownToolbar && (
+        <MarkdownToolbar
+          livePreviewEnabled={mdLivePreview}
+          onToggleLivePreview={() => updateSetting('markdownLivePreview', !mdLivePreview)}
         />
       )}
       <div

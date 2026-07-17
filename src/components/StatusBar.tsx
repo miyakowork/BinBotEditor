@@ -1,7 +1,6 @@
 import { useState, useRef, useMemo } from 'react';
-import { Eye, EyeOff, FileWarning } from 'lucide-react';
+import { FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
-import { useSettingsStore } from '../store/settingsStore';
 import { getLanguageName, languages } from '../utils/languages';
 import { getLanguageIcon } from '../utils/fileIcons';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
@@ -11,8 +10,6 @@ import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 function StatusBar() {
   const activeTab = useEditorStore((s) => s.getActiveTab());
   const setLanguage = useEditorStore((s) => s.setLanguage);
-  const mdLivePreview = useSettingsStore((s) => s.settings.markdownLivePreview);
-  const updateSetting = useSettingsStore((s) => s.updateSetting);
   const [langDialogOpen, setLangDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -61,24 +58,8 @@ function StatusBar() {
           </span>
         </div>
 
-        {/* Right: 实时预览 · 行:列 · 编码 · 语言 */}
+        {/* Right: 行:列 · 编码 · 语言 */}
         <div className="flex items-center gap-3 shrink-0">
-          {activeTab.language === 'markdown' && (
-            <FocusSafeButton
-              type="button"
-              restoreFocus="editor"
-              onClick={() => updateSetting('markdownLivePreview', !mdLivePreview)}
-              title={mdLivePreview ? '实时预览：开（点击关闭）' : '实时预览：关（点击开启）'}
-              className={`flex items-center gap-1 px-1.5 py-0.5 -mx-1 rounded cursor-pointer transition-all duration-200 outline-none hover:bg-gray-200 dark:hover:bg-[#37373d] ${
-                mdLivePreview
-                  ? 'text-blue-600 dark:text-blue-400'
-                  : 'text-gray-500 dark:text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
-              }`}
-            >
-              {mdLivePreview ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              <span>实时预览</span>
-            </FocusSafeButton>
-          )}
           <span className="tabular-nums transition-all duration-200">
             Ln {activeTab.cursorLine}, Col {activeTab.cursorCol}
           </span>

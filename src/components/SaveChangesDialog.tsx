@@ -22,11 +22,10 @@ function SaveChangesDialog({
   onCancel,
 }: SaveChangesDialogProps) {
   const dialogRef = useRef<HTMLFormElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
   useTemporaryFocus({
     active: true,
     containerRef: dialogRef,
-    initialFocusRef: cancelRef,
+    initialFocusRef: dialogRef,
     onEscape: () => { if (!saving) onCancel(); },
   });
 
@@ -42,11 +41,12 @@ function SaveChangesDialog({
     >
       <form
         ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="save-changes-title"
         onSubmit={handleSubmit}
-        className="w-[460px] max-w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-2xl dark:border-[#3c3c3c] dark:bg-[#252526]"
+        className="w-[460px] max-w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-2xl outline-none dark:border-[#3c3c3c] dark:bg-[#252526]"
       >
         <div className="flex gap-3 px-5 pt-5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 dark:bg-amber-500/15">
@@ -78,7 +78,6 @@ function SaveChangesDialog({
             不保存
           </FocusSafeButton>
           <FocusSafeButton
-            ref={cancelRef}
             type="button"
             disabled={saving}
             onClick={onCancel}

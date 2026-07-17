@@ -35,6 +35,7 @@ const remainingActionSources = {
   ShortcutRecorder: readSource('src/components/ui/ShortcutRecorder.tsx'),
   Toolbar: readSource('src/components/Toolbar.tsx'),
   JsonToolbar: readSource('src/components/JsonToolbar.tsx'),
+  MarkdownToolbar: readSource('src/components/MarkdownToolbar.tsx'),
   StatusBar: readSource('src/components/StatusBar.tsx'),
 };
 
@@ -88,6 +89,17 @@ test('settings opens with neutral dialog focus instead of selecting the close bu
   );
   assert.match(settings, /<div ref=\{dialogRef\}[^>]*tabIndex=\{-1\}[^>]*role="dialog"/);
   assert.doesNotMatch(settings, /closeButtonRef/);
+});
+
+test('save changes dialog opens with neutral form focus instead of selecting cancel', () => {
+  const dialog = temporarySurfaceSources.SaveChangesDialog;
+  assert.match(
+    dialog,
+    /useTemporaryFocus\(\{[\s\S]*?containerRef: dialogRef,[\s\S]*?initialFocusRef: dialogRef,[\s\S]*?onEscape:/,
+  );
+  assert.match(dialog, /<form[\s\S]*?ref=\{dialogRef\}[\s\S]*?tabIndex=\{-1\}[\s\S]*?role="dialog"/);
+  assert.match(dialog, /outline-none/);
+  assert.doesNotMatch(dialog, /cancelRef/);
 });
 
 test('context menus use semantic focus-safe items and a temporary focus layer', () => {
