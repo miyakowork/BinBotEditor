@@ -4,12 +4,14 @@ import test from 'node:test';
 
 const editorSource = readFileSync(new URL('../../src/components/Editor.tsx', import.meta.url), 'utf8');
 const dialogSource = readFileSync(new URL('../../src/components/RenamePathDialog.tsx', import.meta.url), 'utf8');
+const tabBarSource = readFileSync(new URL('../../src/components/TabBar.tsx', import.meta.url), 'utf8');
+const fileTreeSource = readFileSync(new URL('../../src/components/FileTree.tsx', import.meta.url), 'utf8');
 const storeSource = readFileSync(new URL('../../src/store/editorStore.ts', import.meta.url), 'utf8');
 const clientSource = readFileSync(new URL('../../src/ai/client.ts', import.meta.url), 'utf8');
 const providersSource = readFileSync(new URL('../../src/ai/providers.ts', import.meta.url), 'utf8');
 
 test('editor menu exposes AI filename generation near Format and disables it while loading', () => {
-  assert.match(editorSource, /label: '格式化'[\s\S]*?label: 'AI 生成文件名'/);
+  assert.match(editorSource, /label: formatLabel[\s\S]*?label: 'AI 生成文件名'/);
   assert.match(editorSource, /label: 'AI 生成文件名'[\s\S]*?disabled: catalogStatus !== 'ready' \|\| isGeneratingFilename/);
 });
 
@@ -35,6 +37,41 @@ test('manual success and error discard deferred results after provider/model swi
 test('editor passes the generated suggestion to RenamePathDialog', () => {
   assert.match(dialogSource, /suggestion\?: string/);
   assert.match(editorSource, /<RenamePathDialog[\s\S]*?suggestion=\{/);
+});
+
+test('rename dialog generates an editable filename from an optional AI source', () => {
+  assert.match(dialogSource, /export interface RenamePathAiSource[\s\S]*?load: \(\) => Promise<\{ content: string; language: string \}>/);
+  assert.match(dialogSource, /aiSource\?: RenamePathAiSource/);
+  assert.match(dialogSource, /ensureAiVaultUnlocked\(\)[\s\S]*?aiSource\.load\(\)[\s\S]*?generateFilenameSuggestion\(\{/);
+  assert.match(dialogSource, /setName\(suggestion\)/);
+  assert.match(dialogSource, />AI 标题</);
+});
+
+test('rename dialog keeps AI failures retryable and stale results inert', () => {
+  assert.match(dialogSource, /aiRequestId\.current \+= 1/);
+  assert.match(dialogSource, /if \(aiRequestId\.current !== requestId\) return/);
+  assert.match(dialogSource, /aiFilenameErrorMessage\(generationError\)/);
+  assert.match(dialogSource, /openSettings\('ai'\)/);
+});
+
+test('rename submission is blocked only while rename or AI generation is active', () => {
+  assert.match(dialogSource, /const busy = renaming \|\| isGeneratingAi/);
+  assert.match(dialogSource, /if \(busy\) return/);
+  assert.match(dialogSource, /disabled=\{busy\}/);
+});
+
+test('tab and editor rename dialogs provide the latest in-memory file content', () => {
+  assert.match(tabBarSource, /<RenamePathDialog[\s\S]*?aiSource=\{\{[\s\S]*?useEditorStore\.getState\(\)\.tabs/);
+  assert.match(tabBarSource, /content: currentTab\.content,[\s\S]*?language: currentTab\.language/);
+  assert.match(editorSource, /<RenamePathDialog[\s\S]*?aiSource=\{\{[\s\S]*?content: currentTab\.content,[\s\S]*?language: currentTab\.language/);
+});
+
+test('file-tree rename uses open content first and reads closed files lazily', () => {
+  assert.match(fileTreeSource, /pendingRename\.is_dir \? undefined : \{/);
+  assert.match(fileTreeSource, /useEditorStore\.getState\(\)\.tabs\.find[\s\S]*?tab\.path === pendingRename\.path/);
+  assert.match(fileTreeSource, /return \{ content: openTab\.content, language: openTab\.language \}/);
+  assert.match(fileTreeSource, /const content = await readFile\(pendingRename\.path\)/);
+  assert.match(fileTreeSource, /language: detectLanguage\(pendingRename\.path, content\)/);
 });
 
 test('unsaved rename changes only path-null tabs and persists the session', () => {

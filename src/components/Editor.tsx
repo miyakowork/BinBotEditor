@@ -910,6 +910,17 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
           currentName={pendingFilenameRename.currentName}
           suggestion={pendingFilenameRename.suggestion}
           parentPath={pendingFilenameRename.path?.replace(/[\\/][^\\/]+$/, '') ?? '未保存文件'}
+          aiSource={{
+            load: async () => {
+              const currentTab = useEditorStore.getState().tabs.find(
+                (tab) => tab.id === pendingFilenameRename.tabId,
+              );
+              if (!currentTab || currentTab.path !== pendingFilenameRename.path) {
+                throw new Error('文件状态已变化，请重新生成');
+              }
+              return { content: currentTab.content, language: currentTab.language };
+            },
+          }}
           renaming={isRenamingFilename}
           error={filenameRenameError}
           onConfirm={(name) => void handleFilenameRename(name)}

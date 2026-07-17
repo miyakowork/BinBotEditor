@@ -32,7 +32,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const [pendingRename, setPendingRename] = useState<{ path: string; name: string } | null>(null);
+  const [pendingRename, setPendingRename] = useState<{ tabId: string; path: string; name: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
 
@@ -80,7 +80,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
         onClick: () => {
           if (tabPath && targetTab) {
             setRenameError(null);
-            setPendingRename({ path: tabPath, name: targetTab.name });
+            setPendingRename({ tabId: targetTab.id, path: tabPath, name: targetTab.name });
           }
         },
         disabled: !tabPath,
@@ -233,6 +233,15 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
         <RenamePathDialog
           currentName={pendingRename.name}
           parentPath={renameParentPath}
+          aiSource={{
+            load: async () => {
+              const currentTab = useEditorStore.getState().tabs.find((tab) => tab.id === pendingRename.tabId);
+              if (!currentTab || currentTab.path !== pendingRename.path) {
+                throw new Error('文件状态已变化，请重新打开重命名弹窗');
+              }
+              return { content: currentTab.content, language: currentTab.language };
+            },
+          }}
           renaming={renaming}
           error={renameError}
           onConfirm={handleRename}
