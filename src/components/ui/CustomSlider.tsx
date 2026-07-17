@@ -19,7 +19,7 @@ export default function CustomSlider({ min, max, step, value, onChange, unit = '
         <div className="absolute inset-x-0 h-1.5 rounded-full bg-gray-200 dark:bg-gray-600" />
         {/* Filled track */}
         <div
-          className="absolute h-1.5 rounded-full bg-blue-500 dark:bg-blue-400 transition-[width] duration-75"
+          className="absolute h-1.5 rounded-full bg-brand dark:bg-brand transition-[width] duration-75"
           style={{ width: `${percent}%` }}
         />
         {/* Native range (transparent, for interaction) */}
@@ -45,7 +45,7 @@ export default function CustomSlider({ min, max, step, value, onChange, unit = '
             [&::-webkit-slider-thumb]:hover:shadow-lg
             [&::-webkit-slider-thumb]:active:shadow-lg
             [&::-webkit-slider-thumb]:active:ring-2
-            [&::-webkit-slider-thumb]:active:ring-blue-400/40
+            [&::-webkit-slider-thumb]:active:ring-brand/40
             [&::-moz-range-thumb]:w-3.5
             [&::-moz-range-thumb]:h-3.5
             [&::-moz-range-thumb]:rounded-full

@@ -88,7 +88,7 @@ function SaveChangesDialog({
           <FocusSafeButton
             type="submit"
             disabled={saving}
-            className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60"
+            className="rounded-md bg-brand px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-strong disabled:cursor-wait disabled:opacity-60"
           >
             {saving ? '正在保存…' : '保存'}
           </FocusSafeButton>

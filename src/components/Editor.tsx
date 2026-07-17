@@ -125,6 +125,19 @@ function buildSettingsTheme(fontSize: number, fontFamily: string, lineHeight: nu
   });
 }
 
+/** 使用官网品牌紫突出光标所在行，同时保持语法高亮的可读性。 */
+function buildBrandTheme(dark: boolean) {
+  return EditorView.theme({
+    '.cm-activeLine': {
+      backgroundColor: dark ? 'rgba(112, 71, 232, 0.16)' : 'rgba(112, 71, 232, 0.08)',
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: dark ? 'rgba(112, 71, 232, 0.22)' : 'rgba(112, 71, 232, 0.12)',
+      color: dark ? '#d8ccff' : '#6038D9',
+    },
+  });
+}
+
 /**
  * CodeMirror 6 React wrapper.
  * - Recreates the EditorState whenever the active tab id changes (switch document).
@@ -278,7 +291,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
         markdownInputComp.current.of(
           activeTab.language === 'markdown' ? markdownInput() : [],
         ),
-        themeComp.current.of(theme === 'dark' ? [oneDark] : []),
+        themeComp.current.of(theme === 'dark' ? [oneDark, buildBrandTheme(true)] : [buildBrandTheme(false)]),
         settingsThemeComp.current.of(buildSettingsTheme(s.fontSize, s.fontFamily, s.editorLineHeight)),
         updateListener,
       ],
@@ -362,7 +375,9 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   useEffect(() => {
     if (!viewRef.current) return;
     viewRef.current.dispatch({
-      effects: themeComp.current.reconfigure(theme === 'dark' ? [oneDark] : []),
+      effects: themeComp.current.reconfigure(
+        theme === 'dark' ? [oneDark, buildBrandTheme(true)] : [buildBrandTheme(false)],
+      ),
     });
   }, [theme]);
 

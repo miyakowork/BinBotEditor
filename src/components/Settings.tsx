@@ -189,7 +189,7 @@ function RadioGroup<T extends string>({
           onClick={() => onChange(o.value)}
           className={`text-xs px-3 py-1 transition-colors duration-100 ${
             value === o.value
-              ? 'bg-blue-500 text-white'
+              ? 'bg-brand text-white'
               : 'bg-white dark:bg-[#2a2a2a] text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333]'
           }`}
         >
@@ -404,7 +404,7 @@ function Settings() {
         {/* 顶部标题栏 */}
         <div className="flex items-center justify-between h-12 shrink-0 px-5 border-b border-gray-200 dark:border-[#2d2d2d]">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-blue-500" />
+            <SlidersHorizontal className="w-4 h-4 text-brand" />
             <span className="text-[15px] font-semibold text-gray-800 dark:text-gray-100">设置</span>
           </div>
           <Tooltip content="关闭 (Esc)">
@@ -426,11 +426,11 @@ function Settings() {
                 onClick={() => setCategory(c.id)}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 mb-0.5 rounded-lg text-sm transition-all duration-150 ${
                   category === c.id
-                    ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 font-medium'
+                    ? 'bg-brand/10 text-brand dark:text-violet-300 font-medium'
                     : 'text-gray-600 dark:text-gray-400 hover:bg-gray-200/70 dark:hover:bg-[#2f2f2f]'
                 }`}
               >
-                <span className={category === c.id ? 'text-blue-500 dark:text-blue-400' : ''}>{c.icon}</span>
+                <span className={category === c.id ? 'text-brand dark:text-violet-300' : ''}>{c.icon}</span>
                 <span>{c.label}</span>
               </FocusSafeButton>
             ))}
@@ -632,7 +632,7 @@ function Settings() {
                 <div className="flex items-center gap-1.5">
                   <FocusSafeButton
                     onClick={handlePickDefaultFolder}
-                    className="flex items-center gap-1.5 px-3 py-1 text-xs rounded bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1 text-xs rounded bg-brand hover:bg-brand-strong text-white font-medium transition-colors"
                   >
                     <FolderOpen className="w-3.5 h-3.5" />
                     {settings.defaultFolder ? '更改' : '选择'}
@@ -726,12 +726,12 @@ function Settings() {
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') void handleSecretSave();
                           }}
-                          className="w-44 rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 outline-none transition-colors focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:bg-[#2a2a2a] dark:text-gray-200"
+                          className="w-44 rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 outline-none transition-colors focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:bg-[#2a2a2a] dark:text-gray-200"
                         />
                         <FocusSafeButton
                           onClick={() => void handleSecretSave()}
                           disabled={aiControlsDisabled || credentialBusy !== null || !secretInput.trim()}
-                          className="rounded bg-blue-500 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="rounded bg-brand px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {credentialBusy === 'saving' ? '保存中…' : '保存'}
                         </FocusSafeButton>
@@ -864,7 +864,7 @@ function Settings() {
                 id="about-title"
                 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100"
               >BinBot Editor</h2>
-              <p className="mt-1.5 text-xs font-medium tracking-wide text-blue-600 dark:text-blue-400">版本 0.3.0</p>
+              <p className="mt-1.5 text-xs font-medium tracking-wide text-brand dark:text-violet-300">版本 0.3.0</p>
               <p className="mt-5 max-w-sm text-sm leading-6 text-gray-500 dark:text-gray-400">
                 一款支持语法高亮与多标签页的现代代码编辑器
               </p>

@@ -275,7 +275,7 @@ function NewFileDialog({
           : 'AI 命名';
   const aiActionDisabled = isGenerating || aiAvailability === 'checking';
   const aiActionClass = aiAvailability === 'ready'
-    ? 'text-blue-600 dark:text-blue-300 bg-blue-50/80 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20'
+    ? 'text-brand dark:text-violet-300 bg-brand/5 dark:bg-brand/10 hover:bg-brand/10 dark:hover:bg-brand/20'
     : 'text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-[#2a2a2b] hover:bg-gray-200 dark:hover:bg-[#333]';
 
   return (
@@ -300,7 +300,7 @@ function NewFileDialog({
           {/* 文件名 */}
           <div>
             <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1.5">文件名</label>
-            <div className="flex items-stretch w-full rounded-md border border-gray-200 dark:border-[#3c3c3c] bg-gray-50 dark:bg-[#1e1e1e] overflow-hidden focus-within:border-blue-400 dark:focus-within:border-blue-500 transition-colors">
+            <div className="flex items-stretch w-full rounded-md border border-gray-200 dark:border-[#3c3c3c] bg-gray-50 dark:bg-[#1e1e1e] overflow-hidden focus-within:border-brand dark:focus-within:border-brand transition-colors">
               <input
                 ref={nameInputRef}
                 type="text"
@@ -367,7 +367,7 @@ function NewFileDialog({
                     aria-label="撤回 AI 命名"
                     disabled={isGenerating}
                     onClick={handleUndoAiName}
-                    className="shrink-0 flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-500/10 disabled:opacity-50"
+                    className="shrink-0 flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-brand transition-colors hover:bg-brand/5 dark:text-violet-300 dark:hover:bg-brand/10 disabled:opacity-50"
                   >
                     <Undo2 className="h-3.5 w-3.5" />
                     撤回
@@ -392,7 +392,7 @@ function NewFileDialog({
             <div className="relative" ref={langDropdownRef}>
               <FocusSafeButton
                 onClick={() => setLangDropdownOpen((v) => !v)}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md outline-none text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-[#555] focus:border-blue-400 dark:focus:border-blue-500 transition-colors"
+                className="w-full flex items-center justify-between px-3 py-2 text-sm bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md outline-none text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-[#555] focus:border-brand dark:focus:border-brand transition-colors"
               >
                 <span>{selectedLangName}</span>
                 <svg
@@ -422,7 +422,7 @@ function NewFileDialog({
                         }
                       }}
                       placeholder="搜索语言…"
-                      className="w-full px-2 py-1 text-xs bg-gray-50 dark:bg-[#2d2d2d] border border-gray-200 dark:border-[#555] rounded outline-none text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 focus:border-blue-400 dark:focus:border-blue-500"
+                      className="w-full px-2 py-1 text-xs bg-gray-50 dark:bg-[#2d2d2d] border border-gray-200 dark:border-[#555] rounded outline-none text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand dark:focus:border-brand"
                     />
                   </div>
                   <ul className="overflow-y-auto flex-1 py-1">
@@ -437,14 +437,14 @@ function NewFileDialog({
                           onClick={() => handleSelectLang(lang.id)}
                           className={`flex w-full items-center justify-start gap-2 px-3 py-1.5 text-left text-sm cursor-pointer transition-colors duration-100 ${
                             lang.id === selectedLang
-                              ? 'bg-blue-50 dark:bg-[#094771] text-blue-600 dark:text-blue-300 font-medium'
+                              ? 'bg-brand/5 dark:bg-brand/25 text-brand dark:text-violet-300 font-medium'
                               : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2a2d2e]'
                           }`}
                         >
                           <Icon size={16} className={`shrink-0 ${color}`} />
                           <span className="min-w-0 flex-1 text-left">{lang.name}</span>
                           {lang.id === selectedLang && (
-                            <span className="text-blue-400 dark:text-blue-500">✓</span>
+                            <span className="text-brand dark:text-violet-300">✓</span>
                           )}
                         </FocusSafeButton>
                         </li>
@@ -491,7 +491,7 @@ function NewFileDialog({
           <FocusSafeButton
             disabled={submitting || isGenerating}
             onClick={() => { void handleSubmit(); }}
-            className="px-4 py-1.5 text-sm rounded-md bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors disabled:cursor-wait disabled:opacity-60"
+            className="px-4 py-1.5 text-sm rounded-md bg-brand hover:bg-brand-strong text-white font-medium transition-colors disabled:cursor-wait disabled:opacity-60"
           >
             {submitting ? '正在创建…' : isGenerating ? '等待 AI 命名…' : '创建'}
           </FocusSafeButton>

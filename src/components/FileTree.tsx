@@ -241,7 +241,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
         }}
         className={`group flex min-h-7 w-full min-w-0 items-center gap-1.5 py-1.5 pr-2 text-left cursor-pointer select-none transition-colors duration-150 ${
           isActive
-            ? 'bg-blue-100 dark:bg-[#37373d] text-gray-900 dark:text-gray-100'
+            ? 'bg-brand/10 dark:bg-brand/20 text-gray-900 dark:text-gray-100'
             : isHidden
               ? 'text-gray-400 dark:text-gray-500 hover:bg-gray-200/50 dark:hover:bg-[#2a2a2b]/70'
               : 'text-gray-600 dark:text-gray-400 hover:bg-gray-200/70 dark:hover:bg-[#2a2a2b]'
@@ -417,7 +417,7 @@ function FileTree({ width }: FileTreeProps) {
                   onClick={handleToggleHidden}
                   className={`shrink-0 flex items-center justify-center w-5 h-5 rounded transition-colors duration-100 hover:bg-gray-300 dark:hover:bg-[#3a3a3a] ${
                     showHidden
-                      ? 'text-blue-500 dark:text-blue-400'
+                      ? 'text-brand dark:text-violet-300'
                       : 'text-gray-400 dark:text-gray-500'
                   }`}
                 >

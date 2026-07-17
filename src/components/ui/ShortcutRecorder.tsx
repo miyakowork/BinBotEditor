@@ -89,10 +89,10 @@ export default function ShortcutRecorder({
         }}
         className={`min-w-[92px] px-2.5 py-1 text-xs font-mono rounded border text-center transition-colors duration-100 ${
           recording
-            ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 animate-pulse'
+            ? 'border-brand bg-brand/5 dark:bg-brand/10 text-brand dark:text-violet-300 animate-pulse'
             : value
-              ? 'border-gray-200 dark:border-[#3a3a3a] bg-gray-100 dark:bg-[#2a2a2a] text-gray-700 dark:text-gray-300 hover:border-blue-400 dark:hover:border-blue-500'
-              : 'border-dashed border-gray-300 dark:border-[#3a3a3a] bg-transparent text-gray-400 dark:text-gray-500 hover:border-blue-400'
+              ? 'border-gray-200 dark:border-[#3a3a3a] bg-gray-100 dark:bg-[#2a2a2a] text-gray-700 dark:text-gray-300 hover:border-brand dark:hover:border-brand'
+              : 'border-dashed border-gray-300 dark:border-[#3a3a3a] bg-transparent text-gray-400 dark:text-gray-500 hover:border-brand'
         }`}
       >
         {recording ? '按下快捷键…' : formatAccel(value)}

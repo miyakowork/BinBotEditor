@@ -50,7 +50,7 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenPro
     <div className="flex-1 min-h-0 flex flex-col items-center justify-center bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 select-none animate-fade-in">
       <FileText className="w-16 h-16 mb-4 text-gray-300 dark:text-gray-600 animate-float" />
 
-      <h1 className="text-3xl font-semibold tracking-tight text-gray-800 dark:bg-gradient-to-r dark:from-blue-400 dark:to-purple-500 dark:bg-clip-text dark:text-transparent">
+      <h1 className="text-3xl font-semibold tracking-tight text-brand dark:text-violet-300">
         BinBot Editor
       </h1>
 
@@ -74,7 +74,7 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenPro
             type="button"
             onClick={shortcut.onClick}
             disabled={!shortcut.onClick}
-            className="group flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg px-3 text-sm text-gray-500 transition-colors duration-150 hover:bg-gray-50 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:text-gray-400 dark:hover:bg-white/[0.035] dark:hover:text-gray-200 disabled:pointer-events-none disabled:text-gray-400/65 dark:disabled:text-gray-500/70 animate-slide-in"
+            className="group flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg px-3 text-sm text-gray-500 transition-colors duration-150 hover:bg-gray-50 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:text-gray-400 dark:hover:bg-white/[0.035] dark:hover:text-gray-200 disabled:pointer-events-none disabled:text-gray-400/65 dark:disabled:text-gray-500/70 animate-slide-in"
             style={{ animationDelay: `${150 + index * 60}ms` }}
           >
             <span>{shortcut.label}</span>

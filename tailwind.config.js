@@ -6,7 +6,14 @@ export default {
   ],
   darkMode: 'class',
   theme: {
-    extend: {},
+    extend: {
+      colors: {
+        brand: {
+          DEFAULT: '#7047E8',
+          strong: '#6038D9',
+        },
+      },
+    },
   },
   plugins: [],
 }

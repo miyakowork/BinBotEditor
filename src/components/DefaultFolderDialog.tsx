@@ -28,8 +28,8 @@ function DefaultFolderDialog({ onSelectFolder, onSkip }: DefaultFolderDialogProp
       <div ref={dialogRef} role="dialog" aria-modal="true" className="w-[420px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c] overflow-hidden">
         {/* 图标 + 标题 */}
         <div className="flex flex-col items-center px-6 pt-7 pb-2 text-center">
-          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-500/15 mb-3">
-            <FolderOpen className="w-6 h-6 text-blue-500 dark:text-blue-400" />
+          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-brand/5 dark:bg-brand/15 mb-3">
+            <FolderOpen className="w-6 h-6 text-brand dark:text-violet-300" />
           </div>
           <h2 className="text-base font-semibold text-gray-800 dark:text-gray-200">
             设置默认工作目录
@@ -51,7 +51,7 @@ function DefaultFolderDialog({ onSelectFolder, onSkip }: DefaultFolderDialogProp
           </FocusSafeButton>
           <FocusSafeButton
             onClick={onSelectFolder}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-sm rounded-md bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors"
+            className="flex items-center gap-1.5 px-4 py-1.5 text-sm rounded-md bg-brand hover:bg-brand-strong text-white font-medium transition-colors"
           >
             <FolderOpen className="w-4 h-4" />
             选择文件夹

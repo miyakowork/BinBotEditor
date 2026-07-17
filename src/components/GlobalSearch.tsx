@@ -172,7 +172,7 @@ function GlobalSearch() {
         {/* 搜索输入区 */}
         <div className="shrink-0 px-4 pt-4 pb-3">
           {/* 搜索框 */}
-          <div className="flex items-center gap-2 px-3 py-2 rounded-md border border-gray-300 dark:border-[#444] bg-white dark:bg-[#1e1e1e] focus-within:border-blue-500 dark:focus-within:border-blue-500 transition-colors shadow-sm">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-md border border-gray-300 dark:border-[#444] bg-white dark:bg-[#1e1e1e] focus-within:border-brand dark:focus-within:border-brand transition-colors shadow-sm">
             <Search className="w-4 h-4 text-gray-400 shrink-0" />
             <input
               ref={inputRef}
@@ -188,7 +188,7 @@ function GlobalSearch() {
                 onClick={toggleCaseSensitive}
                 className={`flex items-center justify-center w-7 h-7 rounded transition-colors ${
                   caseSensitive
-                    ? 'text-blue-500 bg-blue-500/15'
+                    ? 'text-brand bg-brand/15'
                     : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333]'
                 }`}
               >
@@ -203,8 +203,8 @@ function GlobalSearch() {
               onClick={toggleScope}
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded transition-colors ${
                 searchScope === 'folder'
-                  ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                  : 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                  ? 'bg-brand/10 text-brand dark:text-violet-300'
+                  : 'bg-brand/10 text-brand dark:text-violet-300'
               }`}
             >
               {searchScope === 'folder' ? (
@@ -270,7 +270,7 @@ function GlobalSearch() {
                       <FocusSafeNavigationItem
                         key={`${filePath}-${item.line_number}-${idx}`}
                         onClick={() => handleResultClick(item)}
-                        className="flex items-center gap-2 w-full px-4 pl-10 py-1 text-left hover:bg-blue-50 dark:hover:bg-[#2a2d3e] transition-colors group"
+                        className="flex items-center gap-2 w-full px-4 pl-10 py-1 text-left hover:bg-brand/5 dark:hover:bg-brand/15 transition-colors group"
                       >
                         <span className="shrink-0 text-[11px] text-gray-400 dark:text-gray-500 w-8 text-right tabular-nums font-mono">
                           {item.line_number}

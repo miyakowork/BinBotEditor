@@ -797,7 +797,7 @@ function App() {
             {/* 可拖拽的分隔条 */}
             <div
               onMouseDown={handleResizeStart}
-              className="shrink-0 w-1 h-full cursor-col-resize bg-gray-200 dark:bg-[#2d2d2d] hover:bg-blue-400 dark:hover:bg-blue-500 active:bg-blue-500 transition-colors duration-100"
+              className="shrink-0 w-1 h-full cursor-col-resize bg-gray-200 dark:bg-[#2d2d2d] hover:bg-brand/70 dark:hover:bg-brand active:bg-brand transition-colors duration-100"
             />
           </>
         )}

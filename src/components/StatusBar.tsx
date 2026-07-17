@@ -99,7 +99,7 @@ function StatusBar() {
                   }
                 }}
                 placeholder="Select language"
-                className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md outline-none text-gray-800 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 focus:border-blue-400 dark:focus:border-blue-500 transition-colors"
+                className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md outline-none text-gray-800 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand dark:focus:border-brand transition-colors"
               />
             </div>
 
@@ -116,14 +116,14 @@ function StatusBar() {
                     onClick={() => handleSelect(lang.id)}
                     className={`flex w-[calc(100%-0.5rem)] items-center justify-start gap-2 mx-1 px-3 py-1.5 text-left text-sm rounded cursor-pointer transition-colors duration-100 ${
                       lang.id === activeTab.language
-                        ? 'bg-blue-50 dark:bg-[#094771] text-blue-600 dark:text-blue-300 font-medium'
+                        ? 'bg-brand/5 dark:bg-brand/25 text-brand dark:text-violet-300 font-medium'
                         : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2a2d2e]'
                     }`}
                   >
                     <Icon size={16} className={`shrink-0 ${color}`} />
                     <span className="min-w-0 flex-1 text-left">{lang.name}</span>
                     {lang.id === activeTab.language && (
-                      <span className="text-blue-400 dark:text-blue-500">✓</span>
+                      <span className="text-brand dark:text-violet-300">✓</span>
                     )}
                   </FocusSafeButton>
                   </li>

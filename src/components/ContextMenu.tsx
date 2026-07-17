@@ -89,7 +89,7 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
                 ? 'text-gray-400 dark:text-gray-600 cursor-default'
                 : item.danger
                   ? 'text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white cursor-pointer'
-                : 'hover:bg-blue-500 hover:text-white cursor-pointer'
+                : 'hover:bg-brand hover:text-white cursor-pointer'
             }`}
           >
             <span className="truncate">{item.label}</span>

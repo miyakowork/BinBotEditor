@@ -141,7 +141,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
             <div
               key={tab.id}
               onContextMenu={(e) => handleContextMenu(e, tab.id)}
-              className={`group relative flex items-center h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-gray-200 dark:border-[#2d2d2d] text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-gradient-to-r after:from-blue-400 after:to-blue-600 after:transition-all after:duration-200 ${
+              className={`group relative flex items-center h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-gray-200 dark:border-[#2d2d2d] text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-brand after:transition-all after:duration-200 ${
                 isActive
                   ? 'bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-gray-100 after:opacity-100 after:scale-x-100'
                   : 'bg-gray-100 dark:bg-[#252526] text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-[#2a2a2b] after:opacity-0 after:scale-x-0'
@@ -192,7 +192,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                 >
                   {tab.isDirty ? (
                     <>
-                      <span className="w-2 h-2 rounded-full bg-current animate-pulse-dot group-hover:hidden" />
+                      <span className="w-2 h-2 rounded-full bg-brand animate-pulse-dot group-hover:hidden" />
                       <X className="hidden group-hover:block w-3 h-3" />
                     </>
                   ) : (

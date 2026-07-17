@@ -72,8 +72,8 @@ function RenamePathDialog({
         className="w-[460px] max-w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-2xl dark:border-[#3c3c3c] dark:bg-[#252526]"
       >
         <div className="flex items-center gap-3 px-5 pt-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 dark:bg-blue-500/15">
-            <FilePenLine className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand/5 dark:bg-brand/15">
+            <FilePenLine className="h-5 w-5 text-brand dark:text-violet-300" />
           </div>
           <div>
             <h2 id="rename-path-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">重命名</h2>
@@ -96,7 +96,7 @@ function RenamePathDialog({
               setValidationError(null);
             }}
             onKeyDown={handleKeyDown}
-            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60 dark:border-[#4b4b4b] dark:bg-[#1e1e1e] dark:text-gray-100"
+            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:opacity-60 dark:border-[#4b4b4b] dark:bg-[#1e1e1e] dark:text-gray-100"
           />
           {visibleError && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{visibleError}</p>}
         </div>
@@ -112,7 +112,7 @@ function RenamePathDialog({
           <FocusSafeButton
             disabled={renaming}
             onClick={submit}
-            className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60"
+            className="rounded-md bg-brand px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-strong disabled:cursor-wait disabled:opacity-60"
           >
             {renaming ? '正在重命名…' : '重命名'}
           </FocusSafeButton>

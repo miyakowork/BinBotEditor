@@ -198,7 +198,7 @@ export default function CustomSelect({
         onKeyDown={handleKeyDown}
         className={`flex items-center justify-between w-full text-xs rounded border px-2.5 py-1.5 transition-colors duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
           open
-            ? 'border-blue-500 dark:border-blue-400 ring-1 ring-blue-500/30 dark:ring-blue-400/30'
+            ? 'border-brand dark:border-brand ring-1 ring-brand/30 dark:ring-brand/30'
             : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
         } bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200`}
       >
@@ -259,7 +259,7 @@ export default function CustomSelect({
                   onMouseEnter={() => setActiveIndex(idx)}
                   className={`w-full px-3 py-1.5 text-left text-xs cursor-pointer transition-colors duration-100 whitespace-nowrap ${
                     isActive
-                      ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 font-medium'
+                      ? 'bg-brand/10 text-brand dark:text-violet-300 font-medium'
                       : isHighlighted
                         ? 'bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-200'
                         : 'text-gray-700 dark:text-gray-200'
