@@ -36,7 +36,7 @@ test('AI secret input is ephemeral and is cleared immediately after save', () =>
     settingsSource,
     /finally \{\s*if \(operationId === credentialOperationRef\.current\) \{[\s\S]*?setSecretInput\(''\)/,
   );
-  assert.match(settingsSource, /disabled=\{!configured\}/);
+  assert.match(settingsSource, /type CredentialStatus = 'unknown' \| 'configured' \| 'unconfigured'/);
 });
 
 test('AI inputs and toggle have stable accessible names', () => {
@@ -55,12 +55,13 @@ test('AI settings render catalog-driven Provider and model selectors', () => {
   assert.match(settingsSource, /setAiModel\(currentProvider\.id, modelId\)/);
 });
 
-test('Provider switch clears local credential state and refreshes only the selected Provider', () => {
+test('Provider switch clears local credential state without reading the selected Provider secret', () => {
   assert.match(
     settingsSource,
-    /setAiProvider\(providerId\);\s*setSecretInput\(''\);\s*setCredentialMessage\(null\);\s*void refreshConfigured\(providerId\)/,
+    /setAiProvider\(providerId\);\s*setSecretInput\(''\);\s*setCredentialMessage\(null\);\s*setCredentialStatus\('unknown'\)/,
   );
-  assert.doesNotMatch(settingsSource, /isProviderConfigured\(DEEPSEEK_PROVIDER_ID\)/);
+  assert.doesNotMatch(settingsSource, /isProviderConfigured/);
+  assert.doesNotMatch(settingsSource, /refreshConfigured/);
   assert.match(settingsSource, /credentialOperationRef\.current \+= 1/);
   assert.match(settingsSource, /operationId === credentialOperationRef\.current/);
   assert.match(settingsSource, /setCredentialBusy\(null\)/);
@@ -96,30 +97,22 @@ test('credential save delete and validate share one mutually exclusive busy stat
   assert.doesNotMatch(settingsSource, /setSaving|setValidating/);
 });
 
-test('credential mutations invalidate configured queries before publishing authoritative state', () => {
-  assert.equal(
-    (settingsSource.match(/configuredRequestRef\.current \+= 1/g) ?? []).length,
-    2,
+test('explicit credential operations publish session-only credential status', () => {
+  assert.match(
+    settingsSource,
+    /handleSecretSave[\s\S]*?await setProviderSecret[\s\S]*?setCredentialStatus\('configured'\)/,
   );
   assert.match(
     settingsSource,
-    /handleSecretSave[\s\S]*?configuredRequestRef\.current \+= 1;[\s\S]*?await setProviderSecret[\s\S]*?setConfigured\(true\)/,
+    /handleSecretDelete[\s\S]*?await deleteProviderCredential[\s\S]*?setCredentialStatus\('unconfigured'\)/,
   );
-  assert.match(
-    settingsSource,
-    /handleSecretDelete[\s\S]*?configuredRequestRef\.current \+= 1;[\s\S]*?await deleteProviderCredential[\s\S]*?setConfigured\(false\)/,
-  );
+  assert.match(settingsSource, /handleProviderValidate[\s\S]*?await validateProvider[\s\S]*?setCredentialStatus\('configured'\)/);
 });
 
-test('failed save refreshes authoritative configured state for its Provider', () => {
-  assert.match(
-    settingsSource,
-    /handleSecretSave[\s\S]*?catch \(error\) \{\s*if \(operationId === credentialOperationRef\.current\) \{[\s\S]*?setCredentialMessage\(aiErrorMessage\(error\)\);\s*void refreshConfigured\(currentProvider\.id\)/,
-  );
-  assert.match(
-    settingsSource,
-    /const requestId = \+\+configuredRequestRef\.current;[\s\S]*?if \(requestId === configuredRequestRef\.current\) setConfigured\(value\)/,
-  );
+test('not-configured validation updates status without a follow-up secret probe', () => {
+  assert.match(settingsSource, /const notConfigured = [^;]*code === 'not_configured'/);
+  assert.match(settingsSource, /if \(notConfigured\) setCredentialStatus\('unconfigured'\)/);
+  assert.doesNotMatch(settingsSource, /configuredRequestRef|lastConfiguredProviderRef/);
 });
 
 test('model selection is disabled while validation is in flight', () => {
@@ -176,12 +169,17 @@ test('frontend client exposes write-only secret and provider command wrappers', 
     'ai_complete',
     'ai_secret_set',
     'ai_secret_delete',
-    'ai_secret_is_configured',
     'ai_provider_validate',
   ]) {
     assert.match(clientSource, new RegExp(`invoke(?:<[^>]+>)?\\('${command}'`));
   }
+  assert.doesNotMatch(clientSource, /ai_secret_is_configured|isProviderConfigured/);
   assert.doesNotMatch(clientSource, /getProviderSecret|ai_secret_get/);
+});
+
+test('passive AI settings rendering never asks the credential store whether a secret exists', () => {
+  assert.doesNotMatch(settingsSource, /ai_secret_is_configured|isProviderConfigured/);
+  assert.match(settingsSource, /尚未验证/);
 });
 
 test('serialized frontend settings and session fixtures never contain AI secrets', () => {

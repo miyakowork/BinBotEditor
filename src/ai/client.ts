@@ -21,10 +21,6 @@ export function deleteProviderSecret(providerId: string): Promise<void> {
   return invoke<void>('ai_secret_delete', { providerId });
 }
 
-export function isProviderConfigured(providerId: string): Promise<boolean> {
-  return invoke<boolean>('ai_secret_is_configured', { providerId });
-}
-
 export function validateProvider(providerId: string, modelId: string): Promise<void> {
   return invoke<void>('ai_provider_validate', {
     providerId,

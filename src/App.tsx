@@ -28,7 +28,6 @@ import {
   renamePath,
 } from './utils/fileOps';
 import { generateFilenameSuggestion } from './ai/generateFilename';
-import { isProviderConfigured } from './ai/client';
 import { createAutoFilenameCoordinator } from './ai/autoRename';
 import { pathMutationCoordinator } from './ai/pathMutationCoordinator';
 import { useAiCatalogStore } from './ai/catalogStore';
@@ -129,7 +128,6 @@ function App() {
           maxChars: settings.aiFilenameMaxChars,
         };
       },
-      isProviderConfigured,
       isSelectionCurrent: (providerId, modelId) => {
         const { aiProviderId, aiModelByProvider } = useSettingsStore.getState().settings;
         return aiProviderId === providerId && aiModelByProvider[providerId] === modelId;

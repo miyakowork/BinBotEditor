@@ -13,14 +13,14 @@ test('App loads the catalog once at startup and Settings only exposes a manual r
   assert.doesNotMatch(settingsSource, /useEffect\(\(\) => \{\s*void loadAiCatalog\(\)/);
 });
 
-test('automatic naming snapshots catalog-gated provider/model settings and injects Provider Key lookup', () => {
+test('automatic naming snapshots catalog-gated provider/model settings without a passive Provider Key lookup', () => {
   const start = appSource.indexOf('getSettings: () =>');
   const end = appSource.indexOf('getTab:', start);
   const body = appSource.slice(start, end);
   assert.match(body, /const providerId = settings\.aiProviderId[\s\S]*?const modelId = settings\.aiModelByProvider\[providerId\]/);
   assert.match(body, /enabled: catalog\.status === 'ready' && settings\.aiAutoFilename/);
   assert.match(body, /providerId,[\s\S]*?modelId,[\s\S]*?maxChars:/);
-  assert.match(body, /isProviderConfigured,/);
+  assert.doesNotMatch(appSource, /isProviderConfigured/);
   assert.match(appSource, /isSelectionCurrent:[\s\S]*?aiProviderId === providerId[\s\S]*?aiModelByProvider\[providerId\] === modelId/);
 });
 

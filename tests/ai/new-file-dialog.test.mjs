@@ -22,10 +22,11 @@ test('first-save dialog receives unsaved content and hands configuration to AI s
   assert.match(dialogSource, /onConfigureAi: \(\) => void/);
 });
 
-test('AI naming checks catalog and selected Provider credentials before generation', () => {
+test('AI naming checks only the catalog before an explicit generation request', () => {
   assert.match(dialogSource, /useAiCatalogStore/);
-  assert.match(dialogSource, /isProviderConfigured\(aiProviderId\)/);
+  assert.doesNotMatch(dialogSource, /isProviderConfigured/);
   assert.match(dialogSource, /type AiAvailability = 'checking' \| 'ready' \| 'unconfigured' \| 'error'/);
+  assert.match(dialogSource, /setAiAvailability\('ready'\)/);
   assert.match(dialogSource, /aiAvailability === 'unconfigured'[\s\S]*?配置 AI/);
   assert.match(dialogSource, /aiAvailability === 'checking'[\s\S]*?检查配置…/);
 });
@@ -70,6 +71,7 @@ test('successful AI names fill directly and expose one visible undo action', () 
 
 test('AI failures use the existing safe message mapping and remain retryable', () => {
   assert.match(dialogSource, /aiFilenameErrorMessage\(error\)/);
+  assert.match(dialogSource, /if \(notConfigured\) setAiAvailability\('unconfigured'\)/);
   assert.match(dialogSource, /role="alert"[\s\S]*?aiMessage/);
   assert.match(dialogSource, /aiAvailability === 'error'[\s\S]*?重试/);
 });

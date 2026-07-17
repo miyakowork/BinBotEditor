@@ -27,7 +27,6 @@ import FocusSafeButton from './ui/FocusSafeButton';
 import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 import {
   deleteProviderSecret,
-  isProviderConfigured,
   setProviderSecret,
   validateProvider,
 } from '../ai/client';
@@ -44,6 +43,7 @@ import {
 } from '../utils/shortcuts';
 
 type Category = 'editor' | 'sidebar' | 'ui' | 'appearance' | 'files' | 'ai' | 'shortcuts' | 'about';
+type CredentialStatus = 'unknown' | 'configured' | 'unconfigured';
 
 const CATEGORIES: { id: Category; label: string; icon: React.ReactNode }[] = [
   { id: 'editor', label: '编辑器', icon: <Type className="w-4 h-4" /> },
@@ -231,14 +231,12 @@ function Settings() {
   const [category, setCategory] = useState<Category>(initialCategory ?? 'editor');
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
   const [fontsLoading, setFontsLoading] = useState(true);
-  const [configured, setConfigured] = useState(false);
+  const [credentialStatus, setCredentialStatus] = useState<CredentialStatus>('unknown');
   const [credentialBusy, setCredentialBusy] = useState<'saving' | 'deleting' | 'validating' | null>(null);
   const [secretInput, setSecretInput] = useState('');
   const [credentialMessage, setCredentialMessage] = useState<string | null>(null);
-  const configuredRequestRef = useRef(0);
   const credentialOperationRef = useRef(0);
   const credentialBusyRef = useRef<'saving' | 'deleting' | 'validating' | null>(null);
-  const lastConfiguredProviderRef = useRef<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: closeButtonRef, onEscape: closeSettings });
@@ -266,30 +264,6 @@ function Settings() {
     ? settings.aiModelByProvider[currentProvider.id] ?? currentProvider.defaultModelId
     : '';
   const aiControlsDisabled = catalogStatus !== 'ready';
-
-  const refreshConfigured = async (providerId: string) => {
-    const requestId = ++configuredRequestRef.current;
-    lastConfiguredProviderRef.current = providerId;
-    setConfigured(false);
-    try {
-      const value = await isProviderConfigured(providerId);
-      if (requestId === configuredRequestRef.current) setConfigured(value);
-    } catch (error) {
-      if (requestId === configuredRequestRef.current) {
-        setCredentialMessage(aiErrorMessage(error));
-      }
-    }
-  };
-
-  useEffect(() => {
-    if (
-      category !== 'ai'
-      || catalogStatus !== 'ready'
-      || !currentProvider
-      || lastConfiguredProviderRef.current === currentProvider.id
-    ) return;
-    void refreshConfigured(currentProvider.id);
-  }, [category, catalogStatus, currentProvider]);
 
   const editorFontOptions = buildFontOptions(systemFonts, EDITOR_DEFAULT_FONT);
   const sidebarFontOptions = buildFontOptions(systemFonts, SIDEBAR_DEFAULT_FONT);
@@ -344,7 +318,6 @@ function Settings() {
 
   const handleSecretSave = async () => {
     if (!currentProvider || aiControlsDisabled || !secretInput.trim() || credentialBusy !== null || credentialBusyRef.current !== null) return;
-    configuredRequestRef.current += 1;
     const operationId = ++credentialOperationRef.current;
     credentialBusyRef.current = 'saving';
     setCredentialBusy('saving');
@@ -353,12 +326,11 @@ function Settings() {
       await setProviderSecret(currentProvider.id, secretInput.trim());
       if (operationId !== credentialOperationRef.current) return;
       setSecretInput('');
-      setConfigured(true);
+      setCredentialStatus('configured');
       setCredentialMessage('API Key 已保存');
     } catch (error) {
       if (operationId === credentialOperationRef.current) {
         setCredentialMessage(aiErrorMessage(error));
-        void refreshConfigured(currentProvider.id);
       }
     } finally {
       if (operationId === credentialOperationRef.current) {
@@ -371,7 +343,6 @@ function Settings() {
 
   const handleSecretDelete = async () => {
     if (!currentProvider || aiControlsDisabled || credentialBusy !== null || credentialBusyRef.current !== null) return;
-    configuredRequestRef.current += 1;
     const operationId = ++credentialOperationRef.current;
     credentialBusyRef.current = 'deleting';
     setCredentialBusy('deleting');
@@ -379,7 +350,7 @@ function Settings() {
     try {
       await deleteProviderCredential(currentProvider.id, { deleteSecret: deleteProviderSecret });
       if (operationId !== credentialOperationRef.current) return;
-      setConfigured(false);
+      setCredentialStatus('unconfigured');
       setCredentialMessage('API Key 已删除');
     } catch (error) {
       if (operationId === credentialOperationRef.current) {
@@ -403,10 +374,14 @@ function Settings() {
     try {
       await validateProvider(currentProvider.id, currentModelId);
       if (operationId === credentialOperationRef.current) {
+        setCredentialStatus('configured');
         setCredentialMessage('连接验证成功');
       }
     } catch (error) {
       if (operationId === credentialOperationRef.current) {
+        const notConfigured = (error as Partial<AiError> | null)?.code === 'not_configured';
+        if (notConfigured) setCredentialStatus('unconfigured');
+        else setCredentialStatus('configured');
         setCredentialMessage(aiErrorMessage(error));
       }
     } finally {
@@ -711,7 +686,7 @@ function Settings() {
                       setAiProvider(providerId);
                       setSecretInput('');
                       setCredentialMessage(null);
-                      void refreshConfigured(providerId);
+                      setCredentialStatus('unknown');
                     }}
                   />
                 </SettingRow>
@@ -734,7 +709,11 @@ function Settings() {
                     <SectionTitle title={currentProvider.name} />
                     <SettingRow
                       label={`${currentProvider.name} API Key`}
-                      description={configured ? '已安全保存到系统凭据存储，可输入新 Key 替换' : `仅保存到系统凭据存储，不写入编辑器设置；${currentProvider.name} 与其他服务商互不共享`}
+                      description={credentialStatus === 'configured'
+                        ? '已安全保存到系统凭据存储，可输入新 Key 替换'
+                        : credentialStatus === 'unconfigured'
+                          ? `尚未配置；仅保存到系统凭据存储，${currentProvider.name} 与其他服务商互不共享`
+                          : '尚未验证；为避免系统授权弹窗，打开设置时不会读取钥匙串'}
                     >
                       <div className="flex items-center gap-1.5">
                         <input
@@ -744,7 +723,7 @@ function Settings() {
                           value={secretInput}
                           disabled={aiControlsDisabled || credentialBusy !== null}
                           autoComplete="new-password"
-                          placeholder={configured ? `输入新的 ${currentProvider.name} API Key 以替换` : `输入 ${currentProvider.name} API Key`}
+                          placeholder={credentialStatus === 'configured' ? `输入新的 ${currentProvider.name} API Key 以替换` : `输入 ${currentProvider.name} API Key`}
                           onChange={(event) => setSecretInput(event.target.value)}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') void handleSecretSave();
@@ -769,14 +748,14 @@ function Settings() {
                       )}
                       <FocusSafeButton
                         onClick={() => void handleProviderValidate()}
-                        disabled={aiControlsDisabled || !configured || credentialBusy !== null}
+                        disabled={aiControlsDisabled || credentialStatus === 'unconfigured' || credentialBusy !== null}
                         className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-400 dark:hover:bg-[#333]"
                       >
                         {credentialBusy === 'validating' ? '验证中…' : '验证连接'}
                       </FocusSafeButton>
                       <FocusSafeButton
                         onClick={() => void handleSecretDelete()}
-                        disabled={aiControlsDisabled || !configured || credentialBusy !== null}
+                        disabled={aiControlsDisabled || credentialStatus === 'unconfigured' || credentialBusy !== null}
                         className="rounded border border-red-300 px-3 py-1 text-xs text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
                       >
                         {credentialBusy === 'deleting' ? '删除中…' : '删除'}
@@ -788,15 +767,13 @@ function Settings() {
                 <SectionTitle title="自动命名" />
                 <SettingRow
                   label="保存“未命名”文件时自动生成文件名"
-                  description="仅发送文件开头的内容用于生成文件名；当前服务商未配置 API Key 时不可启用"
+                  description="仅发送文件开头的内容用于生成文件名；实际使用 AI 时才会读取钥匙串"
                 >
-                  <fieldset disabled={!configured} className={!configured ? 'opacity-50' : ''}>
-                    <CustomToggle
-                      checked={settings.aiAutoFilename}
-                      onChange={(value) => set('aiAutoFilename', value)}
-                      accessibleLabel="保存“未命名”文件时自动生成文件名"
-                    />
-                  </fieldset>
+                  <CustomToggle
+                    checked={settings.aiAutoFilename}
+                    onChange={(value) => set('aiAutoFilename', value)}
+                    accessibleLabel="保存“未命名”文件时自动生成文件名"
+                  />
                 </SettingRow>
                 <SettingRow
                   label="最大发送字符数"

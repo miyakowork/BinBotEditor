@@ -9,7 +9,6 @@ import {
   isNewFileFilenameRequestCurrent,
 } from '../ai/generateFilename';
 import type { NewFileFilenameRequestSnapshot } from '../ai/generateFilename';
-import { isProviderConfigured } from '../ai/client';
 import { useAiCatalogStore } from '../ai/catalogStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { aiFilenameErrorMessage } from '../editor/contextMenuActions';
@@ -58,7 +57,6 @@ function NewFileDialog({
   const [aiMessage, setAiMessage] = useState<AiMessage | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiUndoBaseName, setAiUndoBaseName] = useState<string | null>(null);
-  const [credentialCheckNonce, setCredentialCheckNonce] = useState(0);
 
   const catalogStatus = useAiCatalogStore((s) => s.status);
   const loadAiCatalog = useAiCatalogStore((s) => s.load);
@@ -91,40 +89,26 @@ function NewFileDialog({
   }, []);
 
   useEffect(() => {
-    let active = true;
     if (catalogStatus === 'idle') {
       setAiAvailability('checking');
       setAiMessage({ tone: 'status', text: '正在检查 AI 配置…' });
       void loadAiCatalog();
-      return () => { active = false; };
+      return;
     }
     if (catalogStatus === 'loading') {
       setAiAvailability('checking');
       setAiMessage({ tone: 'status', text: '正在检查 AI 配置…' });
-      return () => { active = false; };
+      return;
     }
     if (catalogStatus === 'error') {
       setAiAvailability('error');
       setAiMessage({ tone: 'error', text: 'AI 服务目录暂时不可用，请重试。' });
-      return () => { active = false; };
+      return;
     }
 
-    setAiAvailability('checking');
-    setAiMessage({ tone: 'status', text: '正在检查 AI 配置…' });
-    void isProviderConfigured(aiProviderId)
-      .then((configured) => {
-        if (!active) return;
-        setAiAvailability(configured ? 'ready' : 'unconfigured');
-        setAiMessage(configured ? null : { tone: 'status', text: '配置 AI 后即可根据文件内容生成名称。' });
-      })
-      .catch(() => {
-        if (!active) return;
-        setAiAvailability('error');
-        setAiMessage({ tone: 'error', text: '暂时无法检查 AI 配置，请重试。' });
-      });
-
-    return () => { active = false; };
-  }, [aiProviderId, catalogStatus, credentialCheckNonce, loadAiCatalog]);
+    setAiAvailability('ready');
+    setAiMessage(null);
+  }, [aiProviderId, catalogStatus, loadAiCatalog]);
 
   // 点击外部关闭语言下拉
   useEffect(() => {
@@ -181,7 +165,7 @@ function NewFileDialog({
   };
 
   const handleGenerateAiName = async () => {
-    if (aiAvailability !== 'ready' || isGenerating || !aiModelId) return;
+    if (aiAvailability === 'checking' || aiAvailability === 'unconfigured' || isGenerating || !aiModelId) return;
 
     const requestId = ++aiRequestId.current;
     const start: NewFileFilenameRequestSnapshot = {
@@ -220,20 +204,15 @@ function NewFileDialog({
     }
   };
 
-  const handleRetryAiAvailability = () => {
-    setAiMessage(null);
-    if (catalogStatus === 'error') {
-      void loadAiCatalog();
-      return;
-    }
-    setCredentialCheckNonce((value) => value + 1);
-  };
-
   const handleAiAction = () => {
     if (aiAvailability === 'unconfigured') {
       onConfigureAi();
     } else if (aiAvailability === 'error') {
-      handleRetryAiAvailability();
+      if (catalogStatus === 'error') {
+        void loadAiCatalog();
+      } else {
+        void handleGenerateAiName();
+      }
     } else if (aiAvailability === 'ready') {
       void handleGenerateAiName();
     }

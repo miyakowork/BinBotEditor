@@ -25,7 +25,6 @@ interface CurrentTab {
 export interface AutoFilenameDependencies<Tree = unknown> {
   pathMutations?: ReturnType<typeof createPathMutationCoordinator>;
   getSettings(): AutoFilenameSettings;
-  isProviderConfigured(providerId: string): Promise<boolean>;
   isSelectionCurrent(providerId: string, modelId: string): boolean;
   getTab(tabId: string): CurrentTab | undefined;
   generateFilenameSuggestion(input: {
@@ -102,9 +101,6 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
       try {
         settings = dependencies.getSettings();
         if (!settings.enabled) return;
-        const configured = await dependencies.isProviderConfigured(settings.providerId);
-        if (!isCurrent(snapshot, token, settings)) return;
-        if (!configured) return;
         const currentSettings = dependencies.getSettings();
         if (
           currentSettings.providerId !== settings.providerId
@@ -151,7 +147,10 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
       } catch (error) {
         if (renamed) {
           dependencies.notify('文件已自动重命名，但文件树刷新失败', error);
-        } else if (isCurrent(snapshot, token, settings)) {
+        } else if (
+          (error as { code?: string } | null)?.code !== 'not_configured'
+          && isCurrent(snapshot, token, settings)
+        ) {
           dependencies.notify('自动生成文件名失败', error);
         }
       } finally {
