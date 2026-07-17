@@ -238,8 +238,7 @@ function Settings() {
   const credentialOperationRef = useRef(0);
   const credentialBusyRef = useRef<'saving' | 'deleting' | 'validating' | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: closeButtonRef, onEscape: closeSettings });
+  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: dialogRef, onEscape: closeSettings });
 
   useEffect(() => {
     let cancelled = false;
@@ -393,7 +392,7 @@ function Settings() {
   };
 
   return (
-    <div ref={dialogRef} className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-6 outline-none">
       {/* 背景遮罩：模糊 + 点击关闭 */}
       <FocusSafeBackdrop
         className="absolute inset-0 bg-black/30 dark:bg-black/50 backdrop-blur-sm animate-backdrop-in"
@@ -410,7 +409,6 @@ function Settings() {
           </div>
           <Tooltip content="关闭 (Esc)">
             <FocusSafeButton
-              ref={closeButtonRef}
               onClick={closeSettings}
               className="flex items-center justify-center w-7 h-7 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] hover:text-gray-700 dark:hover:text-gray-200 transition-colors duration-100"
             >

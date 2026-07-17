@@ -80,6 +80,16 @@ test('temporary surfaces use the shared focus lifecycle without fixed-delay init
   }
 });
 
+test('settings opens with neutral dialog focus instead of selecting the close button', () => {
+  const settings = temporarySurfaceSources.Settings;
+  assert.match(
+    settings,
+    /useTemporaryFocus\(\{ active: true, containerRef: dialogRef, initialFocusRef: dialogRef, onEscape: closeSettings \}\)/,
+  );
+  assert.match(settings, /<div ref=\{dialogRef\}[^>]*tabIndex=\{-1\}[^>]*role="dialog"/);
+  assert.doesNotMatch(settings, /closeButtonRef/);
+});
+
 test('context menus use semantic focus-safe items and a temporary focus layer', () => {
   assert.match(contextMenuSource, /useTemporaryFocus/);
   assert.match(contextMenuSource, /role="menu"/);
