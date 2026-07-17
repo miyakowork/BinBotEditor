@@ -8,7 +8,7 @@
   "type": "module",
   "scripts": {
     "dev:fe": "vite",
-    "test:fe": "node --test tests/*.test.mjs tests/ai/auto-rename-integration.test.mjs tests/ai/new-file-dialog.test.mjs tests/ai/settings-ui.test.mjs tests/ai/vault-ui.test.mjs && node --experimental-strip-types --test tests/ai/auto-rename.test.ts tests/ai/filename.test.ts tests/async-listener-registry.test.ts tests/editor-search-panel.test.ts tests/file-tree-actions.test.ts tests/focus-coordinator.test.ts tests/focus-safe-submit.test.ts tests/json-tools.test.ts tests/markdown-code-fence.test.ts tests/markdown-outline.test.ts tests/paste-to-file.test.ts tests/path-rename.test.ts tests/system-open-files.test.ts tests/untitled-name.test.ts",
+    "test:fe": "node --test tests/*.test.mjs tests/ai/auto-rename-integration.test.mjs tests/ai/new-file-dialog.test.mjs tests/ai/settings-ui.test.mjs tests/ai/vault-ui.test.mjs && node --experimental-strip-types --test tests/ai/auto-rename.test.ts tests/ai/filename.test.ts tests/ai/provider-credential.test.ts tests/async-listener-registry.test.ts tests/editor-search-panel.test.ts tests/file-tree-actions.test.ts tests/focus-coordinator.test.ts tests/focus-safe-submit.test.ts tests/json-tools.test.ts tests/markdown-code-fence.test.ts tests/markdown-outline.test.ts tests/paste-to-file.test.ts tests/path-rename.test.ts tests/system-open-files.test.ts tests/untitled-name.test.ts",
     "test:focus-policy": "node --test tests/focus-policy-audit.test.mjs",
     "test:editor-menu": "node --experimental-strip-types --test tests/editor-context-menu-actions.test.ts",
     "test:formatters": "node --experimental-strip-types --test tests/formatters/*.test.ts",

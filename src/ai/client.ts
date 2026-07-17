@@ -17,6 +17,14 @@ export function setProviderSecret(providerId: string, apiKey: string): Promise<v
   return invoke<void>('ai_secret_set', { providerId, apiKey });
 }
 
+export function validateAndSetProviderSecret(
+  providerId: string,
+  modelId: string,
+  apiKey: string,
+): Promise<void> {
+  return invoke<void>('ai_secret_validate_and_set', { providerId, modelId, apiKey });
+}
+
 export function deleteProviderSecret(providerId: string): Promise<void> {
   return invoke<void>('ai_secret_delete', { providerId });
 }
