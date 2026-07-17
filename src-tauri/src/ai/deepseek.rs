@@ -79,7 +79,7 @@ struct DeepSeekChoice {
 
 #[derive(Deserialize)]
 struct DeepSeekMessage {
-    content: String,
+    content: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -124,6 +124,7 @@ impl AiProvider for DeepSeekProvider {
                         { "role": "system", "content": request.system_prompt },
                         { "role": "user", "content": request.user_content }
                     ],
+                    "thinking": { "type": "disabled" },
                     "response_format": { "type": response_format },
                     "max_tokens": request.max_output_tokens,
                     "stream": false
@@ -145,7 +146,7 @@ impl AiProvider for DeepSeekProvider {
             .choices
             .into_iter()
             .next()
-            .map(|choice| choice.message.content)
+            .and_then(|choice| choice.message.content)
             .filter(|content| !content.trim().is_empty())
             .ok_or_else(|| {
                 AiError::new(
@@ -310,6 +311,7 @@ mod tests {
         assert_eq!(captured.url, "https://api.deepseek.com/chat/completions");
         assert_eq!(captured.bearer_token, "secret");
         assert_eq!(captured.json["stream"], false);
+        assert_eq!(captured.json["thinking"]["type"], "disabled");
         assert_eq!(captured.json["response_format"]["type"], "json_object");
         assert_eq!(captured.json["max_tokens"], 64);
     }
@@ -381,6 +383,19 @@ mod tests {
     fn rejects_empty_content() {
         let (result, _) = complete(200, r#"{"choices":[{"message":{"content":"  "}}]}"#);
         assert_eq!(result.unwrap_err().code, AiErrorCode::InvalidResponse);
+    }
+
+    #[test]
+    fn rejects_null_content_as_an_empty_response() {
+        let (result, _) = complete(
+            200,
+            r#"{"choices":[{"message":{"content":null,"reasoning_content":"hidden"}}]}"#,
+        );
+        let error = result.unwrap_err();
+
+        assert_eq!(error.code, AiErrorCode::InvalidResponse);
+        assert_eq!(error.message, "The AI service returned an empty response");
+        assert_error_is_redacted(&error);
     }
 
     #[test]

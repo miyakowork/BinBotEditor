@@ -178,6 +178,16 @@ fn keyring_error(_error: keyring::Error) -> AiError {
     )
 }
 
+fn provider_validation_request() -> AiRequest {
+    AiRequest {
+        capability: AiCapability::FilenameGeneration,
+        system_prompt: r#"Return exactly this JSON object and nothing else: {"ok":true}"#.into(),
+        user_content: "Validate access to the selected AI model.".into(),
+        response_format: AiResponseFormat::JsonObject,
+        max_output_tokens: 32,
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn ai_secret_set(
     provider_id: String,
@@ -209,13 +219,7 @@ pub(crate) async fn ai_provider_validate(
     model_id: String,
     state: State<'_, AiState>,
 ) -> Result<(), AiError> {
-    let request = AiRequest {
-        capability: AiCapability::FilenameGeneration,
-        system_prompt: "Return a short JSON object.".into(),
-        user_content: "Validate provider access.".into(),
-        response_format: AiResponseFormat::JsonObject,
-        max_output_tokens: 8,
-    };
+    let request = provider_validation_request();
     state
         .complete(&provider_id, &model_id, &request)
         .await
@@ -239,7 +243,8 @@ pub(crate) fn ai_provider_catalog(state: State<'_, AiState>) -> Vec<AiProviderDe
 
 #[cfg(test)]
 mod tests {
-    use super::keyring_error;
+    use super::{keyring_error, provider_validation_request};
+    use crate::ai::types::{AiCapability, AiResponseFormat};
 
     #[test]
     fn keyring_errors_do_not_expose_platform_diagnostics() {
@@ -250,5 +255,22 @@ mod tests {
 
         assert_eq!(error.message, "Secure credential storage is unavailable");
         assert!(!error.message.contains(SENTINEL));
+    }
+
+    #[test]
+    fn provider_validation_request_uses_a_complete_json_contract() {
+        let request = provider_validation_request();
+
+        assert_eq!(request.capability, AiCapability::FilenameGeneration);
+        assert_eq!(
+            request.system_prompt,
+            r#"Return exactly this JSON object and nothing else: {"ok":true}"#
+        );
+        assert_eq!(
+            request.user_content,
+            "Validate access to the selected AI model."
+        );
+        assert_eq!(request.response_format, AiResponseFormat::JsonObject);
+        assert_eq!(request.max_output_tokens, 32);
     }
 }
