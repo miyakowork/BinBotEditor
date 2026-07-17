@@ -49,3 +49,56 @@ The upper-right search panel and the two highlighted matches were compared at fu
 - Consider a small open/close motion in a later animation-only pass; it is not required for the current interaction or fidelity target.
 
 final result: passed
+
+---
+
+## API Key 设置页精简设计
+
+**Source visual truth**
+
+- `/tmp/codex-remote-attachments/019f6f4c-49f9-7c53-a815-b1b25c9f539f/91F2802E-AD89-4944-832A-F7EA32C6AA49/1-粘贴的图片-1.jpg`
+
+**Implementation evidence**
+
+- `/private/tmp/binbot-api-key-redesign.png`
+- Comparison viewport: 1280 × 984.
+- Minimum supported app viewport: 800 × 600, matching the Tauri window minimum.
+- States checked: light, dark, empty Key, enabled primary action, validated success, and the dedicated vault security subview.
+- Primary interactions checked: open AI settings, enter a fixture Key, run the single “保存并验证” action, verify success clears the input, enter and leave “管理安全设置”, and preserve vertical scrolling at the minimum window size.
+
+**Full-view comparison evidence**
+
+The selected reference and the implementation screenshot were opened together in one comparison input. The implementation matches the selected information architecture and visual language: two-column Provider/model controls, one API Key field with one purple primary action, automatic naming below a divider, and a low-emphasis vault status/security-management row at the bottom.
+
+The implementation intentionally retains BinBot Editor's approved 780 × 600 settings shell rather than copying the reference image's enlarged presentation frame. Within that shell it keeps the same content order, typography hierarchy, brand violet, dividers, form radii, sidebar active treatment, Lucide icon family, and responsive scrolling behavior.
+
+**Findings**
+
+- No actionable P0, P1, or P2 differences remain.
+- P3: At 1280 × 984 the existing product shell is smaller than the reference presentation frame, so the bottom vault row requires vertical scrolling. This is acceptable because the approved design explicitly preserves the current settings modal, and the entry remains keyboard reachable and visible after normal scrolling.
+- P3: The dark-theme Provider and model fields use the app's existing slate input token instead of introducing a new neutral token. Contrast and hierarchy remain clear and consistent with other settings controls.
+
+**Comparison history**
+
+1. Initial implementation contract pass:
+   - Removed separate save and connection-test actions.
+   - Added the atomic “保存并验证” flow and moved low-frequency vault controls to a subview.
+2. Functional pass:
+   - Verified the disabled primary state becomes enabled only after non-empty input.
+   - Verified a successful validation clears the ephemeral Key input and publishes a success message.
+   - Verified the security subview opens and returns without exposing stored Key material.
+3. Fidelity and resilience pass:
+   - Compared reference and implementation together at 1280 × 984.
+   - Checked light and dark themes.
+   - Checked the 800 × 600 minimum viewport; no horizontal overflow or control collision was found, and the content area scrolls vertically as intended.
+
+**Implementation Checklist**
+
+- [x] Match the selected Provider/model, credential, automatic naming, and vault-status hierarchy.
+- [x] Keep one accessible “保存并验证” action in the main path.
+- [x] Preserve encrypted vault creation, unlock, lock, password change, and reset capabilities.
+- [x] Keep API Key input ephemeral and never render stored Key material.
+- [x] Support light/dark themes and the app's minimum window size.
+- [x] Verify focused contracts, production build, full frontend tests, Rust AI tests, and Rust compilation.
+
+final result: passed
