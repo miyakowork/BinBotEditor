@@ -187,6 +187,10 @@ mod secret_tests {
         calls: AtomicUsize,
     }
 
+    struct RejectingProvider {
+        descriptor: AiProviderDescriptor,
+    }
+
     struct FakeTransport {
         requests: Mutex<Vec<HttpRequest>>,
     }
@@ -248,6 +252,25 @@ mod secret_tests {
                 model_id: model_id.into(),
                 usage: None,
             })
+        }
+    }
+
+    #[async_trait]
+    impl AiProvider for RejectingProvider {
+        fn descriptor(&self) -> &AiProviderDescriptor {
+            &self.descriptor
+        }
+
+        async fn complete(
+            &self,
+            _model_id: &str,
+            _request: &AiRequest,
+            _api_key: &str,
+        ) -> Result<AiResponse, AiError> {
+            Err(AiError::new(
+                AiErrorCode::AuthenticationFailed,
+                "invalid key",
+            ))
         }
     }
 
@@ -326,6 +349,55 @@ mod secret_tests {
         );
         state.vault_unlock("correct horse battery staple").unwrap();
         assert!(state.is_configured("deepseek").unwrap());
+    }
+
+    #[test]
+    fn validate_and_set_secret_persists_only_after_provider_success() {
+        let store = Arc::new(FakeSecretStore::default());
+        let service = AiService::builder()
+            .register(Arc::new(CapturingProvider::deepseek()))
+            .build()
+            .unwrap();
+        let state = AiState::new(service, store.clone());
+
+        tauri::async_runtime::block_on(state.validate_and_set_secret(
+            "deepseek",
+            "deepseek-v4-flash",
+            "new-valid-key",
+        ))
+        .unwrap();
+
+        assert_eq!(
+            store.get_for_provider("deepseek").unwrap(),
+            "new-valid-key"
+        );
+    }
+
+    #[test]
+    fn validate_and_set_secret_failure_preserves_the_previous_secret() {
+        let store = Arc::new(FakeSecretStore::default());
+        store.set("deepseek", "existing-key").unwrap();
+        let provider = RejectingProvider {
+            descriptor: CapturingProvider::deepseek().descriptor,
+        };
+        let service = AiService::builder()
+            .register(Arc::new(provider))
+            .build()
+            .unwrap();
+        let state = AiState::new(service, store.clone());
+
+        let error = tauri::async_runtime::block_on(state.validate_and_set_secret(
+            "deepseek",
+            "deepseek-v4-flash",
+            "invalid-new-key",
+        ))
+        .unwrap_err();
+
+        assert_eq!(error.code, AiErrorCode::AuthenticationFailed);
+        assert_eq!(
+            store.get_for_provider("deepseek").unwrap(),
+            "existing-key"
+        );
     }
 
     #[test]

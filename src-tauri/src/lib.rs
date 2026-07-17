@@ -166,6 +166,7 @@ pub fn run() {
             commands::search_files,
             format_kotlin::format_kotlin,
             ai::secrets::ai_secret_set,
+            ai::secrets::ai_secret_validate_and_set,
             ai::secrets::ai_secret_delete,
             ai::secrets::ai_secret_is_configured,
             ai::secrets::ai_vault_status,

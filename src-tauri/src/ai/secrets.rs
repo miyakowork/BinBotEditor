@@ -169,6 +169,26 @@ impl AiState {
             .await
     }
 
+    pub(crate) async fn validate_and_set_secret(
+        &self,
+        provider_id: &str,
+        model_id: &str,
+        api_key: &str,
+    ) -> Result<(), AiError> {
+        self.service.ensure_model(provider_id, model_id)?;
+        if api_key.trim().is_empty() {
+            return Err(AiError::new(
+                AiErrorCode::NotConfigured,
+                "AI provider key cannot be blank",
+            ));
+        }
+        let request = provider_validation_request();
+        self.service
+            .complete_with_key(provider_id, model_id, &request, api_key)
+            .await?;
+        self.secrets.set(provider_id, api_key)
+    }
+
     pub(crate) fn catalog(&self) -> Vec<AiProviderDescriptor> {
         self.service.catalog()
     }
@@ -222,6 +242,20 @@ pub(crate) async fn ai_secret_set(
     state: State<'_, AiState>,
 ) -> Result<(), AiError> {
     let result = state.set_secret(&provider_id, &api_key);
+    api_key.zeroize();
+    result
+}
+
+#[tauri::command]
+pub(crate) async fn ai_secret_validate_and_set(
+    provider_id: String,
+    model_id: String,
+    mut api_key: String,
+    state: State<'_, AiState>,
+) -> Result<(), AiError> {
+    let result = state
+        .validate_and_set_secret(&provider_id, &model_id, &api_key)
+        .await;
     api_key.zeroize();
     result
 }
