@@ -196,6 +196,46 @@ body {
   transition: left 0.06s ease-out, top 0.06s ease-out;
 }
 
+/* 当前文件查找：浮在编辑器右上角，不挤压代码内容。 */
+.cm-editor > .cm-panels-top:has(.binbot-search-panel-host) {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: auto;
+  z-index: 40;
+  width: auto;
+  border: 0;
+  background: transparent;
+}
+
+.cm-editor .binbot-search-panel-host {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.cm-editor .cm-searchMatch {
+  background-color: rgba(112, 71, 232, 0.16);
+  outline: 1px solid rgba(112, 71, 232, 0.24);
+}
+
+.cm-editor .cm-searchMatch-selected {
+  background-color: #7047e8;
+  color: #ffffff;
+  outline-color: #6038d9;
+}
+
+@media (max-width: 720px) {
+  .cm-editor > .cm-panels-top:has(.binbot-search-panel-host) {
+    right: 8px;
+    left: 8px;
+  }
+
+  .cm-editor .binbot-search-panel-host > div {
+    width: 100%;
+  }
+}
+
 /* ============================================================
    主题切换动效（暗黑 / 明亮）
    ============================================================ */

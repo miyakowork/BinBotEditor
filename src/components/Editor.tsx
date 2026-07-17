@@ -73,6 +73,7 @@ import {
   shouldShowJsonTools,
   unescapeJsonContent,
 } from '../editor/jsonTools';
+import { createBinBotSearchPanel } from '../editor/searchPanel';
 
 /** 当前 tab 是否应启用 Markdown 实时预览。 */
 function shouldLivePreview(language: string | undefined, enabled: boolean) {
@@ -93,7 +94,10 @@ const baseExtensions = [
   highlightSpecialChars(),
   history(),
   foldGutter(),
-  search(),
+  search({
+    top: true,
+    createPanel: createBinBotSearchPanel,
+  }),
   drawSelection(),
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
