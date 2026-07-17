@@ -12,6 +12,9 @@ import {
   SlidersHorizontal,
   Info,
   Bot,
+  ChevronLeft,
+  ChevronRight,
+  LockKeyhole,
 } from 'lucide-react';
 import { useSettingsStore, EditorSettings } from '../store/settingsStore';
 import { useEditorStore } from '../store/editorStore';
@@ -27,10 +30,12 @@ import FocusSafeButton from './ui/FocusSafeButton';
 import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 import {
   deleteProviderSecret,
-  setProviderSecret,
-  validateProvider,
+  validateAndSetProviderSecret,
 } from '../ai/client';
-import { deleteProviderCredential } from '../ai/providerCredential';
+import {
+  deleteProviderCredential,
+  saveValidatedProviderCredential,
+} from '../ai/providerCredential';
 import type { AiError, AiErrorCode } from '../ai/types';
 import { useAiCatalogStore } from '../ai/catalogStore';
 import { ensureAiVaultUnlocked, useAiVaultStore } from '../ai/vaultStore';
@@ -45,6 +50,8 @@ import {
 
 type Category = 'editor' | 'sidebar' | 'ui' | 'appearance' | 'files' | 'ai' | 'shortcuts' | 'about';
 type CredentialStatus = 'unknown' | 'configured' | 'unconfigured';
+type CredentialBusy = 'saving-and-validating' | 'deleting' | null;
+type CredentialMessageTone = 'success' | 'error' | null;
 
 const CATEGORIES: { id: Category; label: string; icon: React.ReactNode }[] = [
   { id: 'editor', label: '编辑器', icon: <Type className="w-4 h-4" /> },
@@ -215,6 +222,21 @@ function SectionTitle({ title }: { title: string }) {
   );
 }
 
+function SettingField({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0">
+      <div className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-300">{label}</div>
+      <div className="[&>div]:w-full">{children}</div>
+    </div>
+  );
+}
+
 function Settings() {
   const settings = useSettingsStore((s) => s.settings);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
@@ -239,18 +261,20 @@ function Settings() {
   const resetVault = useAiVaultStore((s) => s.reset);
 
   const [category, setCategory] = useState<Category>(initialCategory ?? 'editor');
+  const [aiView, setAiView] = useState<'main' | 'security'>('main');
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
   const [fontsLoading, setFontsLoading] = useState(true);
   const [credentialStatus, setCredentialStatus] = useState<CredentialStatus>('unknown');
-  const [credentialBusy, setCredentialBusy] = useState<'saving' | 'deleting' | 'validating' | null>(null);
+  const [credentialBusy, setCredentialBusy] = useState<CredentialBusy>(null);
   const [secretInput, setSecretInput] = useState('');
   const [credentialMessage, setCredentialMessage] = useState<string | null>(null);
+  const [credentialMessageTone, setCredentialMessageTone] = useState<CredentialMessageTone>(null);
   const [vaultPasswordInput, setVaultPasswordInput] = useState('');
   const [vaultPasswordConfirmation, setVaultPasswordConfirmation] = useState('');
   const [vaultMessage, setVaultMessage] = useState<string | null>(null);
   const [vaultResetArmed, setVaultResetArmed] = useState(false);
   const credentialOperationRef = useRef(0);
-  const credentialBusyRef = useRef<'saving' | 'deleting' | 'validating' | null>(null);
+  const credentialBusyRef = useRef<CredentialBusy>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: dialogRef, onEscape: closeSettings });
 
@@ -277,6 +301,20 @@ function Settings() {
     ? settings.aiModelByProvider[currentProvider.id] ?? currentProvider.defaultModelId
     : '';
   const aiControlsDisabled = catalogStatus !== 'ready';
+  const vaultStatusLabel = vaultStatus === 'unlocked'
+    ? '已解锁'
+    : vaultStatus === 'locked'
+      ? '已锁定'
+      : vaultStatus === 'uninitialized'
+        ? '未创建'
+        : '检查中';
+  const vaultStatusDescription = vaultStatus === 'unlocked'
+    ? 'AI 凭据已安全存储。'
+    : vaultStatus === 'locked'
+      ? '凭据已加密；使用时将请求保险库密码。'
+      : vaultStatus === 'uninitialized'
+        ? '首次保存 API Key 时将创建加密保险库。'
+        : '正在检查本机保险库状态。';
 
   const editorFontOptions = buildFontOptions(systemFonts, EDITOR_DEFAULT_FONT);
   const sidebarFontOptions = buildFontOptions(systemFonts, SIDEBAR_DEFAULT_FONT);
@@ -329,27 +367,40 @@ function Settings() {
     syncMenuShortcuts(defaults);
   };
 
-  const handleSecretSave = async () => {
-    if (!currentProvider || aiControlsDisabled || !secretInput.trim() || credentialBusy !== null || credentialBusyRef.current !== null) return;
+  const handleSecretSaveAndValidate = async () => {
+    if (!currentProvider || !currentModelId || aiControlsDisabled || !secretInput.trim()) return;
+    if (credentialBusy !== null || credentialBusyRef.current !== null) return;
     const operationId = ++credentialOperationRef.current;
-    credentialBusyRef.current = 'saving';
-    setCredentialBusy('saving');
+    credentialBusyRef.current = 'saving-and-validating';
+    setCredentialBusy('saving-and-validating');
     setCredentialMessage(null);
+    setCredentialMessageTone(null);
     try {
-      if (!await ensureAiVaultUnlocked()) return;
-      await setProviderSecret(currentProvider.id, secretInput.trim());
+      const result = await saveValidatedProviderCredential(
+        {
+          providerId: currentProvider.id,
+          modelId: currentModelId,
+          apiKey: secretInput.trim(),
+        },
+        {
+          ensureUnlocked: ensureAiVaultUnlocked,
+          validateAndSet: validateAndSetProviderSecret,
+        },
+      );
+      if (result === 'cancelled') return;
       if (operationId !== credentialOperationRef.current) return;
       setSecretInput('');
       setCredentialStatus('configured');
-      setCredentialMessage('API Key 已保存');
+      setCredentialMessage('API Key 已保存并验证');
+      setCredentialMessageTone('success');
     } catch (error) {
       if (operationId === credentialOperationRef.current) {
         setCredentialMessage(aiErrorMessage(error));
+        setCredentialMessageTone('error');
       }
     } finally {
       if (operationId === credentialOperationRef.current) {
         credentialBusyRef.current = null;
-        setSecretInput('');
         setCredentialBusy(null);
       }
     }
@@ -361,48 +412,23 @@ function Settings() {
     credentialBusyRef.current = 'deleting';
     setCredentialBusy('deleting');
     setCredentialMessage(null);
+    setCredentialMessageTone(null);
     try {
       if (!await ensureAiVaultUnlocked()) return;
       await deleteProviderCredential(currentProvider.id, { deleteSecret: deleteProviderSecret });
       if (operationId !== credentialOperationRef.current) return;
       setCredentialStatus('unconfigured');
       setCredentialMessage('API Key 已删除');
+      setCredentialMessageTone('success');
     } catch (error) {
       if (operationId === credentialOperationRef.current) {
         setCredentialMessage(aiErrorMessage(error));
+        setCredentialMessageTone('error');
       }
     } finally {
       if (operationId === credentialOperationRef.current) {
         credentialBusyRef.current = null;
         setSecretInput('');
-        setCredentialBusy(null);
-      }
-    }
-  };
-
-  const handleProviderValidate = async () => {
-    if (!currentProvider || !currentModelId || aiControlsDisabled || credentialBusy !== null || credentialBusyRef.current !== null) return;
-    const operationId = ++credentialOperationRef.current;
-    credentialBusyRef.current = 'validating';
-    setCredentialBusy('validating');
-    setCredentialMessage(null);
-    try {
-      if (!await ensureAiVaultUnlocked()) return;
-      await validateProvider(currentProvider.id, currentModelId);
-      if (operationId === credentialOperationRef.current) {
-        setCredentialStatus('configured');
-        setCredentialMessage('连接验证成功');
-      }
-    } catch (error) {
-      if (operationId === credentialOperationRef.current) {
-        const notConfigured = (error as Partial<AiError> | null)?.code === 'not_configured';
-        if (notConfigured) setCredentialStatus('unconfigured');
-        else setCredentialStatus('configured');
-        setCredentialMessage(aiErrorMessage(error));
-      }
-    } finally {
-      if (operationId === credentialOperationRef.current) {
-        credentialBusyRef.current = null;
         setCredentialBusy(null);
       }
     }
@@ -492,7 +518,10 @@ function Settings() {
             {CATEGORIES.map((c) => (
               <FocusSafeButton
                 key={c.id}
-                onClick={() => setCategory(c.id)}
+                onClick={() => {
+                  setCategory(c.id);
+                  setAiView('main');
+                }}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 mb-0.5 rounded-lg text-sm transition-all duration-150 ${
                   category === c.id
                     ? 'bg-brand/10 text-brand dark:text-violet-300 font-medium'
@@ -720,147 +749,153 @@ function Settings() {
           )}
 
           {category === 'ai' && (
-            <>
-              {(catalogStatus === 'error' || catalogStatus === 'loading') && (
-                <div className="flex items-center justify-between gap-3 py-2">
-                  {catalogStatus === 'error' ? (
-                    <p role="alert">AI 服务商目录暂时不可用</p>
-                  ) : (
-                    <p role="status">AI 服务商目录加载中…</p>
-                  )}
-                  <FocusSafeButton
-                    onClick={() => void loadAiCatalog()}
-                    disabled={catalogStatus === 'loading'}
-                    className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-400 dark:hover:bg-[#333]"
-                  >
-                    {catalogStatus === 'loading' ? '重试中…' : '重试'}
-                  </FocusSafeButton>
-                </div>
-              )}
-              <SectionTitle title="AI 保险库" />
-              <SettingRow
-                label="保险库状态"
-                description={vaultStatus === 'unlocked'
-                  ? '已解锁；API Key 仅在本次运行期间保留在内存中'
-                  : vaultStatus === 'locked'
-                    ? '已加密保存，使用 AI 前需要解锁一次'
-                    : vaultStatus === 'uninitialized'
-                      ? '尚未创建；创建后 API Key 将加密保存在 App 数据中'
-                      : '正在检查保险库状态'}
-              >
+            aiView === 'security' ? (
+              <>
                 <FocusSafeButton
-                  onClick={() => void handleVaultAction()}
-                  disabled={vaultBusy || vaultStatus === 'unknown'}
-                  className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-300 dark:hover:bg-[#333]"
+                  onClick={() => setAiView('main')}
+                  className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-brand hover:text-brand-strong dark:text-violet-300"
                 >
-                  {vaultStatus === 'unlocked'
-                    ? '锁定保险库'
-                    : vaultStatus === 'uninitialized'
-                      ? '创建保险库'
-                      : '解锁保险库'}
+                  <ChevronLeft className="h-4 w-4" />
+                  返回 AI 设置
                 </FocusSafeButton>
-              </SettingRow>
-              {vaultStatus === 'unlocked' && (
-                <SettingRow
-                  label="修改保险库密码"
-                  description="修改后会立即重新加密所有服务商的 API Key"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      aria-label="新保险库密码"
-                      type="password"
-                      autoComplete="new-password"
-                      value={vaultPasswordInput}
-                      disabled={vaultBusy}
-                      placeholder="新密码"
-                      onChange={(event) => setVaultPasswordInput(event.target.value)}
-                      className="w-28 rounded border border-gray-300 bg-white px-2 py-1 text-xs dark:border-[#3a3a3a] dark:bg-[#2a2a2a]"
-                    />
-                    <input
-                      aria-label="确认新保险库密码"
-                      type="password"
-                      autoComplete="new-password"
-                      value={vaultPasswordConfirmation}
-                      disabled={vaultBusy}
-                      placeholder="确认密码"
-                      onChange={(event) => setVaultPasswordConfirmation(event.target.value)}
-                      className="w-28 rounded border border-gray-300 bg-white px-2 py-1 text-xs dark:border-[#3a3a3a] dark:bg-[#2a2a2a]"
-                    />
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">AI 保险库</h2>
+                <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                  管理本机加密保险库。API Key 不会在设置页中回显。
+                </p>
+                <div className="mt-4">
+                  <SettingRow label="保险库状态" description={vaultStatusDescription}>
                     <FocusSafeButton
-                      onClick={() => void handleVaultPasswordChange()}
-                      disabled={vaultBusy || !vaultPasswordInput || !vaultPasswordConfirmation}
-                      className="rounded bg-brand px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+                      onClick={() => void handleVaultAction()}
+                      disabled={vaultBusy || vaultStatus === 'unknown'}
+                      className="rounded border border-gray-300 px-3 py-1.5 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-300 dark:hover:bg-[#333]"
                     >
-                      修改
+                      {vaultStatus === 'unlocked'
+                        ? '锁定保险库'
+                        : vaultStatus === 'uninitialized'
+                          ? '创建保险库'
+                          : '解锁保险库'}
+                    </FocusSafeButton>
+                  </SettingRow>
+                  {vaultStatus === 'unlocked' && (
+                    <SettingRow label="修改保险库密码" description="修改后会立即重新加密所有服务商的 API Key">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          aria-label="新保险库密码"
+                          type="password"
+                          autoComplete="new-password"
+                          value={vaultPasswordInput}
+                          disabled={vaultBusy}
+                          placeholder="新密码"
+                          onChange={(event) => setVaultPasswordInput(event.target.value)}
+                          className="w-28 rounded border border-gray-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-brand dark:border-[#3a3a3a] dark:bg-[#2a2a2a]"
+                        />
+                        <input
+                          aria-label="确认新保险库密码"
+                          type="password"
+                          autoComplete="new-password"
+                          value={vaultPasswordConfirmation}
+                          disabled={vaultBusy}
+                          placeholder="确认密码"
+                          onChange={(event) => setVaultPasswordConfirmation(event.target.value)}
+                          className="w-28 rounded border border-gray-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-brand dark:border-[#3a3a3a] dark:bg-[#2a2a2a]"
+                        />
+                        <FocusSafeButton
+                          onClick={() => void handleVaultPasswordChange()}
+                          disabled={vaultBusy || !vaultPasswordInput || !vaultPasswordConfirmation}
+                          className="rounded bg-brand px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                        >
+                          修改
+                        </FocusSafeButton>
+                      </div>
+                    </SettingRow>
+                  )}
+                  {(vaultStatus === 'locked' || vaultStatus === 'unlocked') && (
+                    <SettingRow label="重置保险库" description="忘记密码时使用；此操作会永久删除所有已保存的 API Key">
+                      <FocusSafeButton
+                        onClick={() => void handleVaultReset()}
+                        disabled={vaultBusy}
+                        className="rounded border border-red-300 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
+                      >
+                        {vaultResetArmed ? '确认重置' : '重置保险库'}
+                      </FocusSafeButton>
+                    </SettingRow>
+                  )}
+                  {(vaultMessage || vaultError) && (
+                    <p role="status" className="py-3 text-xs text-gray-500 dark:text-gray-400">
+                      {vaultMessage || vaultError}
+                    </p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">AI</h2>
+                {(catalogStatus === 'error' || catalogStatus === 'loading') && (
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 dark:bg-[#252526]">
+                    {catalogStatus === 'error' ? (
+                      <p role="alert" className="text-xs text-red-600 dark:text-red-400">AI 服务商目录暂时不可用</p>
+                    ) : (
+                      <p role="status" className="text-xs text-gray-500">AI 服务商目录加载中…</p>
+                    )}
+                    <FocusSafeButton
+                      onClick={() => void loadAiCatalog()}
+                      disabled={catalogStatus === 'loading'}
+                      className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 hover:bg-white disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-300 dark:hover:bg-[#333]"
+                    >
+                      {catalogStatus === 'loading' ? '重试中…' : '重试'}
                     </FocusSafeButton>
                   </div>
-                </SettingRow>
-              )}
-              {(vaultStatus === 'locked' || vaultStatus === 'unlocked') && (
-                <SettingRow
-                  label="重置保险库"
-                  description="忘记密码时使用；此操作会永久删除保险库中的所有 API Key"
-                >
-                  <FocusSafeButton
-                    onClick={() => void handleVaultReset()}
-                    disabled={vaultBusy}
-                    className="rounded border border-red-300 px-3 py-1 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
-                  >
-                    {vaultResetArmed ? '确认重置' : '重置保险库'}
-                  </FocusSafeButton>
-                </SettingRow>
-              )}
-              {(vaultMessage || vaultError) && (
-                <p role="status" className="py-2 text-xs text-gray-500 dark:text-gray-400">
-                  {vaultMessage || vaultError}
-                </p>
-              )}
-              <fieldset disabled={aiControlsDisabled} className={aiControlsDisabled ? 'opacity-60' : ''}>
-                <SectionTitle title="服务商" />
-                <SettingRow label="AI 服务商" description="API Key 按服务商分别保存在加密的 AI 保险库中">
-                  <CustomSelect
-                    ariaLabel="AI 服务商"
-                    disabled={aiControlsDisabled}
-                    value={settings.aiProviderId}
-                    options={providers.map(({ id, name }) => ({ value: id, label: name }))}
-                    onChange={(providerId) => {
-                      if (providerId === settings.aiProviderId) return;
-                      credentialOperationRef.current += 1;
-                      credentialBusyRef.current = null;
-                      setCredentialBusy(null);
-                      setAiProvider(providerId);
-                      setSecretInput('');
-                      setCredentialMessage(null);
-                      setCredentialStatus('unknown');
-                    }}
-                  />
-                </SettingRow>
-                <SettingRow label="AI 模型" description="每个服务商会记住最近选择的模型">
-                  <CustomSelect
-                    ariaLabel="AI 模型"
-                    disabled={aiControlsDisabled || !currentProvider || credentialBusy === 'validating'}
-                    value={currentModelId}
-                    options={currentProvider
-                      ? currentProvider.models.map(({ id, name }) => ({ value: id, label: name }))
-                      : []}
-                    onChange={(modelId) => {
-                      if (currentProvider) setAiModel(currentProvider.id, modelId);
-                    }}
-                  />
-                </SettingRow>
+                )}
 
-                {currentProvider && (
-                  <>
-                    <SectionTitle title={currentProvider.name} />
-                    <SettingRow
-                      label={`${currentProvider.name} API Key`}
-                      description={credentialStatus === 'configured'
-                        ? '已加密保存到 AI 保险库，可输入新 Key 替换'
-                        : credentialStatus === 'unconfigured'
-                          ? `尚未配置；${currentProvider.name} 与其他服务商互不共享`
-                          : '尚未验证；保存或验证时会先解锁 AI 保险库'}
-                    >
-                      <div className="flex items-center gap-1.5">
+                <fieldset disabled={aiControlsDisabled} className={aiControlsDisabled ? 'opacity-60' : ''}>
+                  <div className="border-b border-gray-200 pb-5 dark:border-[#333]">
+                    <h3 className="mb-4 mt-5 text-sm font-semibold text-gray-800 dark:text-gray-200">服务商与模型</h3>
+                    <div className="grid grid-cols-2 gap-6">
+                      <SettingField label="AI 服务商">
+                        <CustomSelect
+                          ariaLabel="AI 服务商"
+                          disabled={aiControlsDisabled || credentialBusy !== null}
+                          value={settings.aiProviderId}
+                          options={providers.map(({ id, name }) => ({ value: id, label: name }))}
+                          onChange={(providerId) => {
+                            if (providerId === settings.aiProviderId) return;
+                            credentialOperationRef.current += 1;
+                            credentialBusyRef.current = null;
+                            setCredentialBusy(null);
+                            setAiProvider(providerId);
+                            setSecretInput('');
+                            setCredentialMessage(null);
+                            setCredentialMessageTone(null);
+                            setCredentialStatus('unknown');
+                          }}
+                        />
+                      </SettingField>
+                      <SettingField label="AI 模型">
+                        <CustomSelect
+                          ariaLabel="AI 模型"
+                          disabled={aiControlsDisabled || !currentProvider || credentialBusy !== null}
+                          value={currentModelId}
+                          options={currentProvider
+                            ? currentProvider.models.map(({ id, name }) => ({ value: id, label: name }))
+                            : []}
+                          onChange={(modelId) => {
+                            if (currentProvider) setAiModel(currentProvider.id, modelId);
+                          }}
+                        />
+                      </SettingField>
+                    </div>
+                  </div>
+
+                  {currentProvider && (
+                    <div className="border-b border-gray-200 pb-5 dark:border-[#333]">
+                      <h3 className="mb-4 mt-5 text-sm font-semibold text-gray-800 dark:text-gray-200">凭据</h3>
+                      <label
+                        htmlFor={`ai-provider-${currentProvider.id}-api-key`}
+                        className="text-xs font-medium text-gray-600 dark:text-gray-300"
+                      >
+                        API Key
+                      </label>
+                      <div className="mt-2 flex items-center gap-3">
                         <input
                           id={`ai-provider-${currentProvider.id}-api-key`}
                           aria-label={`${currentProvider.name} API Key`}
@@ -868,74 +903,97 @@ function Settings() {
                           value={secretInput}
                           disabled={aiControlsDisabled || credentialBusy !== null}
                           autoComplete="new-password"
-                          placeholder={credentialStatus === 'configured' ? `输入新的 ${currentProvider.name} API Key 以替换` : `输入 ${currentProvider.name} API Key`}
+                          placeholder={credentialStatus === 'configured'
+                            ? `输入新的 ${currentProvider.name} API Key 以替换`
+                            : `输入 ${currentProvider.name} API Key`}
                           onChange={(event) => setSecretInput(event.target.value)}
                           onKeyDown={(event) => {
-                            if (event.key === 'Enter') void handleSecretSave();
+                            if (event.key === 'Enter') void handleSecretSaveAndValidate();
                           }}
-                          className="w-44 rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 outline-none transition-colors focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:bg-[#2a2a2a] dark:text-gray-200"
+                          className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:bg-[#252526] dark:text-gray-200"
                         />
                         <FocusSafeButton
-                          onClick={() => void handleSecretSave()}
+                          onClick={() => void handleSecretSaveAndValidate()}
                           disabled={aiControlsDisabled || credentialBusy !== null || !secretInput.trim()}
-                          className="rounded bg-brand px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex min-w-[112px] items-center justify-center gap-1.5 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          {credentialBusy === 'saving' ? '保存中…' : '保存'}
+                          {credentialBusy === 'saving-and-validating' && <Loader2 className="h-4 w-4 animate-spin" />}
+                          {credentialBusy === 'saving-and-validating' ? '正在验证…' : '保存并验证'}
                         </FocusSafeButton>
                       </div>
-                    </SettingRow>
-
-                    <div className="flex items-center justify-end gap-1.5 py-3">
-                      {credentialMessage && (
-                        <p role="status" className="mr-auto text-xs text-gray-500 dark:text-gray-400">
-                          {credentialMessage}
-                        </p>
-                      )}
-                      <FocusSafeButton
-                        onClick={() => void handleProviderValidate()}
-                        disabled={aiControlsDisabled || credentialStatus === 'unconfigured' || credentialBusy !== null}
-                        className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-400 dark:hover:bg-[#333]"
-                      >
-                        {credentialBusy === 'validating' ? '验证中…' : '验证连接'}
-                      </FocusSafeButton>
-                      <FocusSafeButton
-                        onClick={() => void handleSecretDelete()}
-                        disabled={aiControlsDisabled || credentialStatus === 'unconfigured' || credentialBusy !== null}
-                        className="rounded border border-red-300 px-3 py-1 text-xs text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
-                      >
-                        {credentialBusy === 'deleting' ? '删除中…' : '删除'}
-                      </FocusSafeButton>
+                      <p className="mt-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                        首次保存或保险库被锁定时，将请求保险库密码；验证通过后自动加密保存。
+                      </p>
+                      <div className="mt-2 flex min-h-5 items-center justify-between gap-3">
+                        {credentialMessage && (
+                          <p role="status" className={credentialMessageTone === 'success'
+                            ? 'text-xs text-emerald-600 dark:text-emerald-400'
+                            : 'text-xs text-red-600 dark:text-red-400'}>
+                            {credentialMessage}
+                          </p>
+                        )}
+                        {credentialStatus === 'configured' && (
+                          <FocusSafeButton
+                            onClick={() => void handleSecretDelete()}
+                            disabled={credentialBusy !== null}
+                            className="ml-auto text-xs text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
+                          >
+                            {credentialBusy === 'deleting' ? '删除中…' : '删除已保存的 Key'}
+                          </FocusSafeButton>
+                        )}
+                      </div>
                     </div>
-                  </>
-                )}
+                  )}
 
-                <SectionTitle title="自动命名" />
-                <SettingRow
-                  label="保存“未命名”文件时自动生成文件名"
-                  description="仅发送文件开头的内容；保险库未解锁时会跳过自动命名"
+                  <div className="border-b border-gray-200 pb-2 dark:border-[#333]">
+                    <h3 className="mb-1 mt-5 text-sm font-semibold text-gray-800 dark:text-gray-200">自动命名</h3>
+                    <SettingRow label="保存“未命名”文件时自动生成文件名" description="仅发送文件开头的内容；保险库未解锁时会跳过自动命名">
+                      <CustomToggle
+                        checked={settings.aiAutoFilename}
+                        onChange={(value) => set('aiAutoFilename', value)}
+                        accessibleLabel="保存“未命名”文件时自动生成文件名"
+                      />
+                    </SettingRow>
+                    <SettingRow label="最大发送字符数" description="限制仅发送文件开头的字符数量（128–16384）">
+                      <CustomNumberInput
+                        inputId="ai-filename-max-chars"
+                        ariaLabel="最大发送字符数"
+                        min={128}
+                        max={16384}
+                        step={128}
+                        value={settings.aiFilenameMaxChars}
+                        onChange={(value) => set('aiFilenameMaxChars', value)}
+                      />
+                    </SettingRow>
+                  </div>
+                </fieldset>
+
+                <FocusSafeButton
+                  onClick={() => setAiView('security')}
+                  disabled={credentialBusy !== null}
+                  className="mt-4 flex w-full items-center justify-between rounded-lg px-1 py-2 text-left transition-colors hover:bg-gray-50 disabled:opacity-50 dark:hover:bg-[#252526]"
                 >
-                  <CustomToggle
-                    checked={settings.aiAutoFilename}
-                    onChange={(value) => set('aiAutoFilename', value)}
-                    accessibleLabel="保存“未命名”文件时自动生成文件名"
-                  />
-                </SettingRow>
-                <SettingRow
-                  label="最大发送字符数"
-                  description="限制仅发送文件开头的字符数量（128–16384）"
-                >
-                  <CustomNumberInput
-                    inputId="ai-filename-max-chars"
-                    ariaLabel="最大发送字符数"
-                    min={128}
-                    max={16384}
-                    step={128}
-                    value={settings.aiFilenameMaxChars}
-                    onChange={(value) => set('aiFilenameMaxChars', value)}
-                  />
-                </SettingRow>
-              </fieldset>
-            </>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <LockKeyhole className="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400" />
+                    <span>
+                      <span className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                        保险库状态
+                        <span className={`rounded px-2 py-0.5 text-[11px] ${vaultStatus === 'unlocked'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                          : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
+                          {vaultStatusLabel}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">{vaultStatusDescription}</span>
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1 text-xs font-medium text-brand dark:text-violet-300">
+                    管理安全设置
+                    <ChevronRight className="h-4 w-4" />
+                  </span>
+                </FocusSafeButton>
+              </>
+            )
           )}
 
           {category === 'shortcuts' && (
