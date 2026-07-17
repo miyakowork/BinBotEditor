@@ -7,7 +7,12 @@ export type AiErrorCode =
   | 'service_unavailable'
   | 'invalid_response'
   | 'provider_not_found'
-  | 'model_not_found';
+  | 'model_not_found'
+  | 'vault_locked'
+  | 'vault_not_initialized'
+  | 'vault_unlock_failed';
+
+export type AiVaultStatus = 'uninitialized' | 'locked' | 'unlocked';
 
 export type ModelNotFound = Extract<AiErrorCode, 'model_not_found'>;
 

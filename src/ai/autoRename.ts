@@ -145,10 +145,16 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
           dependencies.refreshFolderTree(tree);
         }
       } catch (error) {
+        const code = (error as { code?: string } | null)?.code;
         if (renamed) {
           dependencies.notify('文件已自动重命名，但文件树刷新失败', error);
         } else if (
-          (error as { code?: string } | null)?.code !== 'not_configured'
+          (code === 'vault_locked' || code === 'vault_not_initialized')
+          && isCurrent(snapshot, token, settings)
+        ) {
+          dependencies.notify('AI 保险库未解锁，已跳过自动命名');
+        } else if (
+          code !== 'not_configured'
           && isCurrent(snapshot, token, settings)
         ) {
           dependencies.notify('自动生成文件名失败', error);

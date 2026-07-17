@@ -15,6 +15,7 @@ import { aiFilenameErrorMessage } from '../editor/contextMenuActions';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
 import FocusSafeButton from './ui/FocusSafeButton';
 import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
+import { ensureAiVaultUnlocked } from '../ai/vaultStore';
 
 interface NewFileDialogProps {
   onConfirm: (name: string, language: string, dir: string | null) => Promise<void>;
@@ -167,6 +168,15 @@ function NewFileDialog({
   const handleGenerateAiName = async () => {
     if (aiAvailability === 'checking' || aiAvailability === 'unconfigured' || isGenerating || !aiModelId) return;
 
+    setIsGenerating(true);
+    setSubmitError(null);
+    setAiMessage({ tone: 'status', text: '正在解锁 AI 保险库…' });
+    if (!await ensureAiVaultUnlocked()) {
+      setIsGenerating(false);
+      setAiMessage(null);
+      return;
+    }
+
     const requestId = ++aiRequestId.current;
     const start: NewFileFilenameRequestSnapshot = {
       requestId,
@@ -175,8 +185,6 @@ function NewFileDialog({
       modelId: aiModelId,
     };
     const previousBaseName = baseName;
-    setIsGenerating(true);
-    setSubmitError(null);
     setAiMessage({ tone: 'status', text: 'AI 正在分析文件内容并生成名称…' });
 
     try {

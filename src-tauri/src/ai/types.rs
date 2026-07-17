@@ -66,6 +66,9 @@ pub(crate) enum AiErrorCode {
     InvalidResponse,
     ProviderNotFound,
     ModelNotFound,
+    VaultLocked,
+    VaultNotInitialized,
+    VaultUnlockFailed,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]

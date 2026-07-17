@@ -43,6 +43,8 @@ import DefaultFolderDialog from './components/DefaultFolderDialog';
 import NewFileDialog from './components/NewFileDialog';
 import SaveChangesDialog from './components/SaveChangesDialog';
 import MarkdownOutline from './components/MarkdownOutline';
+import AiVaultDialog from './components/AiVaultDialog';
+import { loadAiVaultStatus } from './ai/vaultStore';
 
 // Module-level guard so the one-time startup sequence is not run twice under
 // React StrictMode.
@@ -96,6 +98,10 @@ function App() {
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const settingsOpen = useSettingsStore((s) => s.isOpen);
+
+  useEffect(() => {
+    void loadAiVaultStatus();
+  }, []);
 
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const saved = localStorage.getItem('sidebarWidth');
@@ -831,6 +837,8 @@ function App() {
 
       {/* 设置面板（居中模态对话框，自带遮罩） */}
       {settingsOpen && <Settings />}
+
+      <AiVaultDialog />
 
       {/* 全局搜索弹窗（fixed overlay） */}
       {globalSearchOpen && <GlobalSearch />}

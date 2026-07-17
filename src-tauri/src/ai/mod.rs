@@ -4,6 +4,7 @@ mod provider;
 mod qwen;
 pub(crate) mod secrets;
 mod types;
+mod vault;
 
 pub(crate) use provider::AiService;
 pub(crate) use secrets::AiState;
@@ -144,6 +145,7 @@ mod secret_tests {
         AiCapability, AiError, AiErrorCode, AiModelDescriptor, AiProviderDescriptor, AiRequest,
         AiResponse, AiResponseFormat,
     };
+    use super::vault::VaultStatus;
 
     #[derive(Default)]
     struct FakeSecretStore {
@@ -278,6 +280,52 @@ mod secret_tests {
         store.delete("deepseek").unwrap();
         assert!(!store.is_configured("deepseek").unwrap());
         assert!(store.is_configured("another").unwrap());
+    }
+
+    #[test]
+    fn ai_state_uses_the_encrypted_vault_without_keychain_access() {
+        let directory = tempfile::tempdir().unwrap();
+        let provider = Arc::new(CapturingProvider::deepseek());
+        let service = AiService::builder()
+            .register(provider.clone())
+            .build()
+            .unwrap();
+        let state = AiState::vault(service, directory.path().join("ai-secrets.v1.json"));
+
+        assert_eq!(state.vault_status().unwrap(), VaultStatus::Uninitialized);
+        let error = tauri::async_runtime::block_on(state.complete(
+            "deepseek",
+            "deepseek-v4-flash",
+            &request(),
+        ))
+        .unwrap_err();
+        assert_eq!(error.code, AiErrorCode::VaultNotInitialized);
+
+        state
+            .vault_initialize("correct horse battery staple")
+            .unwrap();
+        state
+            .set_secret("deepseek", "sentinel-deepseek-key")
+            .unwrap();
+        assert_eq!(state.vault_status().unwrap(), VaultStatus::Unlocked);
+        tauri::async_runtime::block_on(state.complete("deepseek", "deepseek-v4-flash", &request()))
+            .unwrap();
+        assert_eq!(provider.calls.load(Ordering::SeqCst), 1);
+
+        state.vault_lock().unwrap();
+        let error = tauri::async_runtime::block_on(state.complete(
+            "deepseek",
+            "deepseek-v4-flash",
+            &request(),
+        ))
+        .unwrap_err();
+        assert_eq!(error.code, AiErrorCode::VaultLocked);
+        assert_eq!(
+            state.vault_unlock("wrong password").unwrap_err().code,
+            AiErrorCode::VaultUnlockFailed
+        );
+        state.vault_unlock("correct horse battery staple").unwrap();
+        assert!(state.is_configured("deepseek").unwrap());
     }
 
     #[test]

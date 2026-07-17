@@ -1,15 +1,16 @@
 use std::collections::HashSet;
-use std::sync::Arc;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use tauri::State;
+use zeroize::Zeroize;
 
 use super::provider::AiService;
 use super::types::{
     AiCapability, AiError, AiErrorCode, AiProviderDescriptor, AiRequest, AiResponse,
     AiResponseFormat,
 };
-
-const KEYRING_SERVICE: &str = "BinBotEditor";
+use super::vault::{VaultStatus, VaultStore};
 
 pub(crate) trait SecretStore: Send + Sync {
     fn set(&self, provider_id: &str, api_key: &str) -> Result<(), AiError>;
@@ -18,82 +19,115 @@ pub(crate) trait SecretStore: Send + Sync {
     fn get_for_provider(&self, provider_id: &str) -> Result<String, AiError>;
 }
 
-pub(crate) struct KeyringSecretStore {
+pub(crate) struct EncryptedSecretStore {
     provider_ids: HashSet<String>,
+    vault: Mutex<VaultStore>,
 }
 
-impl KeyringSecretStore {
-    pub(crate) fn new<'a>(provider_ids: impl IntoIterator<Item = &'a str>) -> Self {
+impl EncryptedSecretStore {
+    pub(crate) fn new<'a>(provider_ids: impl IntoIterator<Item = &'a str>, path: PathBuf) -> Self {
         Self {
             provider_ids: provider_ids.into_iter().map(str::to_owned).collect(),
+            vault: Mutex::new(VaultStore::new(path)),
         }
     }
 
-    fn entry(&self, provider_id: &str) -> Result<keyring::Entry, AiError> {
+    fn ensure_provider(&self, provider_id: &str) -> Result<(), AiError> {
         if !self.provider_ids.contains(provider_id) {
             return Err(provider_not_found(provider_id));
         }
-        keyring::Entry::new(
-            KEYRING_SERVICE,
-            &format!("ai-provider/{provider_id}/api-key"),
-        )
-        .map_err(keyring_error)
+        Ok(())
+    }
+
+    fn vault(&self) -> Result<std::sync::MutexGuard<'_, VaultStore>, AiError> {
+        self.vault.lock().map_err(|_| {
+            AiError::new(
+                AiErrorCode::ServiceUnavailable,
+                "AI vault storage is unavailable",
+            )
+        })
     }
 }
 
-impl SecretStore for KeyringSecretStore {
+impl SecretStore for EncryptedSecretStore {
     fn set(&self, provider_id: &str, api_key: &str) -> Result<(), AiError> {
-        if api_key.trim().is_empty() {
-            return Err(AiError::new(
-                AiErrorCode::NotConfigured,
-                "AI provider key cannot be blank",
-            ));
-        }
-        self.entry(provider_id)?
-            .set_password(api_key)
-            .map_err(keyring_error)
+        self.ensure_provider(provider_id)?;
+        self.vault()?.set(provider_id, api_key)
     }
 
     fn delete(&self, provider_id: &str) -> Result<(), AiError> {
-        match self.entry(provider_id)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(error) => Err(keyring_error(error)),
-        }
+        self.ensure_provider(provider_id)?;
+        self.vault()?.delete(provider_id)
     }
 
     fn is_configured(&self, provider_id: &str) -> Result<bool, AiError> {
-        match self.entry(provider_id)?.get_password() {
-            Ok(_) => Ok(true),
-            Err(keyring::Error::NoEntry) => Ok(false),
-            Err(error) => Err(keyring_error(error)),
-        }
+        self.ensure_provider(provider_id)?;
+        self.vault()?.is_configured(provider_id)
     }
 
     fn get_for_provider(&self, provider_id: &str) -> Result<String, AiError> {
-        match self.entry(provider_id)?.get_password() {
-            Ok(api_key) => Ok(api_key),
-            Err(keyring::Error::NoEntry) => Err(AiError::new(
-                AiErrorCode::NotConfigured,
-                format!("AI provider '{provider_id}' is not configured"),
-            )),
-            Err(error) => Err(keyring_error(error)),
-        }
+        self.ensure_provider(provider_id)?;
+        self.vault()?.get(provider_id)
     }
 }
 
 pub(crate) struct AiState {
     service: AiService,
     secrets: Arc<dyn SecretStore>,
+    vault: Option<Arc<EncryptedSecretStore>>,
 }
 
 impl AiState {
+    #[cfg(test)]
     pub(crate) fn new(service: AiService, secrets: Arc<dyn SecretStore>) -> Self {
-        Self { service, secrets }
+        Self {
+            service,
+            secrets,
+            vault: None,
+        }
     }
 
-    pub(crate) fn keyring(service: AiService) -> Self {
-        let secrets = Arc::new(KeyringSecretStore::new(service.provider_ids()));
-        Self::new(service, secrets)
+    pub(crate) fn vault(service: AiService, path: PathBuf) -> Self {
+        let vault = Arc::new(EncryptedSecretStore::new(service.provider_ids(), path));
+        Self {
+            service,
+            secrets: vault.clone(),
+            vault: Some(vault),
+        }
+    }
+
+    fn encrypted_vault(&self) -> Result<&EncryptedSecretStore, AiError> {
+        self.vault.as_deref().ok_or_else(|| {
+            AiError::new(
+                AiErrorCode::ServiceUnavailable,
+                "AI vault storage is unavailable",
+            )
+        })
+    }
+
+    pub(crate) fn vault_status(&self) -> Result<VaultStatus, AiError> {
+        Ok(self.encrypted_vault()?.vault()?.status())
+    }
+
+    pub(crate) fn vault_initialize(&self, password: &str) -> Result<(), AiError> {
+        self.encrypted_vault()?.vault()?.initialize(password)
+    }
+
+    pub(crate) fn vault_unlock(&self, password: &str) -> Result<(), AiError> {
+        self.encrypted_vault()?.vault()?.unlock(password)
+    }
+
+    pub(crate) fn vault_lock(&self) -> Result<(), AiError> {
+        self.encrypted_vault()?.vault()?.lock();
+        Ok(())
+    }
+
+    pub(crate) fn vault_change_password(&self, password: &str) -> Result<(), AiError> {
+        self.encrypted_vault()?.vault()?.change_password(password)
+    }
+
+    pub(crate) fn vault_reset(&self) -> Result<(), AiError> {
+        self.encrypted_vault()?.vault()?.reset()
     }
 
     fn ensure_provider(&self, provider_id: &str) -> Result<(), AiError> {
@@ -129,7 +163,7 @@ impl AiState {
     ) -> Result<AiResponse, AiError> {
         self.service.ensure_model(provider_id, model_id)?;
         validate_public_request(request)?;
-        let api_key = self.secrets.get_for_provider(provider_id)?;
+        let api_key = zeroize::Zeroizing::new(self.secrets.get_for_provider(provider_id)?);
         self.service
             .complete_with_key(provider_id, model_id, request, &api_key)
             .await
@@ -171,13 +205,6 @@ fn provider_not_found(provider_id: &str) -> AiError {
     )
 }
 
-fn keyring_error(_error: keyring::Error) -> AiError {
-    AiError::new(
-        AiErrorCode::ServiceUnavailable,
-        "Secure credential storage is unavailable",
-    )
-}
-
 fn provider_validation_request() -> AiRequest {
     AiRequest {
         capability: AiCapability::FilenameGeneration,
@@ -191,10 +218,12 @@ fn provider_validation_request() -> AiRequest {
 #[tauri::command]
 pub(crate) async fn ai_secret_set(
     provider_id: String,
-    api_key: String,
+    mut api_key: String,
     state: State<'_, AiState>,
 ) -> Result<(), AiError> {
-    state.set_secret(&provider_id, &api_key)
+    let result = state.set_secret(&provider_id, &api_key);
+    api_key.zeroize();
+    result
 }
 
 #[tauri::command]
@@ -211,6 +240,51 @@ pub(crate) async fn ai_secret_is_configured(
     state: State<'_, AiState>,
 ) -> Result<bool, AiError> {
     state.is_configured(&provider_id)
+}
+
+#[tauri::command]
+pub(crate) async fn ai_vault_status(state: State<'_, AiState>) -> Result<VaultStatus, AiError> {
+    state.vault_status()
+}
+
+#[tauri::command]
+pub(crate) async fn ai_vault_initialize(
+    mut password: String,
+    state: State<'_, AiState>,
+) -> Result<(), AiError> {
+    let result = state.vault_initialize(&password);
+    password.zeroize();
+    result
+}
+
+#[tauri::command]
+pub(crate) async fn ai_vault_unlock(
+    mut password: String,
+    state: State<'_, AiState>,
+) -> Result<(), AiError> {
+    let result = state.vault_unlock(&password);
+    password.zeroize();
+    result
+}
+
+#[tauri::command]
+pub(crate) async fn ai_vault_lock(state: State<'_, AiState>) -> Result<(), AiError> {
+    state.vault_lock()
+}
+
+#[tauri::command]
+pub(crate) async fn ai_vault_change_password(
+    mut password: String,
+    state: State<'_, AiState>,
+) -> Result<(), AiError> {
+    let result = state.vault_change_password(&password);
+    password.zeroize();
+    result
+}
+
+#[tauri::command]
+pub(crate) async fn ai_vault_reset(state: State<'_, AiState>) -> Result<(), AiError> {
+    state.vault_reset()
 }
 
 #[tauri::command]
@@ -243,19 +317,8 @@ pub(crate) fn ai_provider_catalog(state: State<'_, AiState>) -> Vec<AiProviderDe
 
 #[cfg(test)]
 mod tests {
-    use super::{keyring_error, provider_validation_request};
+    use super::provider_validation_request;
     use crate::ai::types::{AiCapability, AiResponseFormat};
-
-    #[test]
-    fn keyring_errors_do_not_expose_platform_diagnostics() {
-        const SENTINEL: &str = "sentinel-account-service-api-key-diagnostic";
-        let platform_error = std::io::Error::new(std::io::ErrorKind::Other, SENTINEL);
-
-        let error = keyring_error(keyring::Error::PlatformFailure(Box::new(platform_error)));
-
-        assert_eq!(error.message, "Secure credential storage is unavailable");
-        assert!(!error.message.contains(SENTINEL));
-    }
 
     #[test]
     fn provider_validation_request_uses_a_complete_json_contract() {

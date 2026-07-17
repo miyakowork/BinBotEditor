@@ -65,6 +65,7 @@ import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutati
 import RenamePathDialog from './RenamePathDialog';
 import FocusSafeButton from './ui/FocusSafeButton';
 import { registerEditorFocusFallback } from '../utils/focusCoordinator';
+import { ensureAiVaultUnlocked } from '../ai/vaultStore';
 import {
   compactJson,
   deepParseJson,
@@ -655,6 +656,12 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
     const tab = useEditorStore.getState().tabs.find((item) => item.id === tabId);
     if (!view || !tabId || !tab || catalogStatus !== 'ready' || isGeneratingFilename) return;
 
+    setIsGeneratingFilename(true);
+    if (!await ensureAiVaultUnlocked()) {
+      setIsGeneratingFilename(false);
+      return;
+    }
+
     const requestId = ++filenameRequestId.current;
     const settings = useSettingsStore.getState().settings;
     const start: ManualFilenameRequestSnapshot = {
@@ -664,7 +671,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
       providerId: settings.aiProviderId,
       modelId: settings.aiModelByProvider[settings.aiProviderId],
     };
-    setIsGeneratingFilename(true);
     setFilenameRenameError(null);
     setFilenameNotice(null);
     try {

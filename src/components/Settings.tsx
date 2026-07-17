@@ -33,6 +33,7 @@ import {
 import { deleteProviderCredential } from '../ai/providerCredential';
 import type { AiError, AiErrorCode } from '../ai/types';
 import { useAiCatalogStore } from '../ai/catalogStore';
+import { ensureAiVaultUnlocked, useAiVaultStore } from '../ai/vaultStore';
 import {
   SHORTCUT_DEFS,
   EDITOR_BUILTIN_SHORTCUTS,
@@ -89,6 +90,9 @@ const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   invalid_response: 'AI 返回内容无效',
   provider_not_found: '未找到 AI 提供商',
   model_not_found: '未找到 AI 模型',
+  vault_locked: '请先解锁 AI 保险库',
+  vault_not_initialized: '请先创建 AI 保险库',
+  vault_unlock_failed: '保险库密码错误或文件已损坏',
 };
 
 function aiErrorMessage(error: unknown): string {
@@ -227,6 +231,12 @@ function Settings() {
   const catalogStatus = useAiCatalogStore((s) => s.status);
   const providers = useAiCatalogStore((s) => s.providers);
   const loadAiCatalog = useAiCatalogStore((s) => s.load);
+  const vaultStatus = useAiVaultStore((s) => s.status);
+  const vaultBusy = useAiVaultStore((s) => s.busy);
+  const vaultError = useAiVaultStore((s) => s.error);
+  const lockVault = useAiVaultStore((s) => s.lock);
+  const changeVaultPassword = useAiVaultStore((s) => s.changePassword);
+  const resetVault = useAiVaultStore((s) => s.reset);
 
   const [category, setCategory] = useState<Category>(initialCategory ?? 'editor');
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
@@ -235,6 +245,10 @@ function Settings() {
   const [credentialBusy, setCredentialBusy] = useState<'saving' | 'deleting' | 'validating' | null>(null);
   const [secretInput, setSecretInput] = useState('');
   const [credentialMessage, setCredentialMessage] = useState<string | null>(null);
+  const [vaultPasswordInput, setVaultPasswordInput] = useState('');
+  const [vaultPasswordConfirmation, setVaultPasswordConfirmation] = useState('');
+  const [vaultMessage, setVaultMessage] = useState<string | null>(null);
+  const [vaultResetArmed, setVaultResetArmed] = useState(false);
   const credentialOperationRef = useRef(0);
   const credentialBusyRef = useRef<'saving' | 'deleting' | 'validating' | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -322,6 +336,7 @@ function Settings() {
     setCredentialBusy('saving');
     setCredentialMessage(null);
     try {
+      if (!await ensureAiVaultUnlocked()) return;
       await setProviderSecret(currentProvider.id, secretInput.trim());
       if (operationId !== credentialOperationRef.current) return;
       setSecretInput('');
@@ -347,6 +362,7 @@ function Settings() {
     setCredentialBusy('deleting');
     setCredentialMessage(null);
     try {
+      if (!await ensureAiVaultUnlocked()) return;
       await deleteProviderCredential(currentProvider.id, { deleteSecret: deleteProviderSecret });
       if (operationId !== credentialOperationRef.current) return;
       setCredentialStatus('unconfigured');
@@ -371,6 +387,7 @@ function Settings() {
     setCredentialBusy('validating');
     setCredentialMessage(null);
     try {
+      if (!await ensureAiVaultUnlocked()) return;
       await validateProvider(currentProvider.id, currentModelId);
       if (operationId === credentialOperationRef.current) {
         setCredentialStatus('configured');
@@ -388,6 +405,58 @@ function Settings() {
         credentialBusyRef.current = null;
         setCredentialBusy(null);
       }
+    }
+  };
+
+  const handleVaultAction = async () => {
+    setVaultMessage(null);
+    try {
+      if (vaultStatus === 'unlocked') {
+        await lockVault();
+        setCredentialStatus('unknown');
+        setVaultMessage('AI 保险库已锁定');
+      } else {
+        await ensureAiVaultUnlocked();
+      }
+    } catch {
+      setVaultMessage('AI 保险库操作失败');
+    }
+  };
+
+  const handleVaultPasswordChange = async () => {
+    if (vaultPasswordInput.length < 8) {
+      setVaultMessage('新密码至少 8 个字符');
+      return;
+    }
+    if (vaultPasswordInput !== vaultPasswordConfirmation) {
+      setVaultMessage('两次输入的新密码不一致');
+      return;
+    }
+    try {
+      await changeVaultPassword(vaultPasswordInput);
+      setVaultPasswordInput('');
+      setVaultPasswordConfirmation('');
+      setVaultMessage('保险库密码已修改');
+    } catch {
+      setVaultMessage('修改保险库密码失败');
+    }
+  };
+
+  const handleVaultReset = async () => {
+    if (!vaultResetArmed) {
+      setVaultResetArmed(true);
+      setVaultMessage('再次点击“确认重置”将删除所有已保存的 API Key');
+      return;
+    }
+    try {
+      await resetVault();
+      setVaultResetArmed(false);
+      setCredentialStatus('unknown');
+      setVaultPasswordInput('');
+      setVaultPasswordConfirmation('');
+      setVaultMessage('AI 保险库已重置，请重新创建并填写 API Key');
+    } catch {
+      setVaultMessage('重置 AI 保险库失败');
     }
   };
 
@@ -668,9 +737,87 @@ function Settings() {
                   </FocusSafeButton>
                 </div>
               )}
+              <SectionTitle title="AI 保险库" />
+              <SettingRow
+                label="保险库状态"
+                description={vaultStatus === 'unlocked'
+                  ? '已解锁；API Key 仅在本次运行期间保留在内存中'
+                  : vaultStatus === 'locked'
+                    ? '已加密保存，使用 AI 前需要解锁一次'
+                    : vaultStatus === 'uninitialized'
+                      ? '尚未创建；创建后 API Key 将加密保存在 App 数据中'
+                      : '正在检查保险库状态'}
+              >
+                <FocusSafeButton
+                  onClick={() => void handleVaultAction()}
+                  disabled={vaultBusy || vaultStatus === 'unknown'}
+                  className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-300 dark:hover:bg-[#333]"
+                >
+                  {vaultStatus === 'unlocked'
+                    ? '锁定保险库'
+                    : vaultStatus === 'uninitialized'
+                      ? '创建保险库'
+                      : '解锁保险库'}
+                </FocusSafeButton>
+              </SettingRow>
+              {vaultStatus === 'unlocked' && (
+                <SettingRow
+                  label="修改保险库密码"
+                  description="修改后会立即重新加密所有服务商的 API Key"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      aria-label="新保险库密码"
+                      type="password"
+                      autoComplete="new-password"
+                      value={vaultPasswordInput}
+                      disabled={vaultBusy}
+                      placeholder="新密码"
+                      onChange={(event) => setVaultPasswordInput(event.target.value)}
+                      className="w-28 rounded border border-gray-300 bg-white px-2 py-1 text-xs dark:border-[#3a3a3a] dark:bg-[#2a2a2a]"
+                    />
+                    <input
+                      aria-label="确认新保险库密码"
+                      type="password"
+                      autoComplete="new-password"
+                      value={vaultPasswordConfirmation}
+                      disabled={vaultBusy}
+                      placeholder="确认密码"
+                      onChange={(event) => setVaultPasswordConfirmation(event.target.value)}
+                      className="w-28 rounded border border-gray-300 bg-white px-2 py-1 text-xs dark:border-[#3a3a3a] dark:bg-[#2a2a2a]"
+                    />
+                    <FocusSafeButton
+                      onClick={() => void handleVaultPasswordChange()}
+                      disabled={vaultBusy || !vaultPasswordInput || !vaultPasswordConfirmation}
+                      className="rounded bg-brand px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+                    >
+                      修改
+                    </FocusSafeButton>
+                  </div>
+                </SettingRow>
+              )}
+              {(vaultStatus === 'locked' || vaultStatus === 'unlocked') && (
+                <SettingRow
+                  label="重置保险库"
+                  description="忘记密码时使用；此操作会永久删除保险库中的所有 API Key"
+                >
+                  <FocusSafeButton
+                    onClick={() => void handleVaultReset()}
+                    disabled={vaultBusy}
+                    className="rounded border border-red-300 px-3 py-1 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
+                  >
+                    {vaultResetArmed ? '确认重置' : '重置保险库'}
+                  </FocusSafeButton>
+                </SettingRow>
+              )}
+              {(vaultMessage || vaultError) && (
+                <p role="status" className="py-2 text-xs text-gray-500 dark:text-gray-400">
+                  {vaultMessage || vaultError}
+                </p>
+              )}
               <fieldset disabled={aiControlsDisabled} className={aiControlsDisabled ? 'opacity-60' : ''}>
                 <SectionTitle title="服务商" />
-                <SettingRow label="AI 服务商" description="API Key 按服务商分别保存在系统凭据存储中">
+                <SettingRow label="AI 服务商" description="API Key 按服务商分别保存在加密的 AI 保险库中">
                   <CustomSelect
                     ariaLabel="AI 服务商"
                     disabled={aiControlsDisabled}
@@ -708,10 +855,10 @@ function Settings() {
                     <SettingRow
                       label={`${currentProvider.name} API Key`}
                       description={credentialStatus === 'configured'
-                        ? '已安全保存到系统凭据存储，可输入新 Key 替换'
+                        ? '已加密保存到 AI 保险库，可输入新 Key 替换'
                         : credentialStatus === 'unconfigured'
-                          ? `尚未配置；仅保存到系统凭据存储，${currentProvider.name} 与其他服务商互不共享`
-                          : '尚未验证；为避免系统授权弹窗，打开设置时不会读取钥匙串'}
+                          ? `尚未配置；${currentProvider.name} 与其他服务商互不共享`
+                          : '尚未验证；保存或验证时会先解锁 AI 保险库'}
                     >
                       <div className="flex items-center gap-1.5">
                         <input
@@ -765,7 +912,7 @@ function Settings() {
                 <SectionTitle title="自动命名" />
                 <SettingRow
                   label="保存“未命名”文件时自动生成文件名"
-                  description="仅发送文件开头的内容用于生成文件名；实际使用 AI 时才会读取钥匙串"
+                  description="仅发送文件开头的内容；保险库未解锁时会跳过自动命名"
                 >
                   <CustomToggle
                     checked={settings.aiAutoFilename}

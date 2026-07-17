@@ -74,6 +74,8 @@ export function aiFilenameErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : '';
 
   if (/empty content/i.test(message)) return '文件内容为空，无法生成文件名';
+  if (code === 'vault_locked' || code === 'vault_not_initialized') return '请先解锁 AI 保险库';
+  if (code === 'vault_unlock_failed') return 'AI 保险库解锁失败';
   if (code === 'not_configured') return '请先在设置中配置 AI 服务';
   if (code === 'authentication_failed') return 'AI 服务认证失败，请检查设置';
   if (code === 'rate_limited') return 'AI 请求过于频繁，请稍后重试';
