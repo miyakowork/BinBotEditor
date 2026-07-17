@@ -96,6 +96,16 @@ test('context menus use semantic focus-safe items and a temporary focus layer', 
   assert.match(contextMenuSource, /FocusSafeMenuItem/);
 });
 
+test('context menus open with neutral container focus instead of selecting an action', () => {
+  assert.match(
+    contextMenuSource,
+    /useTemporaryFocus\(\{ active: true, containerRef: menuRef, initialFocusRef: menuRef, onEscape: onClose \}\)/,
+  );
+  assert.match(contextMenuSource, /<div[\s\S]*?ref=\{menuRef\}[\s\S]*?tabIndex=\{-1\}[\s\S]*?role="menu"/);
+  assert.match(contextMenuSource, /outline-none/);
+  assert.doesNotMatch(contextMenuSource, /firstItemRef/);
+});
+
 test('dialog Enter behavior uses native button and form semantics exactly once', () => {
   const defaultFolder = temporarySurfaceSources.DefaultFolderDialog;
   assert.doesNotMatch(defaultFolder, /onKeyDown=\{[^\n]*event\.key === 'Enter'/);
