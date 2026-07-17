@@ -6,8 +6,18 @@ import {
   isFormatResultCurrent,
   isAiFilenameResultCurrent,
   aiFilenameErrorMessage,
+  formatErrorMessage,
   replacementForSelection,
 } from '../src/editor/contextMenuActions.ts';
+
+test('formatter failures map to safe user-visible messages', () => {
+  assert.equal(formatErrorMessage({ code: 'unsupported' }), '当前语言暂不支持格式化');
+  assert.equal(formatErrorMessage({ code: 'timeout' }), '格式化超时，请重试');
+  assert.equal(formatErrorMessage({ code: 'parse' }), '内容存在语法错误，无法格式化');
+  assert.equal(formatErrorMessage({ code: 'engine' }), '格式化引擎暂时不可用，请重试');
+  assert.equal(formatErrorMessage(new Error('private source')), '格式化失败，请检查内容');
+  assert.doesNotMatch(formatErrorMessage(new Error('private source')), /private source/);
+});
 
 test('menu availability follows language, selection, and busy state', () => {
   assert.deepEqual(

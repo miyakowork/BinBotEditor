@@ -32,6 +32,7 @@ async function handleRequest(message: WorkerRequest): Promise<void> {
         request.text,
         request.language,
         request.range,
+        request.tabWidth,
       );
     } else if (spec.engine === 'ruff') {
       ruffEngine ??= createRuffEngine();

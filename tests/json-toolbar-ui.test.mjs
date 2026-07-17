@@ -21,10 +21,11 @@ test('editor shows the JSON toolbar for strict files or pathless tabs detected a
 });
 
 test('JSON toolbar exposes all requested whole-document actions', () => {
-  for (const label of ['格式化', '深度解析', '折叠全部', '展开全部', '转义 JSON', '去除转义', '压缩并复制']) {
+  assert.match(toolbarSource, /formatting \? '正在格式化…' : '格式化'/);
+  for (const label of ['深度解析', '折叠全部', '展开全部', '转义 JSON', '去除转义', '压缩并复制']) {
     assert.match(toolbarSource, new RegExp(`>${label}<`));
   }
-  assert.match(toolbarSource, />格式化<[^]*?>深度解析</);
+  assert.match(toolbarSource, /data-json-action="format"[^]*?>深度解析</);
   assert.match(toolbarSource, /role="status"/);
 });
 
@@ -52,6 +53,9 @@ test('editor applies JSON transformations as whole-document transactions', () =>
 
 test('JSON toolbar formatting reuses the formatter but always targets the whole file', () => {
   assert.match(toolbarSource, /onFormat: \(\) => void/);
+  assert.match(toolbarSource, /formatting: boolean/);
   assert.match(editorSource, /onFormat=\{\(\) => void handleFormat\(true\)\}/);
+  assert.match(editorSource, /formatting=\{isFormatting\}/);
   assert.match(editorSource, /wholeDocument\s*\?\s*undefined\s*:\s*selection\.from === selection\.to/);
+  assert.match(editorSource, /tabWidth:\s*tabSize/);
 });

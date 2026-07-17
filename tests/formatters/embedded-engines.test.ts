@@ -9,7 +9,6 @@ import type { FormatRequest } from '../../src/formatters/types.ts';
 const prettierCases = [
   ['javascript', 'const x={a:1,b:2}', 'const x = { a: 1, b: 2 };\n'],
   ['typescript', 'const x:{a:number}={a:1}', 'const x: { a: number } = { a: 1 };\n'],
-  ['json', '{"a":1,"b":[2,3]}', '{ "a": 1, "b": [2, 3] }\n'],
   ['css', 'a{color:red}', 'a {\n  color: red;\n}\n'],
   ['scss', '$c:red;a{color:$c}', '$c: red;\na {\n  color: $c;\n}\n'],
   ['html', '<div><span>x</span></div>', '<div><span>x</span></div>\n'],
@@ -26,6 +25,13 @@ for (const [language, input, expected] of prettierCases) {
     assert.equal(await formatWithPrettier(input, language), expected);
   });
 }
+
+test('formats short JSON as multiline content with the requested indentation', async () => {
+  assert.equal(
+    await formatWithPrettier('{"a":1,"b":[2,3]}', 'json', undefined, 4),
+    '{\n    "a": 1,\n    "b": [\n        2,\n        3\n    ]\n}\n',
+  );
+});
 
 test('Shell formatting preserves heredoc body bytes', async () => {
   const input = "cat <<'EOF'\nif true; then echo hi; fi\nEOF";

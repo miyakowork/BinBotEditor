@@ -109,7 +109,7 @@ function runBrowserResolvedWorker(workerPath: string, requests: unknown[]): Prom
   });
 }
 
-test('emitted browser worker formats shell, Java, and PHP without project filesystem access', async () => {
+test('emitted browser worker formats shell, Java, PHP, and indentation-aware JSON without project filesystem access', async () => {
   const outputRoot = await mkdtemp(join(tmpdir(), 'binbot-formatter-worker-'));
   try {
     await build({
@@ -141,6 +141,14 @@ test('emitted browser worker formats shell, Java, and PHP without project filesy
           text: '<?php $x=[1,2];',
         },
       },
+      {
+        id: 76,
+        request: {
+          language: 'json',
+          text: '{"a":1,"b":[2,3]}',
+          tabWidth: 4,
+        },
+      },
     ]);
 
     assert.deepEqual(responses, [
@@ -158,6 +166,11 @@ test('emitted browser worker formats shell, Java, and PHP without project filesy
         id: 75,
         ok: true,
         formatted: '<?php $x = [1, 2];\n',
+      },
+      {
+        id: 76,
+        ok: true,
+        formatted: '{\n    "a": 1,\n    "b": [\n        2,\n        3\n    ]\n}\n',
       },
     ]);
   } finally {

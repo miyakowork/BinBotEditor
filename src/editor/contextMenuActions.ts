@@ -90,3 +90,15 @@ export function aiFilenameErrorMessage(error: unknown): string {
   }
   return '文件名生成失败，请稍后重试';
 }
+
+export function formatErrorMessage(error: unknown): string {
+  const code = error && typeof error === 'object' && 'code' in error
+    ? String((error as { code?: unknown }).code)
+    : '';
+
+  if (code === 'unsupported') return '当前语言暂不支持格式化';
+  if (code === 'timeout') return '格式化超时，请重试';
+  if (code === 'parse') return '内容存在语法错误，无法格式化';
+  if (code === 'engine') return '格式化引擎暂时不可用，请重试';
+  return '格式化失败，请检查内容';
+}

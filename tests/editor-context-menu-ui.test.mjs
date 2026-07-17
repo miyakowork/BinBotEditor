@@ -9,7 +9,8 @@ const source = readFileSync(
 
 test('editor renders the shared context menu with required commands', () => {
   assert.match(source, /import ContextMenu, \{[^}]*MenuItem[^}]*\} from '\.\/ContextMenu'/);
-  assert.match(source, /label: '格式化'[\s\S]*?separator: true[\s\S]*?label: '剪切'[\s\S]*?label: '复制'[\s\S]*?label: '粘贴'/);
+  assert.match(source, /label: formatLabel[\s\S]*?separator: true[\s\S]*?label: '剪切'[\s\S]*?label: '复制'[\s\S]*?label: '粘贴'/);
+  assert.match(source, /'格式化（当前语言暂不支持）'/);
   assert.match(source, /onContextMenu=\{handleContextMenu\}/);
   assert.match(source, /<ContextMenu[\s\S]*?items=\{menuItems\}/);
 });

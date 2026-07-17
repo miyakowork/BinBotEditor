@@ -19,6 +19,7 @@ export interface FormatRequest {
   text: string;
   filePath?: string;
   range?: FormatRange;
+  tabWidth?: number;
 }
 
 export interface FormatResult {

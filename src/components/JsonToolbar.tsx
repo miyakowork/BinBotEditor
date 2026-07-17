@@ -8,6 +8,7 @@ export type JsonToolStatus = {
 
 interface JsonToolbarProps {
   status: JsonToolStatus;
+  formatting: boolean;
   onFormat: () => void;
   onDeepParse: () => void;
   onFoldAll: () => void;
@@ -22,6 +23,7 @@ const hoveredButtonClass = 'bg-amber-100 text-amber-900 dark:bg-amber-400/15 dar
 
 function JsonToolbar({
   status,
+  formatting,
   onFormat,
   onDeepParse,
   onFoldAll,
@@ -52,7 +54,15 @@ function JsonToolbar({
       <span className="mr-1.5 rounded-sm bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold tracking-[0.14em] text-amber-950">
         JSON
       </span>
-      <FocusSafeButton restoreFocus="editor" data-json-action="format" className={actionClass('format')} onClick={onFormat}>格式化</FocusSafeButton>
+      <FocusSafeButton
+        restoreFocus="editor"
+        data-json-action="format"
+        className={actionClass('format')}
+        onClick={onFormat}
+        disabled={formatting}
+      >
+        {formatting ? '正在格式化…' : '格式化'}
+      </FocusSafeButton>
       <FocusSafeButton restoreFocus="editor" data-json-action="deep-parse" className={actionClass('deep-parse')} onClick={onDeepParse}>深度解析</FocusSafeButton>
       <span className="mx-1 h-4 w-px bg-amber-300/70 dark:bg-amber-500/25" aria-hidden="true" />
       <FocusSafeButton restoreFocus="editor" data-json-action="fold-all" className={actionClass('fold-all')} onClick={onFoldAll}>折叠全部</FocusSafeButton>

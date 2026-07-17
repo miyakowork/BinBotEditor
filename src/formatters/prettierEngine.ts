@@ -47,6 +47,7 @@ export async function formatWithPrettier(
   text: string,
   language: SupportedFormatLanguage,
   range?: FormatRange,
+  tabWidth = 2,
 ): Promise<string> {
   const spec = FORMATTER_SPECS[language];
   if (spec.engine !== 'prettier' || spec.parser === undefined) {
@@ -59,6 +60,8 @@ export async function formatWithPrettier(
     filepath: filepaths[language],
     rangeStart: range?.from ?? 0,
     rangeEnd: range?.to ?? text.length,
+    tabWidth,
+    ...(language === 'json' ? { printWidth: 1 } : {}),
     ...(language === 'php' ? { phpVersion: '8.4' } : {}),
   });
 }
