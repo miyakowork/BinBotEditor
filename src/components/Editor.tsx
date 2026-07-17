@@ -130,7 +130,12 @@ function buildSettingsTheme(fontSize: number, fontFamily: string, lineHeight: nu
  * - Recreates the EditorState whenever the active tab id changes (switch document).
  * - Uses compartments to reconfigure language / theme / settings without rebuilding state.
  */
-function Editor() {
+interface EditorProps {
+  markdownSidebarMode: 'files' | 'outline';
+  onMarkdownSidebarModeChange: (mode: 'files' | 'outline') => void;
+}
+
+function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProps) {
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const tabs = useEditorStore((s) => s.tabs);
   const theme = useEditorStore((s) => s.theme);
@@ -805,6 +810,8 @@ function Editor() {
       )}
       {showMarkdownToolbar && (
         <MarkdownToolbar
+          sidebarMode={markdownSidebarMode}
+          onSidebarModeChange={onMarkdownSidebarModeChange}
           livePreviewEnabled={mdLivePreview}
           onToggleLivePreview={() => updateSetting('markdownLivePreview', !mdLivePreview)}
         />

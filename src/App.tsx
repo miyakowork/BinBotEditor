@@ -202,6 +202,8 @@ function App() {
   const handleMarkdownSidebarMode = useCallback((mode: 'files' | 'outline') => {
     setMarkdownSidebarMode(mode);
     localStorage.setItem('markdownSidebarMode', mode);
+    const { sidebarVisible, toggleSidebar } = useEditorStore.getState();
+    if (!sidebarVisible) toggleSidebar();
   }, []);
 
   // ---- File drop handlers ----
@@ -788,14 +790,9 @@ function App() {
                 width={sidebarWidth}
                 content={activeTab.content}
                 documentName={activeTab.name}
-                onShowFiles={() => handleMarkdownSidebarMode('files')}
               />
             ) : (
-              <FileTree
-                width={sidebarWidth}
-                outlineAvailable={activeIsMarkdown}
-                onShowOutline={() => handleMarkdownSidebarMode('outline')}
-              />
+              <FileTree width={sidebarWidth} />
             )}
             {/* 可拖拽的分隔条 */}
             <div
@@ -815,7 +812,10 @@ function App() {
             className="flex-1 min-h-0 flex flex-col animate-fade-in"
           >
             {tabs.length > 0 ? (
-              <Editor />
+              <Editor
+                markdownSidebarMode={markdownSidebarMode}
+                onMarkdownSidebarModeChange={handleMarkdownSidebarMode}
+              />
             ) : (
               <WelcomeScreen
                 onOpenFile={handleOpenFile}

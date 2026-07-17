@@ -22,7 +22,6 @@ import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import DeletePathDialog from './DeletePathDialog';
 import RenamePathDialog from './RenamePathDialog';
-import SidebarModeToggle from './SidebarModeToggle';
 
 interface SidebarStyleProps {
   fontSize: number;
@@ -355,11 +354,9 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
 
 interface FileTreeProps {
   width?: number;
-  outlineAvailable?: boolean;
-  onShowOutline?: () => void;
 }
 
-function FileTree({ width, outlineAvailable = false, onShowOutline }: FileTreeProps) {
+function FileTree({ width }: FileTreeProps) {
   const folderPath = useEditorStore((s) => s.folderPath);
   const folderTree = useEditorStore((s) => s.folderTree);
   const folderTreeVersion = useEditorStore((s) => s.folderTreeVersion);
@@ -413,9 +410,6 @@ function FileTree({ width, outlineAvailable = false, onShowOutline }: FileTreePr
           {folderName}
         </span>
         <div className="flex items-center gap-1">
-          {outlineAvailable && onShowOutline && (
-            <SidebarModeToggle mode="files" onChange={(mode) => { if (mode === 'outline') onShowOutline(); }} />
-          )}
           {folderPath && (
             <>
               <Tooltip content={showHidden ? '隐藏隐藏文件夹' : '显示隐藏文件夹'}>

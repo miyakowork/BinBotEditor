@@ -4,16 +4,14 @@ import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { parseMarkdownOutline } from '../utils/markdownOutline';
 import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
-import SidebarModeToggle from './SidebarModeToggle';
 
 interface MarkdownOutlineProps {
   width?: number;
   content: string;
   documentName: string;
-  onShowFiles: () => void;
 }
 
-function MarkdownOutline({ width, content, documentName, onShowFiles }: MarkdownOutlineProps) {
+function MarkdownOutline({ width, content, documentName }: MarkdownOutlineProps) {
   const setPendingGoToLine = useEditorStore((state) => state.setPendingGoToLine);
   const fontSize = useSettingsStore((state) => state.settings.sidebarFontSize);
   const fontFamily = useSettingsStore((state) => state.settings.sidebarFontFamily);
@@ -27,7 +25,6 @@ function MarkdownOutline({ width, content, documentName, onShowFiles }: Markdown
         <span title={documentName} className="truncate text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           Outline · {documentName}
         </span>
-        <SidebarModeToggle mode="outline" onChange={(mode) => { if (mode === 'files') onShowFiles(); }} />
       </div>
 
       <nav aria-label="Markdown Outline" className="min-h-0 flex-1 overflow-y-auto py-1 scrollbar-thin">
