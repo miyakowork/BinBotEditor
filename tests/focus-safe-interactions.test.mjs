@@ -81,11 +81,11 @@ test('temporary surfaces use the shared focus lifecycle without fixed-delay init
   }
 });
 
-test('settings opens with neutral dialog focus instead of selecting the close button', () => {
+test('settings opens with neutral focus unless an explicit setting target is requested', () => {
   const settings = temporarySurfaceSources.Settings;
   assert.match(
     settings,
-    /useTemporaryFocus\(\{ active: true, containerRef: dialogRef, initialFocusRef: dialogRef, onEscape: closeSettings \}\)/,
+    /useTemporaryFocus\(\{[\s\S]*?initialFocusRef: initialTarget === 'max-tool-tabs' \? maxToolTabsInputRef : dialogRef,[\s\S]*?onEscape: closeSettings/,
   );
   assert.match(settings, /<div ref=\{dialogRef\}[^>]*tabIndex=\{-1\}[^>]*role="dialog"/);
   assert.doesNotMatch(settings, /closeButtonRef/);

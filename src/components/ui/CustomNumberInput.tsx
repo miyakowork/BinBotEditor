@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type Ref } from 'react';
 
 interface NumberInputProps {
   value: number;
@@ -9,6 +9,7 @@ interface NumberInputProps {
   unit?: string;
   inputId?: string;
   ariaLabel?: string;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 export default function CustomNumberInput({
@@ -20,6 +21,7 @@ export default function CustomNumberInput({
   unit,
   inputId,
   ariaLabel,
+  inputRef,
 }: NumberInputProps) {
   const [draft, setDraft] = useState(String(value));
 
@@ -42,6 +44,7 @@ export default function CustomNumberInput({
   return (
     <div className="flex items-center gap-1">
       <input
+        ref={inputRef}
         id={inputId}
         aria-label={ariaLabel}
         type="number"

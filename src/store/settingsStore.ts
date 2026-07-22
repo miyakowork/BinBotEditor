@@ -6,6 +6,7 @@ import {
 } from '../ai/providers.ts';
 import type { AiProviderDescriptor } from '../ai/types.ts';
 import { defaultShortcuts, shortcutDef } from '../utils/shortcuts.ts';
+import { DEFAULT_MAX_TOOL_TABS, normalizeMaxToolTabs } from '../utils/toolTabLimit.ts';
 
 export interface EditorSettings {
   // 编辑器
@@ -38,6 +39,7 @@ export interface EditorSettings {
   // 界面（UI 组件统一字体）
   uiFontSize: number;          // 10-18, default 16
   uiFontFamily: string;        // default '-apple-system, BlinkMacSystemFont, sans-serif'
+  maxToolTabs: number;         // 1-20, default 5
 
   // 快捷键（id -> 加速键字符串，如 'CmdOrCtrl+Shift+F'；空字符串表示未绑定）
   shortcuts: Record<string, string>;
@@ -53,8 +55,9 @@ interface SettingsState {
   setAiModel: (providerId: string, modelId: string) => void;
   reconcileAiSelection: (catalog: AiProviderDescriptor[]) => void;
   isOpen: boolean;
-  initialCategory: 'ai' | null;
-  openSettings: (category?: 'ai') => void;
+  initialCategory: 'ai' | 'ui' | null;
+  initialTarget: 'max-tool-tabs' | null;
+  openSettings: (category?: 'ai' | 'ui', target?: 'max-tool-tabs') => void;
   closeSettings: () => void;
 }
 
@@ -80,6 +83,7 @@ const DEFAULT_SETTINGS: EditorSettings = {
   sidebarIndent: 12,
   uiFontSize: 16,
   uiFontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
+  maxToolTabs: DEFAULT_MAX_TOOL_TABS,
   showHidden: false,
   defaultFolder: null,
   shortcuts: defaultShortcuts(),
@@ -124,6 +128,7 @@ function loadSettings(): EditorSettings {
         ...BOOTSTRAP_AI_MODEL_BY_PROVIDER,
         ...safeSavedModels,
       },
+      maxToolTabs: normalizeMaxToolTabs(parsed.maxToolTabs),
       // 快捷键需要深合并，避免旧数据缺少新增命令的默认绑定。
       shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...(parsed.shortcuts ?? {}) },
     };
@@ -131,6 +136,7 @@ function loadSettings(): EditorSettings {
       Object.keys(parsed).some((key) => /api_?key/i.test(key))
       || parsed.aiAutoFilename !== settings.aiAutoFilename
       || parsed.aiProviderId !== settings.aiProviderId
+      || parsed.maxToolTabs !== settings.maxToolTabs
       || !stringRecordEquals(parsed.aiModelByProvider, settings.aiModelByProvider)
     ) {
       persistSettings(settings);
@@ -154,12 +160,15 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   settings: loadSettings(),
   isOpen: false,
   initialCategory: null,
+  initialTarget: null,
 
   updateSetting: (key, value) => {
     set((state) => {
       const next = {
         ...state.settings,
-        [key]: key === 'aiFilenameMaxChars' ? clampFilenameMaxChars(value) : value,
+        [key]: key === 'aiFilenameMaxChars'
+          ? clampFilenameMaxChars(value)
+          : key === 'maxToolTabs' ? normalizeMaxToolTabs(value) : value,
       };
       persistSettings(next);
       return { settings: next };
@@ -243,6 +252,10 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     });
   },
 
-  openSettings: (category) => set({ isOpen: true, initialCategory: category ?? null }),
-  closeSettings: () => set({ isOpen: false, initialCategory: null }),
+  openSettings: (category, target) => set({
+    isOpen: true,
+    initialCategory: category ?? null,
+    initialTarget: target ?? null,
+  }),
+  closeSettings: () => set({ isOpen: false, initialCategory: null, initialTarget: null }),
 }));

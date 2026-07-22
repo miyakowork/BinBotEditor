@@ -47,6 +47,7 @@ import {
   formatAccel,
   syncMenuShortcuts,
 } from '../utils/shortcuts';
+import { MAX_TOOL_TABS, MIN_TOOL_TABS } from '../utils/toolTabLimit';
 
 type Category = 'editor' | 'sidebar' | 'ui' | 'appearance' | 'files' | 'ai' | 'shortcuts' | 'about';
 type CredentialStatus = 'unknown' | 'configured' | 'unconfigured';
@@ -247,6 +248,7 @@ function Settings() {
   const setAiModel = useSettingsStore((s) => s.setAiModel);
   const closeSettings = useSettingsStore((s) => s.closeSettings);
   const initialCategory = useSettingsStore((s) => s.initialCategory);
+  const initialTarget = useSettingsStore((s) => s.initialTarget);
   const theme = useEditorStore((s) => s.theme);
   const toggleTheme = useEditorStore((s) => s.toggleTheme);
   const openFolder = useEditorStore((s) => s.openFolder);
@@ -276,7 +278,19 @@ function Settings() {
   const credentialOperationRef = useRef(0);
   const credentialBusyRef = useRef<CredentialBusy>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: dialogRef, onEscape: closeSettings });
+  const maxToolTabsInputRef = useRef<HTMLInputElement>(null);
+  useTemporaryFocus({
+    active: true,
+    containerRef: dialogRef,
+    initialFocusRef: initialTarget === 'max-tool-tabs' ? maxToolTabsInputRef : dialogRef,
+    onEscape: closeSettings,
+  });
+
+  useEffect(() => {
+    if (category === 'ui' && initialTarget === 'max-tool-tabs') {
+      maxToolTabsInputRef.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [category, initialTarget]);
 
   useEffect(() => {
     let cancelled = false;
@@ -687,6 +701,25 @@ function Settings() {
               <div className="mt-3 text-xs text-gray-500 dark:text-gray-500 leading-relaxed">
                 此设置影响工具栏、标签栏、状态栏、右键菜单、欢迎页等界面组件的字体，不影响编辑器和侧边栏。
               </div>
+
+              <SectionTitle title="标签页" />
+
+              <SettingRow
+                label="工具 Tab 数量上限"
+                description={`当前最多 ${settings.maxToolTabs} 个（${MIN_TOOL_TABS}–${MAX_TOOL_TABS}）`}
+              >
+                <CustomNumberInput
+                  inputRef={maxToolTabsInputRef}
+                  inputId="max-tool-tabs"
+                  ariaLabel="工具 Tab 数量上限"
+                  min={MIN_TOOL_TABS}
+                  max={MAX_TOOL_TABS}
+                  step={1}
+                  value={settings.maxToolTabs}
+                  onChange={(v) => set('maxToolTabs', v)}
+                  unit="个"
+                />
+              </SettingRow>
             </>
           )}
 
