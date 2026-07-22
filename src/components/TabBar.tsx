@@ -4,6 +4,8 @@ import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
 import { listDirectory, renamePath, revealInFileManager } from '../utils/fileOps';
+import { getTabDropPlacement } from '../utils/tabOrder';
+import type { TabDropPlacement } from '../utils/tabOrder';
 import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import Tooltip from './ui/Tooltip';
@@ -29,12 +31,15 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   const folderPath = useEditorStore((s) => s.folderPath);
   const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
   const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
+  const reorderTab = useEditorStore((s) => s.reorderTab);
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [pendingRename, setPendingRename] = useState<{ tabId: string; path: string; name: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ tabId: string; placement: TabDropPlacement } | null>(null);
 
   const handleContextMenu = (e: React.MouseEvent, tabId: string) => {
     e.preventDefault();
@@ -93,6 +98,54 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
     ];
   };
 
+  const clearDragState = () => {
+    setDraggedTabId(null);
+    setDropTarget(null);
+  };
+
+  const handleDragStart = (event: React.DragEvent<HTMLButtonElement>, tabId: string) => {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', tabId);
+    setDraggedTabId(tabId);
+    setDropTarget(null);
+  };
+
+  const handleDragOver = (event: React.DragEvent<HTMLDivElement>, targetTabId: string) => {
+    if (!draggedTabId || draggedTabId === targetTabId) {
+      setDropTarget(null);
+      return;
+    }
+
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const placement = getTabDropPlacement(event.clientX, bounds.left, bounds.width);
+    setDropTarget((current) => (
+      current?.tabId === targetTabId && current.placement === placement
+        ? current
+        : { tabId: targetTabId, placement }
+    ));
+  };
+
+  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>, targetTabId: string) => {
+    const nextTarget = event.relatedTarget;
+    if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return;
+    setDropTarget((current) => current?.tabId === targetTabId ? null : current);
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>, targetTabId: string) => {
+    if (!draggedTabId || draggedTabId === targetTabId) {
+      clearDragState();
+      return;
+    }
+
+    event.preventDefault();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const placement = getTabDropPlacement(event.clientX, bounds.left, bounds.width);
+    reorderTab(draggedTabId, targetTabId, placement);
+    clearDragState();
+  };
+
   const handleRename = async (newName: string) => {
     if (!pendingRename || renaming) return;
     if (newName === pendingRename.name) {
@@ -141,17 +194,32 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
             <div
               key={tab.id}
               onContextMenu={(e) => handleContextMenu(e, tab.id)}
+              onDragOver={(event) => handleDragOver(event, tab.id)}
+              onDragLeave={(event) => handleDragLeave(event, tab.id)}
+              onDrop={(event) => handleDrop(event, tab.id)}
               className={`group relative flex items-center h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-gray-200 dark:border-[#2d2d2d] text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-brand after:transition-all after:duration-200 ${
                 isActive
                   ? 'bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-gray-100 after:opacity-100 after:scale-x-100'
                   : 'bg-gray-100 dark:bg-[#252526] text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-[#2a2a2b] after:opacity-0 after:scale-x-0'
               }`}
             >
+              {dropTarget?.tabId === tab.id && (
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-y-1 z-20 w-0.5 rounded-full bg-brand ${
+                    dropTarget.placement === 'before' ? 'left-0' : 'right-0'
+                  }`}
+                />
+              )}
               <FocusSafeNavigationItem
                 role="tab"
                 aria-selected={isActive}
                 tabIndex={isActive ? 0 : -1}
                 title={tab.isMissing ? `文件已删除：${tab.path || tab.name}` : (tab.path || tab.name)}
+                activationMode="pointerup"
+                draggable
+                onDragStart={(event) => handleDragStart(event, tab.id)}
+                onDragEnd={clearDragState}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(event) => {
                   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;

@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { Tab, ThemeMode, DirEntry } from '../types.ts';
 import { detectLanguage } from '../utils/languages.ts';
 import { migrateRenamedPath } from '../utils/pathRename.ts';
+import { reorderTabItems } from '../utils/tabOrder.ts';
+import type { TabDropPlacement } from '../utils/tabOrder.ts';
 
 export interface SearchResultItem {
   file_path: string;
@@ -23,6 +25,7 @@ interface EditorState {
   // Tab actions
   addTab: (tab: Omit<Tab, 'id' | 'isDirty' | 'isMissing' | 'cursorLine' | 'cursorCol'>) => void;
   insertRestoredTab: (index: number, tab: Omit<Tab, 'id' | 'isDirty' | 'isMissing'>, activate: boolean) => void;
+  reorderTab: (draggedId: string, targetId: string, placement: TabDropPlacement) => void;
   closeTab: (id: string) => void;
   closeOtherTabs: (id: string) => void;    // 关闭除指定 tab 外的所有
   closeAllTabs: () => void;                // 关闭全部
@@ -163,6 +166,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         activeTabId: activate ? restored.id : state.activeTabId,
       };
     });
+  },
+
+  reorderTab: (draggedId, targetId, placement) => {
+    const { tabs } = get();
+    const reorderedTabs = reorderTabItems(tabs, draggedId, targetId, placement);
+    if (reorderedTabs === tabs) return;
+    set({ tabs: reorderedTabs });
+    saveSession(get());
   },
 
   closeTab: (id) => {

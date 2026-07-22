@@ -9,6 +9,7 @@ import { preservesNativeSubmitClick, submitOnPrimaryPointer } from '../../utils/
 
 export interface FocusSafeButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   restoreFocus?: 'editor' | 'none';
+  activationMode?: 'pointerdown' | 'pointerup';
 }
 
 const FocusSafeButton = forwardRef<HTMLButtonElement, FocusSafeButtonProps>(
@@ -17,6 +18,8 @@ const FocusSafeButton = forwardRef<HTMLButtonElement, FocusSafeButtonProps>(
       disabled,
       onClick,
       onPointerDown,
+      onPointerUp,
+      activationMode = 'pointerdown',
       restoreFocus = 'none',
       type = 'button',
       ...props
@@ -26,6 +29,20 @@ const FocusSafeButton = forwardRef<HTMLButtonElement, FocusSafeButtonProps>(
     const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
       onPointerDown?.(event);
       if (event.button !== 0 || disabled || event.defaultPrevented) return;
+      if (activationMode === 'pointerup') return;
+
+      if (type === 'submit' && !onClick) {
+        submitOnPrimaryPointer(event);
+        return;
+      }
+      event.preventDefault();
+      onClick?.(event);
+      if (restoreFocus === 'editor') restoreEditorFocus();
+    };
+
+    const handlePointerUp = (event: PointerEvent<HTMLButtonElement>) => {
+      onPointerUp?.(event);
+      if (activationMode !== 'pointerup' || event.button !== 0 || disabled || event.defaultPrevented) return;
 
       if (type === 'submit' && !onClick) {
         submitOnPrimaryPointer(event);
@@ -55,6 +72,7 @@ const FocusSafeButton = forwardRef<HTMLButtonElement, FocusSafeButtonProps>(
         type={type}
         disabled={disabled}
         onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
         onClick={handleClick}
       />
     );
