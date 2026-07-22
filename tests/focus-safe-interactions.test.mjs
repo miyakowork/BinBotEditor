@@ -37,6 +37,7 @@ const remainingActionSources = {
   JsonToolbar: readSource('src/components/JsonToolbar.tsx'),
   MarkdownToolbar: readSource('src/components/MarkdownToolbar.tsx'),
   StatusBar: readSource('src/components/StatusBar.tsx'),
+  CommonToolsPage: readSource('src/components/CommonToolsPage.tsx'),
 };
 
 test('focus-safe button activates primary pointer down once and preserves keyboard clicks', () => {
