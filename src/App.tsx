@@ -44,8 +44,11 @@ import NewFileDialog from './components/NewFileDialog';
 import SaveChangesDialog from './components/SaveChangesDialog';
 import MarkdownOutline from './components/MarkdownOutline';
 import AiVaultDialog from './components/AiVaultDialog';
+import CommonToolsPage from './components/CommonToolsPage';
+import ToolStatusBar from './components/ToolStatusBar';
+import ToolTabLimitDialog from './components/ToolTabLimitDialog';
 import { loadAiVaultStatus } from './ai/vaultStore';
-import { isFileTab } from './types';
+import { isFileTab, isToolTab } from './types';
 
 // Module-level guard so the one-time startup sequence is not run twice under
 // React StrictMode.
@@ -79,6 +82,7 @@ function App() {
   const tabs = useEditorStore((s) => s.tabs);
   const theme = useEditorStore((s) => s.theme);
   const addTab = useEditorStore((s) => s.addTab);
+  const addToolTab = useEditorStore((s) => s.addToolTab);
   const closeTab = useEditorStore((s) => s.closeTab);
   const markSaved = useEditorStore((s) => s.markSaved);
   const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
@@ -98,8 +102,10 @@ function App() {
   const uiFontSize = useSettingsStore((s) => s.settings.uiFontSize);
   const uiFontFamily = useSettingsStore((s) => s.settings.uiFontFamily);
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
+  const maxToolTabs = useSettingsStore((s) => s.settings.maxToolTabs);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const settingsOpen = useSettingsStore((s) => s.isOpen);
+  const openSettings = useSettingsStore((s) => s.openSettings);
 
   useEffect(() => {
     void loadAiVaultStatus();
@@ -160,6 +166,7 @@ function App() {
 
   // 默认工作目录引导弹窗（首次启动且未设置默认目录时显示）
   const [defaultFolderGuideOpen, setDefaultFolderGuideOpen] = useState(false);
+  const [toolTabLimitPrompt, setToolTabLimitPrompt] = useState<{ count: number; limit: number } | null>(null);
 
   // 无路径标签首次保存时，使用应用内的新建文件弹窗选择名称、语言与目录。
   const [pendingNewFileSave, setPendingNewFileSave] = useState<{
@@ -461,6 +468,15 @@ function App() {
   // ---- Menu action handlers ----
   const handleNewFile = () => {
     addTab({ name: createUntitledName(), path: null, content: '', language: 'plaintext' });
+  };
+
+  const handleOpenTools = () => {
+    const toolTabCount = tabs.filter(isToolTab).length;
+    if (toolTabCount < maxToolTabs) {
+      addToolTab();
+      return;
+    }
+    setToolTabLimitPrompt({ count: toolTabCount, limit: maxToolTabs });
   };
 
   const handleOpenFile = async () => {
@@ -788,9 +804,26 @@ function App() {
         />
       )}
 
+      {toolTabLimitPrompt && (
+        <ToolTabLimitDialog
+          count={toolTabLimitPrompt.count}
+          limit={toolTabLimitPrompt.limit}
+          onCancel={() => setToolTabLimitPrompt(null)}
+          onForceCreate={() => {
+            setToolTabLimitPrompt(null);
+            addToolTab();
+          }}
+          onOpenSettings={() => {
+            setToolTabLimitPrompt(null);
+            openSettings('ui', 'max-tool-tabs');
+          }}
+        />
+      )}
+
       {/* 顶部工具栏 */}
       <Toolbar
         onOpenFolder={handleOpenFolder}
+        onOpenTools={handleOpenTools}
         onNewFile={handleNewFile}
         onToggleSidebar={handleToggleSidebar}
       />
@@ -822,10 +855,12 @@ function App() {
           {tabs.length > 0 && <TabBar onNewFile={handleNewFile} onCloseTabs={requestCloseTabs} />}
 
           <div
-            key={tabs.length > 0 ? 'editor' : 'welcome'}
+            key={isToolTab(activeTab) ? activeTab.id : tabs.length > 0 ? 'editor' : 'welcome'}
             className="flex-1 min-h-0 flex flex-col animate-fade-in"
           >
-            {tabs.length > 0 ? (
+            {isToolTab(activeTab) ? (
+              <CommonToolsPage tab={activeTab} />
+            ) : activeFileTab ? (
               <Editor
                 markdownSidebarMode={markdownSidebarMode}
                 onMarkdownSidebarModeChange={handleMarkdownSidebarMode}
@@ -839,7 +874,7 @@ function App() {
             )}
           </div>
 
-          <StatusBar />
+          {isToolTab(activeTab) ? <ToolStatusBar /> : <StatusBar />}
         </div>
       </div>
 

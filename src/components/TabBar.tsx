@@ -54,7 +54,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
     const targetTab = tabs.find((t) => t.id === tabId);
     const targetFileTab = isFileTab(targetTab) ? targetTab : undefined;
     const tabPath = targetFileTab?.path ?? null;
-    return [
+    const items: MenuItem[] = [
       { label: '关闭', shortcut: '⌘W', onClick: () => onCloseTabs([tabId]) },
       {
         label: '关闭其他标签',
@@ -74,30 +74,37 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
         onClick: () => onCloseTabs(tabs.slice(idx + 1).map((tab) => tab.id)),
         disabled: !hasTabsToRight,
       },
-      { label: '', separator: true },
-      {
-        label: '在文件系统中打开',
-        onClick: () => {
-          if (tabPath) revealInFileManager(tabPath).catch((err) => console.error('Failed to reveal in file manager:', err));
+    ];
+    if (targetFileTab) {
+      items.push(
+        { label: '', separator: true },
+        {
+          label: '在文件系统中打开',
+          onClick: () => {
+            if (tabPath) revealInFileManager(tabPath).catch((err) => console.error('Failed to reveal in file manager:', err));
+          },
+          disabled: !tabPath,
         },
-        disabled: !tabPath,
-      },
-      {
-        label: '重命名…',
-        onClick: () => {
-          if (tabPath && targetFileTab) {
-            setRenameError(null);
-            setPendingRename({ tabId: targetFileTab.id, path: tabPath, name: targetFileTab.name });
-          }
+        {
+          label: '重命名…',
+          onClick: () => {
+            if (tabPath) {
+              setRenameError(null);
+              setPendingRename({ tabId: targetFileTab.id, path: tabPath, name: targetFileTab.name });
+            }
+          },
+          disabled: !tabPath,
         },
-        disabled: !tabPath,
-      },
+      );
+    }
+    items.push(
       { label: '', separator: true },
       { label: '向右拆分', shortcut: '⌥⌘2', disabled: true },
       { label: '向下拆分', shortcut: '⌥⌘3', disabled: true },
       { label: '', separator: true },
       { label: '固定', disabled: true },
-    ];
+    );
+    return items;
   };
 
   const clearDragState = () => {
@@ -188,7 +195,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   return (
     <div className="flex items-stretch h-9 bg-gray-100 dark:bg-[#252526] border-b border-gray-200 dark:border-[#2d2d2d] select-none transition-colors duration-200">
       {/* Tabs (horizontally scrollable, shrink-wrap to content) */}
-      <div role="tablist" aria-label="打开的文件" className="flex items-stretch overflow-x-auto scrollbar-none">
+      <div role="tablist" aria-label="打开的标签" className="flex items-stretch overflow-x-auto scrollbar-none">
         {tabs.map((tab) => {
           const isActive = tab.id === activeTabId;
           const fileTab = isFileTab(tab) ? tab : undefined;

@@ -1,4 +1,4 @@
-import { Sun, Moon, Settings, PanelLeft, FolderOpen, Search, Plus } from 'lucide-react';
+import { Sun, Moon, Settings, PanelLeft, FolderOpen, Search, Plus, Wrench } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { toggleThemeAnimated } from '../utils/theme';
@@ -7,11 +7,12 @@ import FocusSafeButton from './ui/FocusSafeButton';
 
 interface ToolbarProps {
   onOpenFolder?: () => void;
+  onOpenTools?: () => void;
   onNewFile?: () => void;
   onToggleSidebar?: () => void;
 }
 
-function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
+function Toolbar({ onOpenFolder, onOpenTools, onNewFile, onToggleSidebar }: ToolbarProps) {
   const theme = useEditorStore((s) => s.theme);
   const tabs = useEditorStore((s) => s.tabs);
   const openSettings = useSettingsStore((s) => s.openSettings);
@@ -54,6 +55,16 @@ function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
               className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
             >
               <FolderOpen className="w-4 h-4" />
+            </FocusSafeButton>
+          </Tooltip>
+        )}
+        {onOpenTools && (
+          <Tooltip content="常用工具">
+            <FocusSafeButton
+              onClick={onOpenTools}
+              className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
+            >
+              <Wrench className="w-4 h-4" />
             </FocusSafeButton>
           </Tooltip>
         )}
