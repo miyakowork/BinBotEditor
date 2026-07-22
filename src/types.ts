@@ -1,6 +1,13 @@
-export interface Tab {
+import type { DateTimePreset } from './tools/timeTools.ts';
+
+export interface BaseTab {
   id: string;
   name: string;         // 文件名（如 main.ts）
+  kind: 'file' | 'tools';
+}
+
+export interface FileTab extends BaseTab {
+  kind: 'file';
   path: string | null;  // 完整路径，null 表示新建未保存的文件
   content: string;      // 文件内容
   language: string;     // 语言标识（如 'javascript', 'python'）
@@ -9,6 +16,27 @@ export interface Tab {
   cursorLine: number;   // 光标行号
   cursorCol: number;    // 光标列号
 }
+
+export type ToolKind = 'timestamp' | 'date-time' | 'curl';
+
+export interface ToolTabState {
+  activeTool: ToolKind;
+  timestampInput: string;
+  dateTimeInput: string;
+  dateTimePreset: DateTimePreset;
+  curlInput: string;
+}
+
+export interface ToolTab extends BaseTab {
+  kind: 'tools';
+  toolNumber: number;
+  state: ToolTabState;
+}
+
+export type Tab = FileTab | ToolTab;
+
+export const isFileTab = (tab: Tab | undefined): tab is FileTab => tab?.kind === 'file';
+export const isToolTab = (tab: Tab | undefined): tab is ToolTab => tab?.kind === 'tools';
 
 export interface FileInfo {
   name: string;

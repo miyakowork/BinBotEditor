@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Plus, FileWarning } from 'lucide-react';
+import { X, Plus, FileWarning, Wrench } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
@@ -12,6 +12,7 @@ import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
 import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import RenamePathDialog from './RenamePathDialog';
+import { isFileTab } from '../types';
 
 interface TabBarProps {
   onNewFile: () => void;
@@ -49,9 +50,10 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   const buildMenuItems = (tabId: string): MenuItem[] => {
     const idx = tabs.findIndex((t) => t.id === tabId);
     const hasTabsToRight = idx > -1 && idx < tabs.length - 1;
-    const hasSavedTabs = tabs.some((tab) => Boolean(tab.path) && !tab.isDirty);
+    const hasSavedTabs = tabs.some((tab) => isFileTab(tab) && Boolean(tab.path) && !tab.isDirty);
     const targetTab = tabs.find((t) => t.id === tabId);
-    const tabPath = targetTab?.path ?? null;
+    const targetFileTab = isFileTab(targetTab) ? targetTab : undefined;
+    const tabPath = targetFileTab?.path ?? null;
     return [
       { label: '关闭', shortcut: '⌘W', onClick: () => onCloseTabs([tabId]) },
       {
@@ -63,7 +65,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
       {
         label: '关闭已保存标签',
         onClick: () => onCloseTabs(
-          tabs.filter((tab) => Boolean(tab.path) && !tab.isDirty).map((tab) => tab.id),
+          tabs.filter((tab) => isFileTab(tab) && Boolean(tab.path) && !tab.isDirty).map((tab) => tab.id),
         ),
         disabled: !hasSavedTabs,
       },
@@ -83,9 +85,9 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
       {
         label: '重命名…',
         onClick: () => {
-          if (tabPath && targetTab) {
+          if (tabPath && targetFileTab) {
             setRenameError(null);
-            setPendingRename({ tabId: targetTab.id, path: tabPath, name: targetTab.name });
+            setPendingRename({ tabId: targetFileTab.id, path: tabPath, name: targetFileTab.name });
           }
         },
         disabled: !tabPath,
@@ -189,7 +191,10 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
       <div role="tablist" aria-label="打开的文件" className="flex items-stretch overflow-x-auto scrollbar-none">
         {tabs.map((tab) => {
           const isActive = tab.id === activeTabId;
-          const { Icon: FileIcon, color: fileIconColor } = getFileIcon(tab.name);
+          const fileTab = isFileTab(tab) ? tab : undefined;
+          const fileIcon = getFileIcon(tab.name);
+          const FileIcon = fileTab ? fileIcon.Icon : Wrench;
+          const fileIconColor = fileTab ? fileIcon.color : 'text-brand dark:text-violet-300';
           return (
             <div
               key={tab.id}
@@ -215,7 +220,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                 role="tab"
                 aria-selected={isActive}
                 tabIndex={isActive ? 0 : -1}
-                title={tab.isMissing ? `文件已删除：${tab.path || tab.name}` : (tab.path || tab.name)}
+                title={fileTab?.isMissing ? `文件已删除：${fileTab.path || fileTab.name}` : (fileTab?.path || tab.name)}
                 activationMode="pointerup"
                 draggable
                 onDragStart={(event) => handleDragStart(event, tab.id)}
@@ -237,13 +242,13 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                 className="flex h-full min-w-0 flex-1 items-center gap-1.5 bg-transparent pl-3 pr-1.5 text-left"
               >
               {/* 文件类型彩色图标 */}
-              {tab.isMissing ? (
+              {fileTab?.isMissing ? (
                 <FileWarning className="shrink-0 w-3.5 h-3.5 text-amber-500" />
               ) : (
                 <FileIcon className={`shrink-0 w-3.5 h-3.5 ${fileIconColor}`} />
               )}
 
-              <span className={`truncate flex-1 ${tab.isMissing ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+              <span className={`truncate flex-1 ${fileTab?.isMissing ? 'text-amber-600 dark:text-amber-400' : ''}`}>
                 {tab.name}
               </span>
               </FocusSafeNavigationItem>
@@ -258,7 +263,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                   }}
                   className="mr-2 shrink-0 flex items-center justify-center w-4 h-4 rounded transition-transform duration-100 hover:scale-110 hover:bg-gray-300 dark:hover:bg-[#3a3a3a]"
                 >
-                  {tab.isDirty ? (
+                  {fileTab?.isDirty ? (
                     <>
                       <span className="w-2 h-2 rounded-full bg-brand animate-pulse-dot group-hover:hidden" />
                       <X className="hidden group-hover:block w-3 h-3" />
@@ -304,7 +309,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
           aiSource={{
             load: async () => {
               const currentTab = useEditorStore.getState().tabs.find((tab) => tab.id === pendingRename.tabId);
-              if (!currentTab || currentTab.path !== pendingRename.path) {
+              if (!isFileTab(currentTab) || currentTab.path !== pendingRename.path) {
                 throw new Error('文件状态已变化，请重新打开重命名弹窗');
               }
               return { content: currentTab.content, language: currentTab.language };

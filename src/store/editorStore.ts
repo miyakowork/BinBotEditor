@@ -1,9 +1,17 @@
 import { create } from 'zustand';
-import type { Tab, ThemeMode, DirEntry } from '../types.ts';
+import {
+  isFileTab,
+  type DirEntry,
+  type FileTab,
+  type Tab,
+  type ThemeMode,
+  type ToolTabState,
+} from '../types.ts';
 import { detectLanguage } from '../utils/languages.ts';
 import { migrateRenamedPath } from '../utils/pathRename.ts';
 import { reorderTabItems } from '../utils/tabOrder.ts';
 import type { TabDropPlacement } from '../utils/tabOrder.ts';
+import { createToolTab, updateToolTab } from '../tools/toolTabs.ts';
 
 export interface SearchResultItem {
   file_path: string;
@@ -11,6 +19,9 @@ export interface SearchResultItem {
   line_number: number;
   line_content: string;
 }
+
+type NewFileTab = Omit<FileTab, 'kind' | 'id' | 'isDirty' | 'isMissing' | 'cursorLine' | 'cursorCol'>;
+type RestoredFileTab = Omit<FileTab, 'kind' | 'id' | 'isDirty' | 'isMissing'>;
 
 interface EditorState {
   // State
@@ -23,8 +34,10 @@ interface EditorState {
   sidebarVisible: boolean;          // 侧边栏是否可见
 
   // Tab actions
-  addTab: (tab: Omit<Tab, 'id' | 'isDirty' | 'isMissing' | 'cursorLine' | 'cursorCol'>) => void;
-  insertRestoredTab: (index: number, tab: Omit<Tab, 'id' | 'isDirty' | 'isMissing'>, activate: boolean) => void;
+  addTab: (tab: NewFileTab) => void;
+  addToolTab: () => string;
+  updateToolTabState: (id: string, patch: Partial<ToolTabState>) => void;
+  insertRestoredTab: (index: number, tab: RestoredFileTab, activate: boolean) => void;
   reorderTab: (draggedId: string, targetId: string, placement: TabDropPlacement) => void;
   closeTab: (id: string) => void;
   closeOtherTabs: (id: string) => void;    // 关闭除指定 tab 外的所有
@@ -65,6 +78,7 @@ interface EditorState {
 
   // Helpers
   getActiveTab: () => Tab | undefined;
+  getActiveFileTab: () => FileTab | undefined;
 }
 
 let nextId = 1;
@@ -76,8 +90,9 @@ const generateId = () => `tab-${nextId++}-${Date.now()}`;
  */
 export function saveSession(state: EditorState) {
   try {
-    // 设置 tab 不持久化到 session
-    const persistTabs = state.tabs;
+    // 工具 Tab 可能包含凭据，只在内存中使用，绝不持久化。
+    const persistTabs = state.tabs.filter(isFileTab);
+    const activeFileIndex = persistTabs.findIndex((tab) => tab.id === state.activeTabId);
     const session = {
       tabs: persistTabs.map(t => ({
         name: t.name,
@@ -87,7 +102,7 @@ export function saveSession(state: EditorState) {
         cursorCol: t.cursorCol,
         ...(t.path ? {} : { content: t.content }), // 仅无路径的文件保存内容
       })),
-      activeTabIndex: persistTabs.findIndex(t => t.id === state.activeTabId),
+      activeTabIndex: activeFileIndex >= 0 ? activeFileIndex : (persistTabs.length > 0 ? 0 : -1),
       folderPath: state.folderPath,
     };
     localStorage.setItem('editorSession', JSON.stringify(session));
@@ -122,18 +137,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const { tabs } = get();
     // If file already open (by path), just switch to it
     if (tabData.path) {
-      const existing = tabs.find(t => t.path === tabData.path);
+      const existing = tabs.find((tab) => isFileTab(tab) && tab.path === tabData.path);
       if (existing) {
         set({
           activeTabId: existing.id,
-          tabs: tabs.map(t => t.id === existing.id ? { ...t, isMissing: false } : t),
+          tabs: tabs.map((tab) => tab.id === existing.id ? { ...existing, isMissing: false } : tab),
         });
         saveSession(get());
         return;
       }
     }
-    const newTab: Tab = {
+    const newTab: FileTab = {
       ...tabData,
+      kind: 'file',
       id: generateId(),
       isDirty: false,
       isMissing: false,
@@ -144,17 +160,33 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     saveSession(get());
   },
 
+  addToolTab: () => {
+    const { tabs } = get();
+    const toolTab = createToolTab(tabs);
+    set({ tabs: [...tabs, toolTab], activeTabId: toolTab.id });
+    saveSession(get());
+    return toolTab.id;
+  },
+
+  updateToolTabState: (id, patch) => {
+    set((state) => {
+      const tabs = updateToolTab(state.tabs, id, patch);
+      return tabs === state.tabs ? state : { tabs };
+    });
+  },
+
   insertRestoredTab: (index, tabData, activate) => {
     set((state) => {
       const existing = tabData.path
-        ? state.tabs.find((tab) => tab.path === tabData.path)
+        ? state.tabs.find((tab) => isFileTab(tab) && tab.path === tabData.path)
         : undefined;
       if (existing) {
         return activate ? { activeTabId: existing.id } : state;
       }
 
-      const restored: Tab = {
+      const restored: FileTab = {
         ...tabData,
+        kind: 'file',
         id: generateId(),
         isDirty: false,
         isMissing: false,
@@ -208,7 +240,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   closeSavedTabs: () => {
     const { tabs, activeTabId } = get();
-    const newTabs = tabs.filter(t => t.isDirty);
+    const newTabs = tabs.filter((tab) => !isFileTab(tab) || tab.isDirty);
     const newActiveId = newTabs.some(t => t.id === activeTabId)
       ? activeTabId
       : (newTabs.length > 0 ? newTabs[newTabs.length - 1].id : null);
@@ -235,23 +267,23 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   updateContent: (id, content) => {
     set((state) => ({
-      tabs: state.tabs.map(t =>
-        t.id === id ? { ...t, content, isDirty: true } : t
+      tabs: state.tabs.map((tab) =>
+        tab.id === id && isFileTab(tab) ? { ...tab, content, isDirty: true } : tab
       ),
     }));
   },
 
   markSaved: (id, path?) => {
     set((state) => ({
-      tabs: state.tabs.map(t =>
-        t.id === id
+      tabs: state.tabs.map((tab) =>
+        tab.id === id && isFileTab(tab)
           ? {
-              ...t,
+              ...tab,
               isDirty: false,
               isMissing: false,
-              ...(path ? { path, name: path.split(/[\\/]/).pop() || t.name, language: detectLanguage(path) } : {}),
+              ...(path ? { path, name: path.split(/[\\/]/).pop() || tab.name, language: detectLanguage(path) } : {}),
             }
-          : t
+          : tab
       ),
     }));
     saveSession(get());
@@ -259,16 +291,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   updateCursor: (id, line, col) => {
     set((state) => ({
-      tabs: state.tabs.map(t =>
-        t.id === id ? { ...t, cursorLine: line, cursorCol: col } : t
+      tabs: state.tabs.map((tab) =>
+        tab.id === id && isFileTab(tab) ? { ...tab, cursorLine: line, cursorCol: col } : tab
       ),
     }));
   },
 
   setLanguage: (id, language) => {
     set((state) => ({
-      tabs: state.tabs.map(t =>
-        t.id === id ? { ...t, language } : t
+      tabs: state.tabs.map((tab) =>
+        tab.id === id && isFileTab(tab) ? { ...tab, language } : tab
       ),
     }));
     saveSession(get());
@@ -278,6 +310,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const missingById = new Map(results.map(({ id, isMissing }) => [id, isMissing]));
     set((state) => ({
       tabs: state.tabs.map((tab) => {
+        if (!isFileTab(tab)) return tab;
         const isMissing = missingById.get(tab.id);
         return isMissing === undefined || isMissing === tab.isMissing
           ? tab
@@ -289,6 +322,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   renameOpenPaths: (oldPath, newPath, renamedDirectory) => {
     set((state) => ({
       tabs: state.tabs.map((tab) => {
+        if (!isFileTab(tab)) return tab;
         if (!tab.path) return tab;
         const migratedPath = migrateRenamedPath(tab.path, oldPath, newPath, renamedDirectory);
         if (!migratedPath) return tab;
@@ -308,7 +342,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   renameUnsavedTab: (id, name) => {
     set((state) => ({
       tabs: state.tabs.map((tab) => (
-        tab.id === id && tab.path === null ? { ...tab, name } : tab
+        tab.id === id && isFileTab(tab) && tab.path === null ? { ...tab, name } : tab
       )),
     }));
     saveSession(get());
@@ -360,5 +394,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   getActiveTab: () => {
     const { tabs, activeTabId } = get();
     return tabs.find(t => t.id === activeTabId);
+  },
+
+  getActiveFileTab: () => {
+    const activeTab = get().getActiveTab();
+    return isFileTab(activeTab) ? activeTab : undefined;
   },
 }));

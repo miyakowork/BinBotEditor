@@ -19,7 +19,7 @@ test('focused app checks every open file path and records missing files', () => 
   assert.match(tauriSource, /commands::file_exists/);
   assert.match(appSource, /window\.addEventListener\('focus', handleFocus\)/);
   assert.match(appSource, /window\.removeEventListener\('focus', handleFocus\)/);
-  assert.match(appSource, /currentTabs\.filter\(\(tab\) => tab\.path\)/);
+  assert.match(appSource, /currentTabs\.filter\(isFileTab\)\.filter\(\(tab\) => Boolean\(tab\.path\)\)/);
   assert.match(appSource, /fileExists\(tab\.path!\)/);
   assert.match(appSource, /const fileResults = results\.filter\(/);
   assert.match(appSource, /setMissingFiles\(fileResults\)/);
@@ -38,7 +38,7 @@ test('auto-save does not recreate a file that was deleted externally', () => {
 });
 
 test('missing files are visibly marked without closing their tabs', () => {
-  assert.match(tabBarSource, /tab\.isMissing/);
+  assert.match(tabBarSource, /fileTab\?\.isMissing/);
   assert.match(tabBarSource, /文件已删除/);
   assert.match(statusBarSource, /activeTab\.isMissing/);
   assert.match(statusBarSource, /文件已删除/);

@@ -45,6 +45,7 @@ import SaveChangesDialog from './components/SaveChangesDialog';
 import MarkdownOutline from './components/MarkdownOutline';
 import AiVaultDialog from './components/AiVaultDialog';
 import { loadAiVaultStatus } from './ai/vaultStore';
+import { isFileTab } from './types';
 
 // Module-level guard so the one-time startup sequence is not run twice under
 // React StrictMode.
@@ -88,7 +89,8 @@ function App() {
   const sidebarVisible = useEditorStore((s) => s.sidebarVisible);
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
-  const activeIsMarkdown = activeTab?.language === 'markdown';
+  const activeFileTab = isFileTab(activeTab) ? activeTab : undefined;
+  const activeIsMarkdown = activeFileTab?.language === 'markdown';
   const globalSearchOpen = useEditorStore((s) => s.globalSearchOpen);
   const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
 
@@ -138,7 +140,9 @@ function App() {
         const { aiProviderId, aiModelByProvider } = useSettingsStore.getState().settings;
         return aiProviderId === providerId && aiModelByProvider[providerId] === modelId;
       },
-      getTab: (tabId) => useEditorStore.getState().tabs.find((tab) => tab.id === tabId),
+      getTab: (tabId) => useEditorStore.getState().tabs.filter(isFileTab).find(
+        (tab) => tab.id === tabId,
+      ),
       generateFilenameSuggestion,
       fileExists,
       renamePath,
@@ -164,7 +168,7 @@ function App() {
     closeAfterSave?: boolean;
   } | null>(null);
   const pendingNewFileSaveTab = pendingNewFileSave
-    ? tabs.find((tab) => tab.id === pendingNewFileSave.tabId && !tab.path)
+    ? tabs.filter(isFileTab).find((tab) => tab.id === pendingNewFileSave.tabId && !tab.path)
     : undefined;
 
   // 所有标签关闭入口共享同一确认队列，避免批量关闭绕过未保存提示。
@@ -172,7 +176,7 @@ function App() {
   const [savingClosingTab, setSavingClosingTab] = useState(false);
   const [closeSaveError, setCloseSaveError] = useState<string | null>(null);
   const pendingCloseTab = pendingCloseTabIds.length > 0
-    ? tabs.find((tab) => tab.id === pendingCloseTabIds[0])
+    ? tabs.filter(isFileTab).find((tab) => tab.id === pendingCloseTabIds[0])
     : undefined;
 
   // ---- File drop state ----
@@ -354,7 +358,7 @@ function App() {
 
       try {
         const { tabs: currentTabs, setMissingFiles } = useEditorStore.getState();
-        const diskTabs = currentTabs.filter((tab) => tab.path);
+        const diskTabs = currentTabs.filter(isFileTab).filter((tab) => Boolean(tab.path));
         const results = await Promise.all(
           diskTabs.map(async (tab) => {
             try {
@@ -374,7 +378,9 @@ function App() {
         const missingIds = new Set(
           fileResults.filter((result) => result.isMissing).map((result) => result.id),
         );
-        const newlyMissingTabs = currentTabs.filter((tab) => missingIds.has(tab.id) && !tab.isMissing);
+        const newlyMissingTabs = currentTabs.filter(
+          (tab) => isFileTab(tab) && missingIds.has(tab.id) && !tab.isMissing,
+        );
         setMissingFiles(fileResults);
 
         if (newlyMissingTabs.length === 0) return;
@@ -430,15 +436,15 @@ function App() {
   // 自动保存：内容变更后按设置的延迟去抖写盘（仅对已有路径且未保存的文件生效）。
   useEffect(() => {
     if (autoSave === 'off') return;
-    const tab = useEditorStore.getState().getActiveTab();
+    const tab = useEditorStore.getState().getActiveFileTab();
     if (!tab || !tab.isDirty || !tab.path || tab.isMissing) return;
     const delay = autoSave === '1s' ? 1000 : 5000;
     const timer = setTimeout(async () => {
-      const t = useEditorStore.getState().getActiveTab();
+      const t = useEditorStore.getState().getActiveFileTab();
       if (t && t.isDirty && t.path && !t.isMissing) {
         await pathMutationCoordinator.write(t.path, t.content, saveFile);
         const current = useEditorStore.getState().tabs.find((tab) => tab.id === t.id);
-        if (!current || current.path !== t.path || current.content !== t.content) return;
+        if (!isFileTab(current) || current.path !== t.path || current.content !== t.content) return;
         markSaved(t.id);
         void autoFilenameCoordinator.current?.afterSuccessfulSave({
           tabId: t.id,
@@ -525,12 +531,14 @@ function App() {
   const requestCloseTabs = (tabIds: string[]) => {
     const uniqueIds = [...new Set(tabIds)];
     const requestedTabs = useEditorStore.getState().tabs.filter((tab) => uniqueIds.includes(tab.id));
-    const tabsNeedingConfirmation = requestedTabs.filter((tab) => {
-      const requiresConfirmation = !tab.path || tab.isDirty;
-      return requiresConfirmation;
-    });
+    const requestedFileTabs = requestedTabs.filter(isFileTab);
+    const tabsNeedingConfirmation = requestedFileTabs.filter((tab) => !tab.path || tab.isDirty);
 
     requestedTabs
+      .filter((tab) => !isFileTab(tab))
+      .forEach((tab) => closeTab(tab.id));
+
+    requestedFileTabs
       .filter((tab) => tab.path && !tab.isDirty)
       .forEach((tab) => closeTab(tab.id));
 
@@ -564,7 +572,7 @@ function App() {
   };
 
   const handleSaveFile = async () => {
-    const tab = useEditorStore.getState().getActiveTab();
+    const tab = useEditorStore.getState().getActiveFileTab();
     if (!tab) return;
     if (tab.path) {
       await pathMutationCoordinator.write(tab.path, tab.content, saveFile);
@@ -588,7 +596,7 @@ function App() {
     dir: string | null,
   ) => {
     if (!pendingNewFileSave || !dir) return;
-    const tab = useEditorStore.getState().tabs.find(
+    const tab = useEditorStore.getState().tabs.filter(isFileTab).find(
       (candidate) => candidate.id === pendingNewFileSave.tabId && !candidate.path,
     );
     if (!tab) {
@@ -632,7 +640,7 @@ function App() {
   };
 
   const handleSaveAs = async () => {
-    const tab = useEditorStore.getState().getActiveTab();
+    const tab = useEditorStore.getState().getActiveFileTab();
     if (!tab) return;
     const path = await pickFileToSave(tab.name);
     if (!path) return;
@@ -791,11 +799,11 @@ function App() {
         {/* 侧边栏 */}
         {shouldShowSidebar && (
           <>
-            {effectiveSidebarMode === 'outline' && activeTab ? (
+            {effectiveSidebarMode === 'outline' && activeFileTab ? (
               <MarkdownOutline
                 width={sidebarWidth}
-                content={activeTab.content}
-                documentName={activeTab.name}
+                content={activeFileTab.content}
+                documentName={activeFileTab.name}
               />
             ) : (
               <FileTree width={sidebarWidth} />

@@ -5,6 +5,7 @@ import { searchFiles, openFile } from '../utils/fileOps';
 import Tooltip from './ui/Tooltip';
 import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
 import FocusSafeButton from './ui/FocusSafeButton';
+import { isFileTab } from '../types';
 import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
@@ -75,7 +76,7 @@ function GlobalSearch() {
         } else {
           const results: SearchResultItem[] = [];
           const q = cs ? query : query.toLowerCase();
-          for (const tab of tabs) {
+          for (const tab of tabs.filter(isFileTab)) {
             const lines = tab.content.split('\n');
             for (let i = 0; i < lines.length; i++) {
               const line = lines[i];
@@ -134,7 +135,7 @@ function GlobalSearch() {
         const fileData = await openFile(result.file_path);
         addTab(fileData);
       } else {
-        const tab = tabs.find((t) => t.name === result.file_name);
+        const tab = tabs.filter(isFileTab).find((candidate) => candidate.name === result.file_name);
         if (tab) addTab({ name: tab.name, path: tab.path, content: tab.content, language: tab.language });
       }
       // 延迟设置跳转，等 Editor 挂载完成

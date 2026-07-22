@@ -23,6 +23,7 @@ import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import DeletePathDialog from './DeletePathDialog';
 import RenamePathDialog from './RenamePathDialog';
+import { isFileTab } from '../types';
 
 interface SidebarStyleProps {
   fontSize: number;
@@ -61,7 +62,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
 
-  const activeTab = tabs.find((t) => t.id === activeTabId);
+  const activeTab = tabs.filter(isFileTab).find((tab) => tab.id === activeTabId);
   const isActive = !entry.is_dir && activeTab?.path === entry.path;
   const isHidden = entry.is_dir && entry.name.startsWith('.');
   const isCompact = !!entry.compact_name;
@@ -190,7 +191,8 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
   const handleConfirmDelete = async () => {
     if (!pendingDelete || !folderPath || deleting) return;
     const affectedTabs = tabs.filter((tab) => (
-      tab.path !== null
+      isFileTab(tab)
+      && tab.path !== null
       && isPathAffected(tab.path, pendingDelete.path, pendingDelete.is_dir)
     ));
 
@@ -217,7 +219,8 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
   };
 
   const hasUnsavedChanges = pendingDelete !== null && tabs.some((tab) => (
-    tab.isDirty
+    isFileTab(tab)
+    && tab.isDirty
     && tab.path !== null
     && isPathAffected(tab.path, pendingDelete.path, pendingDelete.is_dir)
   ));
@@ -340,7 +343,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
           parentPath={pendingRename.path.replace(/[\\/][^\\/]+$/, '')}
           aiSource={pendingRename.is_dir ? undefined : {
             load: async () => {
-              const openTab = useEditorStore.getState().tabs.find(
+              const openTab = useEditorStore.getState().tabs.filter(isFileTab).find(
                 (tab) => tab.path === pendingRename.path,
               );
               if (openTab) {

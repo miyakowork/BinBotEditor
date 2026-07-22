@@ -8,7 +8,7 @@ import FocusSafeButton from './ui/FocusSafeButton';
 import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 function StatusBar() {
-  const activeTab = useEditorStore((s) => s.getActiveTab());
+  const activeTab = useEditorStore((s) => s.getActiveFileTab());
   const setLanguage = useEditorStore((s) => s.setLanguage);
   const [langDialogOpen, setLangDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
