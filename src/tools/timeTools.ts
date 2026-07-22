@@ -11,6 +11,16 @@ export interface ParsedTimestamp {
   iso: string;
 }
 
+export interface ConvertedTime {
+  source: 'Unix 秒' | 'Unix 毫秒' | '本地日期时间' | 'ISO 8601';
+  unixSeconds: string;
+  unixMilliseconds: string;
+  local: string;
+  iso: string;
+  date: string;
+  time: string;
+}
+
 const MILLISECOND_THRESHOLD = 100_000_000_000;
 const INTEGER_PATTERN = /^-?\d+$/;
 const LOCAL_DATE_TIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/;
@@ -130,4 +140,34 @@ export function formatDateTime(input: string, preset: DateTimePreset): ToolResul
     case 'local-date-time':
       return { ok: true, value: parts.dateTime };
   }
+}
+
+export function convertTime(input: string): ToolResult<ConvertedTime> {
+  const normalized = input.trim();
+  const parsed = parseDateTimeInput(normalized);
+  if (!parsed.ok) return parsed;
+
+  const milliseconds = parsed.value.getTime();
+  const parts = formatLocalParts(parsed.value);
+  let source: ConvertedTime['source'];
+  if (INTEGER_PATTERN.test(normalized)) {
+    const timestamp = parseTimestamp(normalized);
+    if (!timestamp.ok) return timestamp;
+    source = timestamp.value.unit === 'seconds' ? 'Unix 秒' : 'Unix 毫秒';
+  } else {
+    source = LOCAL_DATE_TIME_PATTERN.test(normalized) ? '本地日期时间' : 'ISO 8601';
+  }
+
+  return {
+    ok: true,
+    value: {
+      source,
+      unixSeconds: String(Math.floor(milliseconds / 1000)),
+      unixMilliseconds: String(milliseconds),
+      local: parts.dateTime,
+      iso: parsed.value.toISOString(),
+      date: parts.date,
+      time: parts.time,
+    },
+  };
 }

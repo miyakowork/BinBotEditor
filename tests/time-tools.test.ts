@@ -2,10 +2,31 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  convertTime,
   formatDateTime,
   parseTimestamp,
   type DateTimePreset,
 } from '../src/tools/timeTools.ts';
+
+test('converts one input into every common time representation', () => {
+  const timestamp = convertTime('1710000000');
+  assert.equal(timestamp.ok, true);
+  if (timestamp.ok) {
+    assert.equal(timestamp.value.source, 'Unix 秒');
+    assert.equal(timestamp.value.unixSeconds, '1710000000');
+    assert.equal(timestamp.value.unixMilliseconds, '1710000000000');
+    assert.equal(timestamp.value.iso, '2024-03-09T16:00:00.000Z');
+  }
+
+  const local = convertTime('2024-02-29 07:08:09');
+  assert.equal(local.ok, true);
+  if (local.ok) {
+    assert.equal(local.value.source, '本地日期时间');
+    assert.equal(local.value.local, '2024-02-29 07:08:09');
+    assert.equal(local.value.date, '2024-02-29');
+    assert.equal(local.value.time, '07:08:09');
+  }
+});
 
 test('detects Unix seconds and milliseconds at the documented threshold', () => {
   const seconds = parseTimestamp('1710000000');

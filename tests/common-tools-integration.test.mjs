@@ -10,8 +10,16 @@ const tabBarSource = readSource('src/components/TabBar.tsx');
 test('toolbar exposes a common-tools action immediately after open-folder', () => {
   assert.match(toolbarSource, /onOpenTools\?: \(\) => void/);
   assert.match(toolbarSource, /function Toolbar\(\{ onOpenFolder, onOpenTools,/);
-  assert.match(toolbarSource, /<FolderOpen[\s\S]*?content="常用工具"[\s\S]*?<Wrench/);
+  assert.match(toolbarSource, /<FolderOpen[\s\S]*?content="常用工具"[\s\S]*?<Blocks/);
   assert.match(toolbarSource, /onClick=\{onOpenTools\}/);
+});
+
+test('toolbar and tool tabs share the new tool-collection icon', () => {
+  assert.match(toolbarSource, /import \{[^}]*Blocks[^}]*\} from 'lucide-react'/);
+  assert.match(tabBarSource, /import \{[^}]*Blocks[^}]*\} from 'lucide-react'/);
+  assert.match(tabBarSource, /: Blocks/);
+  assert.doesNotMatch(toolbarSource, /\bWrench\b/);
+  assert.doesNotMatch(tabBarSource, /\bWrench\b/);
 });
 
 test('each toolbar click creates a tool tab until the configured limit', () => {

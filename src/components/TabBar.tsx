@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Plus, FileWarning, Wrench } from 'lucide-react';
+import { X, Plus, FileWarning, Blocks } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
@@ -200,7 +200,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
           const isActive = tab.id === activeTabId;
           const fileTab = isFileTab(tab) ? tab : undefined;
           const fileIcon = getFileIcon(tab.name);
-          const FileIcon = fileTab ? fileIcon.Icon : Wrench;
+          const FileIcon = fileTab ? fileIcon.Icon : Blocks;
           const fileIconColor = fileTab ? fileIcon.color : 'text-brand dark:text-violet-300';
           return (
             <div

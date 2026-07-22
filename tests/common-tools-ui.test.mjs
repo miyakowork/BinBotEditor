@@ -8,19 +8,49 @@ function readSource(relativePath) {
 }
 
 const pageSource = readSource('src/components/CommonToolsPage.tsx');
+const toolbarSource = readSource('src/components/CommonToolsToolbar.tsx');
 const statusSource = readSource('src/components/ToolStatusBar.tsx');
 const copySource = readSource('src/utils/copyText.ts');
 
-test('common tools page switches among three local-only tools', () => {
+test('common tools page switches between redesigned time and cURL workspaces', () => {
   assert.match(pageSource, /activeTool/);
-  assert.match(pageSource, /label: '时间戳转换'/);
-  assert.match(pageSource, /label: '时间格式化'/);
-  assert.match(pageSource, /label: 'cURL 解析'/);
+  assert.match(pageSource, /<CommonToolsToolbar/);
+  assert.doesNotMatch(pageSource, /<nav\b/);
   assert.match(pageSource, /updateToolTabState\(tab\.id/);
-  assert.match(pageSource, /parseTimestamp/);
-  assert.match(pageSource, /formatDateTime/);
+  assert.match(pageSource, /convertTime/);
   assert.match(pageSource, /parseCurlCommand/);
   assert.match(pageSource, /useDeferredValue\(tab\.state\.curlInput\)/);
+});
+
+test('tool selection uses the same compact horizontal mode as editor toolbars', () => {
+  assert.match(toolbarSource, /role="toolbar"/);
+  assert.match(toolbarSource, />TOOLS</);
+  assert.match(toolbarSource, /label: '时间工具'/);
+  assert.match(toolbarSource, /label: 'cURL 解析'/);
+  assert.doesNotMatch(toolbarSource, /label: '时间戳转换'/);
+  assert.doesNotMatch(toolbarSource, /label: '时间格式化'/);
+  assert.match(toolbarSource, /aria-pressed=\{activeTool === id\}/);
+  assert.match(toolbarSource, /FocusSafeButton/);
+  assert.doesNotMatch(toolbarSource, /<button\b/);
+});
+
+test('time workspace shares one input and exposes all common representations', () => {
+  assert.match(pageSource, /tab\.state\.timeInput/);
+  assert.match(pageSource, /Unix 秒/);
+  assert.match(pageSource, /Unix 毫秒/);
+  assert.match(pageSource, /本地时间/);
+  assert.match(pageSource, /UTC \/ ISO/);
+  assert.match(pageSource, /使用当前时间/);
+  assert.doesNotMatch(pageSource, /tab\.state\.timestampInput/);
+  assert.doesNotMatch(pageSource, /tab\.state\.dateTimeInput/);
+});
+
+test('cURL workspace separates terminal input from structured request output', () => {
+  assert.match(pageSource, /请求概览/);
+  assert.match(pageSource, /查询参数/);
+  assert.match(pageSource, /请求头/);
+  assert.match(pageSource, /请求体/);
+  assert.match(pageSource, /复制完整 JSON/);
 });
 
 test('common tools page exposes structured results and never executes cURL', () => {

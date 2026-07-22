@@ -1,4 +1,4 @@
-import { Sun, Moon, Settings, PanelLeft, FolderOpen, Search, Plus, Wrench } from 'lucide-react';
+import { Sun, Moon, Settings, PanelLeft, FolderOpen, Search, Plus, Blocks } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { toggleThemeAnimated } from '../utils/theme';
@@ -64,7 +64,7 @@ function Toolbar({ onOpenFolder, onOpenTools, onNewFile, onToggleSidebar }: Tool
               onClick={onOpenTools}
               className="flex items-center justify-center w-7 h-7 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors duration-100"
             >
-              <Wrench className="w-4 h-4" />
+              <Blocks className="w-4 h-4" />
             </FocusSafeButton>
           </Tooltip>
         )}

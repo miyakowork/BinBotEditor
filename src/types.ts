@@ -1,5 +1,3 @@
-import type { DateTimePreset } from './tools/timeTools.ts';
-
 export interface BaseTab {
   id: string;
   name: string;         // 文件名（如 main.ts）
@@ -17,13 +15,11 @@ export interface FileTab extends BaseTab {
   cursorCol: number;    // 光标列号
 }
 
-export type ToolKind = 'timestamp' | 'date-time' | 'curl';
+export type ToolKind = 'time' | 'curl';
 
 export interface ToolTabState {
   activeTool: ToolKind;
-  timestampInput: string;
-  dateTimeInput: string;
-  dateTimePreset: DateTimePreset;
+  timeInput: string;
   curlInput: string;
 }
 

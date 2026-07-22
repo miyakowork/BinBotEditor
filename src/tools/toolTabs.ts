@@ -4,10 +4,8 @@ let nextToolId = 1;
 
 function createToolTabState(): ToolTabState {
   return {
-    activeTool: 'timestamp',
-    timestampInput: '',
-    dateTimeInput: '',
-    dateTimePreset: 'local-date-time',
+    activeTool: 'time',
+    timeInput: '',
     curlInput: '',
   };
 }

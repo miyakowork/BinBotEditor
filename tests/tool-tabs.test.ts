@@ -36,10 +36,8 @@ test('each tool tab receives independent blank in-memory state', () => {
 
   assert.notEqual(first.state, second.state);
   assert.deepEqual(first.state, {
-    activeTool: 'timestamp',
-    timestampInput: '',
-    dateTimeInput: '',
-    dateTimePreset: 'local-date-time',
+    activeTool: 'time',
+    timeInput: '',
     curlInput: '',
   });
 });
