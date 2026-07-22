@@ -13,6 +13,8 @@ import {
 import type { ReactNode } from 'react';
 import { convertTime } from '../tools/timeTools';
 import { parseCurlCommand } from '../tools/curlParser';
+import { prepareJsonPresentation } from '../tools/jsonPresentation';
+import type { JsonPresentation, JsonTokenKind } from '../tools/jsonPresentation';
 import type { ToolTab } from '../types';
 import { useEditorStore } from '../store/editorStore';
 import { copyText } from '../utils/copyText';
@@ -30,6 +32,24 @@ interface CopyControlProps {
   copiedKey: string | null;
   onCopy: (key: string, value: string) => void;
 }
+
+type CurlSection = 'query' | 'headers' | 'body';
+
+const CURL_SECTIONS: Array<{ id: CurlSection; label: string; title: string }> = [
+  { id: 'query', label: 'Query', title: '查询参数' },
+  { id: 'headers', label: 'Headers', title: '请求头' },
+  { id: 'body', label: 'Body', title: '请求体' },
+];
+
+const JSON_TOKEN_CLASSES: Record<JsonTokenKind, string> = {
+  plain: 'text-slate-300',
+  key: 'text-sky-300',
+  string: 'text-emerald-300',
+  number: 'text-amber-300',
+  boolean: 'text-fuchsia-300',
+  null: 'text-rose-300',
+  punctuation: 'text-slate-500',
+};
 
 function CopyControl({ label, value, copyKey, copiedKey, onCopy }: CopyControlProps) {
   return (
@@ -78,13 +98,42 @@ function Surface({ children, className = '' }: { children: ReactNode; className?
   );
 }
 
+function JsonCodeBlock({ presentation, emptyLabel }: { presentation: JsonPresentation; emptyLabel: string }) {
+  if (!presentation.display) {
+    return (
+      <div className="grid min-h-44 place-items-center px-5 text-center text-xs text-slate-500">
+        {emptyLabel}
+      </div>
+    );
+  }
+
+  return (
+    <pre className="max-h-[28rem] min-h-44 overflow-auto p-5 font-mono text-xs leading-6 selection:bg-violet-400/30">
+      <code>
+        {presentation.tokens.map((token, index) => (
+          <span key={`${index}-${token.kind}`} className={JSON_TOKEN_CLASSES[token.kind]}>{token.value}</span>
+        ))}
+      </code>
+    </pre>
+  );
+}
+
 function CommonToolsPage({ tab }: CommonToolsPageProps) {
   const updateToolTabState = useEditorStore((state) => state.updateToolTabState);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [curlSection, setCurlSection] = useState<CurlSection>('body');
   const deferredCurlInput = useDeferredValue(tab.state.curlInput);
 
   const timeResult = useMemo(() => convertTime(tab.state.timeInput), [tab.state.timeInput]);
   const curlResult = useMemo(() => parseCurlCommand(deferredCurlInput), [deferredCurlInput]);
+  const curlPresentations = useMemo(() => {
+    if (!curlResult.ok) return null;
+    return {
+      query: prepareJsonPresentation(JSON.stringify(curlResult.value.query)),
+      headers: prepareJsonPresentation(JSON.stringify(curlResult.value.headers)),
+      body: prepareJsonPresentation(curlResult.value.body ?? ''),
+    } satisfies Record<CurlSection, JsonPresentation>;
+  }, [curlResult]);
 
   useEffect(() => {
     if (!copiedKey) return undefined;
@@ -103,6 +152,8 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
   };
 
   const pageLabel = COMMON_TOOLS.find((tool) => tool.id === tab.state.activeTool)?.label;
+  const activeCurlSection = CURL_SECTIONS.find((section) => section.id === curlSection) ?? CURL_SECTIONS[0];
+  const activeCurlPresentation = curlPresentations?.[curlSection];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-gray-50 text-gray-800 dark:bg-[#1e1e1e] dark:text-gray-200">
@@ -133,7 +184,7 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
                   </span>
                   <div className="min-w-0">
                     <h2 className="text-sm font-semibold text-gray-900 dark:text-white">一次输入，完成全部转换</h2>
-                    <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">支持 Unix 秒、Unix 毫秒、ISO 8601 和 YYYY-MM-DD HH:mm:ss</p>
+                    <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">支持 Unix 秒、Unix 毫秒、ISO 8601 和 yyyy-MM-dd HH:mm:ss</p>
                   </div>
                   {timeResult.ok && (
                     <span className="ml-auto shrink-0 rounded-full bg-brand/10 px-2.5 py-1 text-[10px] font-semibold text-brand dark:bg-brand/20 dark:text-violet-200">
@@ -187,10 +238,14 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
                 <div className="grid gap-3 md:grid-cols-2">
                   <div className="md:col-span-2 rounded-2xl border border-brand/20 bg-gradient-to-br from-brand/10 via-white to-cyan-50 p-5 dark:border-brand/25 dark:from-brand/20 dark:via-[#252526] dark:to-cyan-950/20">
                     <div className="mb-2 flex items-center justify-between gap-3">
-                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-brand dark:text-violet-300">本地时间</span>
-                      <CopyControl label="本地时间" value={timeResult.value.local} copyKey="time-local" copiedKey={copiedKey} onCopy={handleCopy} />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-brand dark:text-violet-300">格式化时间</span>
+                        <code className="rounded-md border border-brand/15 bg-white/70 px-2 py-1 font-mono text-[10px] text-gray-500 dark:border-white/10 dark:bg-black/15 dark:text-gray-400">yyyy-MM-dd HH:mm:ss</code>
+                      </div>
+                      <CopyControl label="格式化时间" value={timeResult.value.local} copyKey="time-local" copiedKey={copiedKey} onCopy={handleCopy} />
                     </div>
                     <p className="break-all font-mono text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{timeResult.value.local}</p>
+                    <p className="mt-2 text-[10px] text-gray-400 dark:text-gray-500">按设备本地时间输出</p>
                   </div>
                   <ResultTile label="Unix 秒" value={timeResult.value.unixSeconds} copyKey="time-seconds" copiedKey={copiedKey} onCopy={handleCopy} />
                   <ResultTile label="Unix 毫秒" value={timeResult.value.unixMilliseconds} copyKey="time-milliseconds" copiedKey={copiedKey} onCopy={handleCopy} />
@@ -202,22 +257,22 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
           )}
 
           {tab.state.activeTool === 'curl' && (
-            <div className="grid items-start gap-4 xl:grid-cols-[minmax(20rem,0.92fr)_minmax(0,1.08fr)]">
-              <Surface className="xl:sticky xl:top-0">
+            <div className="space-y-4">
+              <Surface className="border-slate-800 dark:border-white/10">
                 <div className="flex items-center gap-3 border-b border-white/10 bg-[#17161d] px-5 py-4 text-white">
                   <span className="grid h-9 w-9 place-items-center rounded-lg bg-violet-400/15 text-violet-300">
                     <TerminalSquare className="h-[18px] w-[18px]" />
                   </span>
                   <div>
-                    <h2 className="text-sm font-semibold">cURL 输入</h2>
-                    <p className="mt-0.5 text-[11px] text-gray-400">粘贴命令，立即查看请求结构</p>
+                    <h2 className="text-sm font-semibold">Command Deck</h2>
+                    <p className="mt-0.5 text-[11px] text-gray-400">粘贴 cURL，立即拆解请求结构</p>
                   </div>
                   <span className="ml-auto flex items-center gap-1.5 text-[10px] font-medium text-emerald-300">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     不发送请求
                   </span>
                 </div>
-                <div className="bg-[#17161d] p-4">
+                <div className="bg-[#17161d] p-4 sm:p-5">
                   <label htmlFor={`${tab.id}-curl`} className="sr-only">cURL 命令</label>
                   <textarea
                     id={`${tab.id}-curl`}
@@ -225,10 +280,13 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
                     onChange={(event) => update({ curlInput: event.target.value })}
                     spellCheck={false}
                     placeholder={'curl https://api.example.com/users \\\n  -H \'Authorization: Bearer token\''}
-                    className="min-h-80 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-4 py-4 font-mono text-xs leading-6 text-gray-100 outline-none transition placeholder:text-gray-600 focus:border-violet-400/60 focus:ring-2 focus:ring-violet-400/10"
+                    className="min-h-52 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-4 py-4 font-mono text-xs leading-6 text-gray-100 outline-none transition placeholder:text-gray-600 focus:border-violet-400/60 focus:ring-2 focus:ring-violet-400/10"
                   />
                   <div className="mt-3 flex items-center justify-between gap-3">
-                    <p className="text-[10px] leading-4 text-gray-500">支持 method、headers、query 与 body</p>
+                    <p className="text-[10px] leading-4 text-gray-500">
+                      支持 method、headers、query 与 body
+                      <span className="ml-2 text-gray-600">{tab.state.curlInput.length} chars</span>
+                    </p>
                     <FocusSafeButton
                       type="button"
                       onClick={() => update({ curlInput: '' })}
@@ -243,53 +301,89 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
               </Surface>
 
               {!curlResult.ok ? (
-                <div className="flex min-h-[28rem] items-center justify-center rounded-2xl border border-dashed border-gray-200 bg-white/50 px-6 text-center dark:border-white/10 dark:bg-white/[0.02]">
+                <div className="flex min-h-64 items-center justify-center rounded-2xl border border-dashed border-gray-200 bg-white/50 px-6 text-center dark:border-white/10 dark:bg-white/[0.02]">
                   <div>
                     <FileJson2 className="mx-auto mb-3 h-8 w-8 text-gray-300 dark:text-gray-600" />
                     <p className="text-sm text-gray-500 dark:text-gray-400">{curlResult.error}</p>
-                    <p className="mt-1 text-[11px] text-gray-400 dark:text-gray-500">解析结果会按请求概览、查询参数、请求头和请求体分组展示。</p>
+                    <p className="mt-1 text-[11px] text-gray-400 dark:text-gray-500">解析后可在 Query、Headers 和 Body 之间快速切换。</p>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-4">
                   <Surface>
-                    <div className="border-b border-gray-100 px-5 py-4 dark:border-white/[0.07]">
-                      <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.13em] text-brand dark:text-violet-300">请求概览</p>
-                      <div className="flex min-w-0 items-start gap-3">
-                        <span className="shrink-0 rounded-md bg-brand px-2 py-1 font-mono text-[10px] font-bold text-white">{curlResult.value.method}</span>
-                        <p className="min-w-0 break-all font-mono text-xs leading-5 text-gray-800 dark:text-gray-200">{curlResult.value.url}</p>
+                    <div className="flex flex-col gap-4 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center dark:border-white/[0.07]">
+                      <div className="min-w-0 flex-1">
+                        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.13em] text-brand dark:text-violet-300">请求概览</p>
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className="shrink-0 rounded-md bg-brand px-2 py-1 font-mono text-[10px] font-bold text-white">{curlResult.value.method}</span>
+                          <p className="min-w-0 break-all font-mono text-xs leading-5 text-gray-800 dark:text-gray-200">{curlResult.value.url}</p>
+                        </div>
                       </div>
-                    </div>
-                    <ResultRow label="Method" value={curlResult.value.method} copyKey="curl-method" copiedKey={copiedKey} onCopy={handleCopy} />
-                    <ResultRow label="URL" value={curlResult.value.url} copyKey="curl-url" copiedKey={copiedKey} onCopy={handleCopy} />
-                  </Surface>
-
-                  <Surface>
-                    <div className="grid sm:grid-cols-2">
-                      <div className="border-b border-gray-100 p-4 sm:border-b-0 sm:border-r dark:border-white/[0.07]">
-                        <h2 className="mb-2 text-xs font-semibold text-gray-800 dark:text-gray-100">查询参数</h2>
-                        <ResultRow label="Query" value={curlResult.value.query.length ? JSON.stringify(curlResult.value.query, null, 2) : ''} copyKey="curl-query" copiedKey={copiedKey} onCopy={handleCopy} />
-                      </div>
-                      <div className="p-4">
-                        <h2 className="mb-2 text-xs font-semibold text-gray-800 dark:text-gray-100">请求头</h2>
-                        <ResultRow label="Headers" value={curlResult.value.headers.length ? JSON.stringify(curlResult.value.headers, null, 2) : ''} copyKey="curl-headers" copiedKey={copiedKey} onCopy={handleCopy} />
-                      </div>
-                    </div>
-                  </Surface>
-
-                  <Surface>
-                    <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-3.5 dark:border-white/[0.07]">
-                      <h2 className="text-xs font-semibold text-gray-800 dark:text-gray-100">请求体</h2>
                       <FocusSafeButton
                         type="button"
                         onClick={() => handleCopy('curl-json', JSON.stringify(curlResult.value, null, 2))}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-[10px] font-semibold text-gray-600 transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:border-white/10 dark:text-gray-300 dark:hover:text-violet-200"
+                        className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-3 text-[10px] font-semibold text-gray-600 transition hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:border-white/10 dark:text-gray-300 dark:hover:text-violet-200"
                       >
                         {copiedKey === 'curl-json' ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                         {copiedKey === 'curl-json' ? '已复制' : '复制完整 JSON'}
                       </FocusSafeButton>
                     </div>
-                    <ResultRow label="Body" value={curlResult.value.body ?? ''} copyKey="curl-body" copiedKey={copiedKey} onCopy={handleCopy} />
+                    <div className="grid md:grid-cols-2">
+                      <ResultRow label="Method" value={curlResult.value.method} copyKey="curl-method" copiedKey={copiedKey} onCopy={handleCopy} />
+                      <ResultRow label="URL" value={curlResult.value.url} copyKey="curl-url" copiedKey={copiedKey} onCopy={handleCopy} />
+                    </div>
+                  </Surface>
+
+                  <Surface>
+                    <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.07]">
+                      <div role="tablist" aria-label="cURL 解析结果分区" className="inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-black/20">
+                        {CURL_SECTIONS.map((section) => {
+                          const count = section.id === 'query'
+                            ? curlResult.value.query.length
+                            : section.id === 'headers'
+                              ? curlResult.value.headers.length
+                              : Number(Boolean(curlResult.value.body));
+                          const active = curlSection === section.id;
+                          return (
+                            <FocusSafeButton
+                              key={section.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => setCurlSection(section.id)}
+                              className={`inline-flex h-8 shrink-0 items-center gap-2 rounded-lg px-3 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${active ? 'bg-white text-brand shadow-sm dark:bg-white/10 dark:text-violet-200' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'}`}
+                            >
+                              {section.label}
+                              <span className={`rounded px-1.5 py-0.5 font-mono text-[9px] ${active ? 'bg-brand/10 text-brand dark:bg-violet-400/15 dark:text-violet-200' : 'bg-gray-200/70 text-gray-400 dark:bg-white/[0.06] dark:text-gray-500'}`}>{count}</span>
+                            </FocusSafeButton>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[10px] text-gray-400 dark:text-gray-500">选择分区查看解析内容</p>
+                    </div>
+                    {activeCurlPresentation && (
+                      <div role="tabpanel" className="m-4 overflow-hidden rounded-xl border border-slate-800 bg-[#111827] shadow-inner shadow-black/20">
+                        <div className="flex min-h-11 items-center justify-between gap-3 border-b border-white/[0.07] px-4">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="text-xs font-semibold text-slate-100">{activeCurlSection.title}</span>
+                            <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ${activeCurlPresentation.isJson ? 'bg-emerald-400/10 text-emerald-300' : 'bg-white/[0.06] text-slate-400'}`}>
+                              {activeCurlPresentation.isJson ? 'JSON · 已格式化' : '原始文本'}
+                            </span>
+                          </div>
+                          <CopyControl
+                            label={activeCurlSection.title}
+                            value={activeCurlPresentation.display}
+                            copyKey={`curl-${curlSection}`}
+                            copiedKey={copiedKey}
+                            onCopy={handleCopy}
+                          />
+                        </div>
+                        <JsonCodeBlock
+                          presentation={activeCurlPresentation}
+                          emptyLabel={`${activeCurlSection.title}为空`}
+                        />
+                      </div>
+                    )}
                   </Surface>
 
                   {curlResult.value.warnings.length > 0 && (

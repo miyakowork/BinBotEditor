@@ -36,6 +36,8 @@ test('tool selection uses the same compact horizontal mode as editor toolbars', 
 
 test('time workspace shares one input and exposes all common representations', () => {
   assert.match(pageSource, /tab\.state\.timeInput/);
+  assert.match(pageSource, /格式化时间/);
+  assert.match(pageSource, /yyyy-MM-dd HH:mm:ss/);
   assert.match(pageSource, /Unix 秒/);
   assert.match(pageSource, /Unix 毫秒/);
   assert.match(pageSource, /本地时间/);
@@ -45,20 +47,30 @@ test('time workspace shares one input and exposes all common representations', (
   assert.doesNotMatch(pageSource, /tab\.state\.dateTimeInput/);
 });
 
-test('cURL workspace separates terminal input from structured request output', () => {
+test('cURL workspace uses a full-width command deck with segmented structured output', () => {
+  assert.match(pageSource, /aria-label="cURL 解析结果分区"/);
+  assert.match(pageSource, /curlSection/);
   assert.match(pageSource, /请求概览/);
   assert.match(pageSource, /查询参数/);
   assert.match(pageSource, /请求头/);
   assert.match(pageSource, /请求体/);
   assert.match(pageSource, /复制完整 JSON/);
+  assert.doesNotMatch(pageSource, /xl:grid-cols-\[minmax\(20rem/);
+});
+
+test('cURL JSON body is formatted and syntax highlighted without unsafe HTML', () => {
+  assert.match(pageSource, /prepareJsonPresentation/);
+  assert.match(pageSource, /JSON · 已格式化/);
+  assert.match(pageSource, /JsonCodeBlock/);
+  assert.doesNotMatch(pageSource, /dangerouslySetInnerHTML/);
 });
 
 test('common tools page exposes structured results and never executes cURL', () => {
   assert.match(pageSource, /label="Method"/);
   assert.match(pageSource, /label="URL"/);
-  assert.match(pageSource, /label="Query"/);
-  assert.match(pageSource, /label="Headers"/);
-  assert.match(pageSource, /label="Body"/);
+  assert.match(pageSource, /id: 'query', label: 'Query'/);
+  assert.match(pageSource, /id: 'headers', label: 'Headers'/);
+  assert.match(pageSource, /id: 'body', label: 'Body'/);
   assert.doesNotMatch(pageSource, /fetch\s*\(/);
   assert.doesNotMatch(pageSource, /invoke\s*\(/);
   assert.doesNotMatch(pageSource, /<button\b/);
