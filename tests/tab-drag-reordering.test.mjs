@@ -14,6 +14,10 @@ const tabBarSource = readFileSync(
   new URL('../src/components/TabBar.tsx', import.meta.url),
   'utf8',
 );
+const appSource = readFileSync(
+  new URL('../src/App.tsx', import.meta.url),
+  'utf8',
+);
 
 test('editor store reorders tabs without changing the active tab and persists real moves', () => {
   assert.match(storeSource, /import \{ reorderTabItems \} from '\.\.\/utils\/tabOrder\.ts';/);
@@ -91,4 +95,20 @@ test('TabBar uses native dragging with midpoint placement and never activates fr
   assert.match(tabBarSource, /dropTarget\?\.tabId === tab\.id/);
   assert.match(tabBarSource, /dropTarget\.placement === 'before' \? 'left-0' : 'right-0'/);
   assert.match(tabBarSource, /bg-brand/);
+});
+
+test('global file-drop handlers leave internal tab drags untouched', () => {
+  const fileDropHandlers = appSource.match(
+    /\/\/ ---- File drop handlers ----[\s\S]*?const handleDrop = useCallback\([\s\S]*?\n  \}, \[addTab\]\);/,
+  )?.[0] ?? '';
+
+  assert.match(
+    fileDropHandlers,
+    /const isFileDrag = \(event: React\.DragEvent<HTMLDivElement>\) => event\.dataTransfer\.types\.includes\('Files'\);/,
+  );
+  assert.equal(
+    (fileDropHandlers.match(/if \(!isFileDrag\(e\)\) return;/g) ?? []).length,
+    4,
+    'drag enter, leave, over, and drop must ignore non-file drags',
+  );
 });
