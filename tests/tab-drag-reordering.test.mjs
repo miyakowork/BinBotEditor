@@ -19,7 +19,7 @@ const appSource = readFileSync(
   'utf8',
 );
 
-test('editor store reorders tabs without changing the active tab and persists real moves', () => {
+test('editor store reorders tabs within one workspace without changing the active tab', () => {
   assert.match(storeSource, /import \{ reorderTabItems \} from '\.\.\/utils\/tabOrder\.ts';/);
   assert.match(storeSource, /import type \{ TabDropPlacement \} from '\.\.\/utils\/tabOrder\.ts';/);
   assert.match(
@@ -32,8 +32,10 @@ test('editor store reorders tabs without changing the active tab and persists re
   )?.[0] ?? '';
 
   assert.match(action, /const \{ tabs \} = get\(\);/);
-  assert.match(action, /const reorderedTabs = reorderTabItems\(tabs, draggedId, targetId, placement\);/);
-  assert.match(action, /if \(reorderedTabs === tabs\) return;/);
+  assert.match(action, /draggedTab\.kind !== targetTab\.kind/);
+  assert.match(action, /const workspaceTabs = tabs\.filter/);
+  assert.match(action, /const reorderedWorkspaceTabs = reorderTabItems\(workspaceTabs, draggedId, targetId, placement\);/);
+  assert.match(action, /if \(reorderedWorkspaceTabs === workspaceTabs\) return;/);
   assert.match(action, /set\(\{ tabs: reorderedTabs \}\);/);
   assert.match(action, /saveSession\(get\(\)\);/);
   assert.doesNotMatch(action, /activeTabId/);

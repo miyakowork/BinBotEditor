@@ -8,11 +8,11 @@ const storeSource = readFileSync(
   'utf8',
 );
 
-test('sidebar shows for Markdown Outline or a non-empty opened folder tree', () => {
+test('file workspace shows the sidebar for Markdown Outline or a non-empty opened folder tree', () => {
   assert.match(appSource, /const folderTree = useEditorStore\(\(s\) => s\.folderTree\)/);
   assert.match(
     appSource,
-    /const shouldShowSidebar = Boolean\([\s\S]*?sidebarVisible && \(activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)\)/,
+    /const shouldShowSidebar = Boolean\([\s\S]*?activeWorkspace === 'files'[\s\S]*?&& sidebarVisible[\s\S]*?&& \(activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)\)/,
   );
   assert.match(appSource, /\{shouldShowSidebar && \([\s\S]*?<MarkdownOutline[\s\S]*?<FileTree[\s\S]*?cursor-col-resize/);
 });

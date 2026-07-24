@@ -28,13 +28,16 @@ test('App requires confirmation for pathless or dirty tabs and routes every tab 
   assert.match(appSource, /const requestedFileTabs = requestedTabs\.filter\(isFileTab\)/);
   assert.match(appSource, /requestedFileTabs\.filter\(\(tab\) => !tab\.path \|\| tab\.isDirty\)/);
   assert.match(appSource, /filter\(\(tab\) => !isFileTab\(tab\)\)[\s\S]*?closeTab\(tab\.id\)/);
-  assert.match(appSource, /<TabBar onNewFile=\{handleNewFile\} onCloseTabs=\{requestCloseTabs\}/);
+  assert.match(
+    appSource,
+    /<TabBar[\s\S]*?onNewFile=\{handleNewFile\}[\s\S]*?onNewTool=\{handleOpenTools\}[\s\S]*?onCloseTabs=\{requestCloseTabs\}/,
+  );
   assert.match(appSource, /menu-close-tab[\s\S]*?requestCloseTabs\(\[activeId\]\)/);
 
   assert.doesNotMatch(tabBarSource, /closeOtherTabs|closeAllTabs|closeSavedTabs|closeTabsToRight/);
   assert.match(tabBarSource, /onCloseTabs\(\[tabId\]\)/);
-  assert.match(tabBarSource, /onCloseTabs\(tabs\.filter\(\(tab\) => tab\.id !== tabId\)\.map\(\(tab\) => tab\.id\)\)/);
-  assert.match(tabBarSource, /onCloseTabs\(tabs\.map\(\(tab\) => tab\.id\)\)/);
+  assert.match(tabBarSource, /onCloseTabs\(workspaceTabs\.filter\(\(tab\) => tab\.id !== tabId\)\.map\(\(tab\) => tab\.id\)\)/);
+  assert.match(tabBarSource, /onCloseTabs\(workspaceTabs\.map\(\(tab\) => tab\.id\)\)/);
 });
 
 test('saving before close writes disk-backed tabs and opens NewFileDialog for pathless tabs', () => {

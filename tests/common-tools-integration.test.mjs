@@ -39,12 +39,24 @@ test('limit prompt supports cancel, force once, and targeted settings', () => {
   assert.match(appSource, /openSettings\('ui', 'max-tool-tabs'\)/);
 });
 
-test('active tab kind selects the editor or common tools workspace and status bar', () => {
-  assert.match(appSource, /isToolTab\(activeTab\)/);
-  assert.match(appSource, /<CommonToolsPage tab=\{activeTab\}/);
+test('active workspace selects the editor or common tools workspace and status bar', () => {
+  assert.match(appSource, /const activeWorkspace = useEditorStore/);
+  assert.match(appSource, /const activeToolTab = isToolTab\(activeTab\)/);
+  assert.match(appSource, /activeWorkspace === 'tools'/);
+  assert.match(appSource, /<CommonToolsPage tab=\{activeToolTab\}/);
+  assert.match(appSource, /<ToolWorkspaceEmpty onNewTool=\{handleOpenTools\}/);
   assert.match(appSource, /<ToolStatusBar \/>/);
   assert.match(appSource, /<Editor/);
   assert.match(appSource, /<StatusBar \/>/);
+});
+
+test('file and tool tabs are exposed as separate workspace groups', () => {
+  assert.match(tabBarSource, /aria-label="标签工作区"/);
+  assert.match(tabBarSource, /setActiveWorkspace\('files'\)/);
+  assert.match(tabBarSource, /setActiveWorkspace\('tools'\)/);
+  assert.match(tabBarSource, /const workspaceTabs = activeWorkspace === 'files' \? fileTabs : toolTabs;/);
+  assert.match(tabBarSource, /\{workspaceTabs\.map\(\(tab\) =>/);
+  assert.match(tabBarSource, /onClick=\{activeWorkspace === 'files' \? onNewFile : onNewTool\}/);
 });
 
 test('tool-tab context menus omit file-system and rename actions', () => {

@@ -30,9 +30,13 @@ export interface ToolTab extends BaseTab {
 }
 
 export type Tab = FileTab | ToolTab;
+export type TabWorkspace = 'files' | 'tools';
 
 export const isFileTab = (tab: Tab | undefined): tab is FileTab => tab?.kind === 'file';
 export const isToolTab = (tab: Tab | undefined): tab is ToolTab => tab?.kind === 'tools';
+export const getTabWorkspace = (tab: Tab): TabWorkspace => (
+  tab.kind === 'file' ? 'files' : 'tools'
+);
 
 export interface FileInfo {
   name: string;

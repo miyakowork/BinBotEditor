@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import {
   isFileTab,
+  getTabWorkspace,
   type DirEntry,
   type FileTab,
   type Tab,
+  type TabWorkspace,
   type ThemeMode,
   type ToolTabState,
 } from '../types.ts';
@@ -27,6 +29,9 @@ interface EditorState {
   // State
   tabs: Tab[];
   activeTabId: string | null;
+  activeWorkspace: TabWorkspace;
+  activeFileTabId: string | null;
+  activeToolTabId: string | null;
   theme: ThemeMode;
   folderPath: string | null;        // 当前打开的文件夹路径
   folderTree: DirEntry[] | null;    // 文件夹树结构
@@ -44,6 +49,7 @@ interface EditorState {
   closeAllTabs: () => void;                // 关闭全部
   closeSavedTabs: () => void;              // 关闭所有 isDirty=false 的
   closeTabsToRight: (id: string) => void;  // 关闭指定 tab 右侧的所有
+  setActiveWorkspace: (workspace: TabWorkspace) => void;
   setActiveTab: (id: string) => void;
   updateContent: (id: string, content: string) => void;
   markSaved: (id: string, path?: string) => void;
@@ -84,6 +90,18 @@ interface EditorState {
 let nextId = 1;
 const generateId = () => `tab-${nextId++}-${Date.now()}`;
 
+const isTabInWorkspace = (tab: Tab, workspace: TabWorkspace) => (
+  getTabWorkspace(tab) === workspace
+);
+
+function activeIdForWorkspace(state: EditorState, workspace: TabWorkspace) {
+  return workspace === 'files' ? state.activeFileTabId : state.activeToolTabId;
+}
+
+function firstTabIdInWorkspace(tabs: Tab[], workspace: TabWorkspace) {
+  return tabs.find((tab) => isTabInWorkspace(tab, workspace))?.id ?? null;
+}
+
 /**
  * 将当前会话（标签页、活动标签、文件夹）持久化到 localStorage。
  * 有路径的文件仅保存元数据，重启时从磁盘重新读取；无路径的 untitled 文件保存内容。
@@ -92,7 +110,7 @@ export function saveSession(state: EditorState) {
   try {
     // 工具 Tab 可能包含凭据，只在内存中使用，绝不持久化。
     const persistTabs = state.tabs.filter(isFileTab);
-    const activeFileIndex = persistTabs.findIndex((tab) => tab.id === state.activeTabId);
+    const activeFileIndex = persistTabs.findIndex((tab) => tab.id === state.activeFileTabId);
     const session = {
       tabs: persistTabs.map(t => ({
         name: t.name,
@@ -114,6 +132,9 @@ export function saveSession(state: EditorState) {
 export const useEditorStore = create<EditorState>((set, get) => ({
   tabs: [],
   activeTabId: null,
+  activeWorkspace: 'files',
+  activeFileTabId: null,
+  activeToolTabId: null,
   theme: (localStorage.getItem('theme') as ThemeMode) || 'dark',
   folderPath: null,
   folderTree: null,
@@ -141,6 +162,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       if (existing) {
         set({
           activeTabId: existing.id,
+          activeWorkspace: 'files',
+          activeFileTabId: existing.id,
           tabs: tabs.map((tab) => tab.id === existing.id ? { ...existing, isMissing: false } : tab),
         });
         saveSession(get());
@@ -156,14 +179,28 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       cursorLine: 1,
       cursorCol: 1,
     };
-    set({ tabs: [...tabs, newTab], activeTabId: newTab.id });
+    const firstToolIndex = tabs.findIndex((tab) => tab.kind === 'tools');
+    const insertionIndex = firstToolIndex === -1 ? tabs.length : firstToolIndex;
+    const nextTabs = [...tabs];
+    nextTabs.splice(insertionIndex, 0, newTab);
+    set({
+      tabs: nextTabs,
+      activeTabId: newTab.id,
+      activeWorkspace: 'files',
+      activeFileTabId: newTab.id,
+    });
     saveSession(get());
   },
 
   addToolTab: () => {
     const { tabs } = get();
     const toolTab = createToolTab(tabs);
-    set({ tabs: [...tabs, toolTab], activeTabId: toolTab.id });
+    set({
+      tabs: [...tabs, toolTab],
+      activeTabId: toolTab.id,
+      activeWorkspace: 'tools',
+      activeToolTabId: toolTab.id,
+    });
     saveSession(get());
     return toolTab.id;
   },
@@ -181,7 +218,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         ? state.tabs.find((tab) => isFileTab(tab) && tab.path === tabData.path)
         : undefined;
       if (existing) {
-        return activate ? { activeTabId: existing.id } : state;
+        return activate
+          ? {
+              activeTabId: existing.id,
+              activeWorkspace: 'files',
+              activeFileTabId: existing.id,
+            }
+          : state;
       }
 
       const restored: FileTab = {
@@ -191,37 +234,61 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         isDirty: false,
         isMissing: false,
       };
-      const tabs = [...state.tabs];
-      tabs.splice(Math.max(0, Math.min(index, tabs.length)), 0, restored);
+      const fileTabs = state.tabs.filter(isFileTab);
+      const toolTabs = state.tabs.filter((tab) => tab.kind === 'tools');
+      fileTabs.splice(Math.max(0, Math.min(index, fileTabs.length)), 0, restored);
       return {
-        tabs,
+        tabs: [...fileTabs, ...toolTabs],
         activeTabId: activate ? restored.id : state.activeTabId,
+        activeWorkspace: activate ? 'files' : state.activeWorkspace,
+        activeFileTabId: activate ? restored.id : state.activeFileTabId,
       };
     });
   },
 
   reorderTab: (draggedId, targetId, placement) => {
     const { tabs } = get();
-    const reorderedTabs = reorderTabItems(tabs, draggedId, targetId, placement);
+    const draggedTab = tabs.find((tab) => tab.id === draggedId);
+    const targetTab = tabs.find((tab) => tab.id === targetId);
+    if (!draggedTab || !targetTab || draggedTab.kind !== targetTab.kind) return;
+    const workspace = getTabWorkspace(draggedTab);
+    const workspaceTabs = tabs.filter((tab) => isTabInWorkspace(tab, workspace));
+    const reorderedWorkspaceTabs = reorderTabItems(workspaceTabs, draggedId, targetId, placement);
+    if (reorderedWorkspaceTabs === workspaceTabs) return;
+    const otherWorkspace = workspace === 'files' ? 'tools' : 'files';
+    const otherTabs = tabs.filter((tab) => isTabInWorkspace(tab, otherWorkspace));
+    const reorderedTabs = workspace === 'files'
+      ? [...reorderedWorkspaceTabs, ...otherTabs]
+      : [...otherTabs, ...reorderedWorkspaceTabs];
     if (reorderedTabs === tabs) return;
     set({ tabs: reorderedTabs });
     saveSession(get());
   },
 
   closeTab: (id) => {
-    const { tabs, activeTabId } = get();
-    const idx = tabs.findIndex(t => t.id === id);
+    const state = get();
+    const { tabs, activeTabId } = state;
+    const target = tabs.find((tab) => tab.id === id);
+    if (!target) return;
+    const workspace = getTabWorkspace(target);
+    const workspaceTabs = tabs.filter((tab) => isTabInWorkspace(tab, workspace));
+    const idx = workspaceTabs.findIndex((tab) => tab.id === id);
     const newTabs = tabs.filter(t => t.id !== id);
-    let newActiveId: string | null = null;
-    if (newTabs.length > 0) {
-      if (activeTabId === id) {
-        // Switch to adjacent tab
-        newActiveId = newTabs[Math.min(idx, newTabs.length - 1)].id;
-      } else {
-        newActiveId = activeTabId;
-      }
+    const remainingWorkspaceTabs = workspaceTabs.filter((tab) => tab.id !== id);
+    const previousWorkspaceActiveId = activeIdForWorkspace(state, workspace);
+    const nextWorkspaceActiveId = previousWorkspaceActiveId === id
+      ? remainingWorkspaceTabs[Math.min(idx, remainingWorkspaceTabs.length - 1)]?.id ?? null
+      : previousWorkspaceActiveId;
+    const patch: Partial<EditorState> = {
+      tabs: newTabs,
+      activeTabId: activeTabId === id ? nextWorkspaceActiveId : activeTabId,
+    };
+    if (workspace === 'files') {
+      patch.activeFileTabId = nextWorkspaceActiveId;
+    } else {
+      patch.activeToolTabId = nextWorkspaceActiveId;
     }
-    set({ tabs: newTabs, activeTabId: newActiveId });
+    set(patch);
     saveSession(get());
   },
 
@@ -229,39 +296,94 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const { tabs } = get();
     const target = tabs.find(t => t.id === id);
     if (!target) return;
-    set({ tabs: [target], activeTabId: target.id });
+    const workspace = getTabWorkspace(target);
+    const nextTabs = tabs.filter((tab) => (
+      !isTabInWorkspace(tab, workspace) || tab.id === id
+    ));
+    set({
+      tabs: nextTabs,
+      activeTabId: target.id,
+      activeWorkspace: workspace,
+      ...(workspace === 'files'
+        ? { activeFileTabId: target.id }
+        : { activeToolTabId: target.id }),
+    });
     saveSession(get());
   },
 
   closeAllTabs: () => {
-    set({ tabs: [], activeTabId: null });
+    set({
+      tabs: [],
+      activeTabId: null,
+      activeFileTabId: null,
+      activeToolTabId: null,
+    });
     saveSession(get());
   },
 
   closeSavedTabs: () => {
-    const { tabs, activeTabId } = get();
+    const { tabs, activeTabId, activeWorkspace, activeFileTabId } = get();
     const newTabs = tabs.filter((tab) => !isFileTab(tab) || tab.isDirty);
-    const newActiveId = newTabs.some(t => t.id === activeTabId)
-      ? activeTabId
-      : (newTabs.length > 0 ? newTabs[newTabs.length - 1].id : null);
-    set({ tabs: newTabs, activeTabId: newActiveId });
+    const nextFileActiveId = newTabs.some((tab) => tab.id === activeFileTabId)
+      ? activeFileTabId
+      : firstTabIdInWorkspace(newTabs, 'files');
+    set({
+      tabs: newTabs,
+      activeFileTabId: nextFileActiveId,
+      activeTabId: activeWorkspace === 'files' ? nextFileActiveId : activeTabId,
+    });
     saveSession(get());
   },
 
   closeTabsToRight: (id) => {
-    const { tabs, activeTabId } = get();
-    const idx = tabs.findIndex(t => t.id === id);
+    const { tabs, activeTabId, activeWorkspace, activeFileTabId, activeToolTabId } = get();
+    const target = tabs.find((tab) => tab.id === id);
+    if (!target) return;
+    const workspace = getTabWorkspace(target);
+    const workspaceTabs = tabs.filter((tab) => isTabInWorkspace(tab, workspace));
+    const idx = workspaceTabs.findIndex(t => t.id === id);
     if (idx === -1) return;
-    const newTabs = tabs.slice(0, idx + 1);
-    const newActiveId = newTabs.some(t => t.id === activeTabId)
-      ? activeTabId
+    const retainedIds = new Set(workspaceTabs.slice(0, idx + 1).map((tab) => tab.id));
+    const newTabs = tabs.filter((tab) => (
+      !isTabInWorkspace(tab, workspace) || retainedIds.has(tab.id)
+    ));
+    const currentWorkspaceActiveId = workspace === 'files' ? activeFileTabId : activeToolTabId;
+    const nextWorkspaceActiveId = retainedIds.has(currentWorkspaceActiveId ?? '')
+      ? currentWorkspaceActiveId
       : id;
-    set({ tabs: newTabs, activeTabId: newActiveId });
+    set({
+      tabs: newTabs,
+      activeTabId: activeWorkspace === workspace ? nextWorkspaceActiveId : activeTabId,
+      ...(workspace === 'files'
+        ? { activeFileTabId: nextWorkspaceActiveId }
+        : { activeToolTabId: nextWorkspaceActiveId }),
+    });
+    saveSession(get());
+  },
+
+  setActiveWorkspace: (workspace) => {
+    const state = get();
+    const preferredId = activeIdForWorkspace(state, workspace);
+    const activeId = state.tabs.some((tab) => (
+      tab.id === preferredId && isTabInWorkspace(tab, workspace)
+    ))
+      ? preferredId
+      : firstTabIdInWorkspace(state.tabs, workspace);
+    set({ activeWorkspace: workspace, activeTabId: activeId });
     saveSession(get());
   },
 
   setActiveTab: (id) => {
-    set({ activeTabId: id });
+    const tab = get().tabs.find((candidate) => candidate.id === id);
+    if (!tab) return;
+    const workspace = getTabWorkspace(tab);
+    set({
+      activeTabId: id,
+      activeWorkspace: workspace,
+      ...(workspace === 'files'
+        ? { activeFileTabId: id }
+        : { activeToolTabId: id }),
+    });
     saveSession(get());
   },
 

@@ -16,10 +16,13 @@ import { eventMatchesAccel } from '../utils/shortcuts';
 export function useKeyboardShortcuts() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      const { tabs, activeTabId, setActiveTab } = useEditorStore.getState();
-      if (tabs.length < 2) return;
+      const { tabs, activeTabId, activeWorkspace, setActiveTab } = useEditorStore.getState();
+      const workspaceTabs = tabs.filter((tab) => (
+        activeWorkspace === 'files' ? tab.kind === 'file' : tab.kind === 'tools'
+      ));
+      if (workspaceTabs.length < 2) return;
 
-      const idx = tabs.findIndex((t) => t.id === activeTabId);
+      const idx = workspaceTabs.findIndex((t) => t.id === activeTabId);
       if (idx === -1) return;
 
       const shortcuts = useSettingsStore.getState().settings.shortcuts;
@@ -29,12 +32,12 @@ export function useKeyboardShortcuts() {
       // 先匹配“上一个”（含 Shift），避免与“下一个”产生歧义。
       if (prevAccel && eventMatchesAccel(e, prevAccel)) {
         e.preventDefault();
-        setActiveTab(tabs[(idx - 1 + tabs.length) % tabs.length].id);
+        setActiveTab(workspaceTabs[(idx - 1 + workspaceTabs.length) % workspaceTabs.length].id);
         return;
       }
       if (nextAccel && eventMatchesAccel(e, nextAccel)) {
         e.preventDefault();
-        setActiveTab(tabs[(idx + 1) % tabs.length].id);
+        setActiveTab(workspaceTabs[(idx + 1) % workspaceTabs.length].id);
         return;
       }
     };

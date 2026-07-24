@@ -41,7 +41,10 @@ test('Markdown toolbar mode selection persists and reopens a hidden sidebar dire
 });
 
 test('Markdown can show the sidebar without a folder and files mode has an empty state', () => {
-  assert.match(appSource, /sidebarVisible && \(activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)\)/);
+  assert.match(
+    appSource,
+    /activeWorkspace === 'files'[\s\S]*?&& sidebarVisible[\s\S]*?&& \(activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)\)/,
+  );
   assert.match(fileTreeSource, /未打开文件夹/);
   assert.doesNotMatch(fileTreeSource, /SidebarModeToggle/);
   assert.doesNotMatch(outlineSource, /SidebarModeToggle/);

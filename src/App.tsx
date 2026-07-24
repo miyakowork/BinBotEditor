@@ -46,6 +46,7 @@ import MarkdownOutline from './components/MarkdownOutline';
 import AiVaultDialog from './components/AiVaultDialog';
 import CommonToolsPage from './components/CommonToolsPage';
 import ToolStatusBar from './components/ToolStatusBar';
+import ToolWorkspaceEmpty from './components/ToolWorkspaceEmpty';
 import ToolTabLimitDialog from './components/ToolTabLimitDialog';
 import { loadAiVaultStatus } from './ai/vaultStore';
 import { isFileTab, isToolTab } from './types';
@@ -91,9 +92,11 @@ function App() {
   const folderPath = useEditorStore((s) => s.folderPath);
   const folderTree = useEditorStore((s) => s.folderTree);
   const sidebarVisible = useEditorStore((s) => s.sidebarVisible);
+  const activeWorkspace = useEditorStore((s) => s.activeWorkspace);
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
   const activeFileTab = isFileTab(activeTab) ? activeTab : undefined;
+  const activeToolTab = isToolTab(activeTab) ? activeTab : undefined;
   const activeIsMarkdown = activeFileTab?.language === 'markdown';
   const globalSearchOpen = useEditorStore((s) => s.globalSearchOpen);
   const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
@@ -121,7 +124,9 @@ function App() {
   });
   const effectiveSidebarMode = activeIsMarkdown ? markdownSidebarMode : 'files';
   const shouldShowSidebar = Boolean(
-    sidebarVisible && (activeIsMarkdown || Boolean(folderPath && folderTree?.length)),
+    activeWorkspace === 'files'
+      && sidebarVisible
+      && (activeIsMarkdown || Boolean(folderPath && folderTree?.length)),
   );
   const isResizing = useRef(false);
   const isFocusSyncing = useRef(false);
@@ -855,15 +860,25 @@ function App() {
 
         {/* 主编辑区 */}
         <div className="flex-1 min-w-0 flex flex-col relative">
-          {/* 有打开文件时才显示标签栏（加号跟在标签之后） */}
-          {tabs.length > 0 && <TabBar onNewFile={handleNewFile} onCloseTabs={requestCloseTabs} />}
+          {/* 有任一标签时显示工作区切换与当前分组标签。 */}
+          {tabs.length > 0 && (
+            <TabBar
+              onNewFile={handleNewFile}
+              onNewTool={handleOpenTools}
+              onCloseTabs={requestCloseTabs}
+            />
+          )}
 
           <div
-            key={isToolTab(activeTab) ? activeTab.id : tabs.length > 0 ? 'editor' : 'welcome'}
+            key={activeWorkspace === 'tools'
+              ? activeToolTab?.id ?? 'empty-tools'
+              : tabs.length > 0 ? 'editor' : 'welcome'}
             className="flex-1 min-h-0 flex flex-col animate-fade-in"
           >
-            {isToolTab(activeTab) ? (
-              <CommonToolsPage tab={activeTab} />
+            {activeWorkspace === 'tools' ? (
+              activeToolTab
+                ? <CommonToolsPage tab={activeToolTab} />
+                : <ToolWorkspaceEmpty onNewTool={handleOpenTools} />
             ) : activeFileTab ? (
               <Editor
                 markdownSidebarMode={markdownSidebarMode}
@@ -878,7 +893,7 @@ function App() {
             )}
           </div>
 
-          {isToolTab(activeTab) ? <ToolStatusBar /> : <StatusBar />}
+          {activeWorkspace === 'tools' ? <ToolStatusBar /> : <StatusBar />}
         </div>
       </div>
 
