@@ -45,15 +45,16 @@ test('active workspace selects the editor or common tools workspace and status b
   assert.match(appSource, /activeWorkspace === 'tools'/);
   assert.match(appSource, /<CommonToolsPage tab=\{activeToolTab\}/);
   assert.match(appSource, /<ToolWorkspaceEmpty onNewTool=\{handleOpenTools\}/);
-  assert.match(appSource, /<ToolStatusBar \/>/);
+  assert.match(appSource, /<ToolStatusBar activeTool=\{activeToolTab\?\.state\.activeTool\} \/>/);
   assert.match(appSource, /<Editor/);
   assert.match(appSource, /<StatusBar \/>/);
 });
 
 test('file and tool tabs are exposed as separate workspace groups', () => {
-  assert.match(tabBarSource, /aria-label="标签工作区"/);
-  assert.match(tabBarSource, /setActiveWorkspace\('files'\)/);
-  assert.match(tabBarSource, /setActiveWorkspace\('tools'\)/);
+  assert.match(toolbarSource, /aria-label="标签工作区"/);
+  assert.match(toolbarSource, /setActiveWorkspace\('files'\)/);
+  assert.match(toolbarSource, /setActiveWorkspace\('tools'\)/);
+  assert.doesNotMatch(tabBarSource, /aria-label="标签工作区"/);
   assert.match(tabBarSource, /const workspaceTabs = activeWorkspace === 'files' \? fileTabs : toolTabs;/);
   assert.match(tabBarSource, /\{workspaceTabs\.map\(\(tab\) =>/);
   assert.match(tabBarSource, /onClick=\{activeWorkspace === 'files' \? onNewFile : onNewTool\}/);

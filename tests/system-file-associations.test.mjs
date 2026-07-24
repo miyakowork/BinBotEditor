@@ -12,6 +12,10 @@ const systemOpenSource = readFileSync(
   'utf8',
 );
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const devInfoPlist = readFileSync(
+  new URL('../scripts/macos-dev-Info.plist', import.meta.url),
+  'utf8',
+);
 
 function supportedExtensions() {
   const extensions = [];
@@ -25,10 +29,21 @@ function supportedExtensions() {
 
 test('macOS bundle associations stay synchronized with supported language extensions', () => {
   const associations = tauriConfig.bundle.fileAssociations;
-  assert.equal(associations.length, 1);
-  assert.equal(associations[0].role, 'Editor');
-  assert.equal(associations[0].rank, 'Alternate');
-  assert.deepEqual([...associations[0].ext].sort(), supportedExtensions());
+  const fileAssociation = associations.find(({ name }) => name === 'Supported Code and Text Files');
+  const folderAssociation = associations.find(({ name }) => name === 'Folders');
+
+  assert.equal(associations.length, 2);
+  assert.equal(fileAssociation.role, 'Editor');
+  assert.equal(fileAssociation.rank, 'Alternate');
+  assert.deepEqual([...fileAssociation.ext].sort(), supportedExtensions());
+  assert.deepEqual(folderAssociation, {
+    ext: [],
+    contentTypes: ['public.folder'],
+    name: 'Folders',
+    role: 'Editor',
+    rank: 'Alternate',
+  });
+  assert.match(devInfoPlist, /<string>public\.folder<\/string>/);
 });
 
 test('Rust queues macOS open events and exposes an atomic frontend drain', () => {
@@ -42,7 +57,12 @@ test('Rust queues macOS open events and exposes an atomic frontend drain', () =>
 
 test('React drains pending paths after listener registration and on later open events', () => {
   assert.match(appSource, /import \{ invoke \} from '@tauri-apps\/api\/core';/);
-  assert.match(appSource, /openSystemFilePaths/);
+  assert.match(appSource, /openSystemPaths/);
+  assert.match(appSource, /getFileInfo\(path\)[\s\S]*?info\.is_dir/);
+  assert.match(
+    appSource,
+    /openFolder:[\s\S]*?listDirectory\(path,[\s\S]*?openFolder\(path, tree\)[\s\S]*?setActiveWorkspace\('files'\)/,
+  );
   assert.match(appSource, /listen\('system-open-files'/);
   assert.match(appSource, /invoke<string\[\]>\('take_pending_open_files'\)/);
   assert.match(appSource, /active = false/);

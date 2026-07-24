@@ -22,7 +22,7 @@ export interface AiError {
 }
 
 export interface AiRequest {
-  capability: 'filename_generation';
+  capability: 'filename_generation' | 'translation';
   systemPrompt: string;
   userContent: string;
   responseFormat: 'json_object';

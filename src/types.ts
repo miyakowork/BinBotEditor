@@ -48,6 +48,7 @@ export interface FileInfo {
   size: number;
   extension: string;
   lastModified: number;
+  is_dir: boolean;
 }
 
 export type ThemeMode = 'light' | 'dark';

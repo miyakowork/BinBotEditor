@@ -14,7 +14,7 @@ import { detectLanguage } from './utils/languages';
 import { detectPastedFile, isEditablePasteTarget } from './utils/pasteToFile';
 import { createUntitledName } from './utils/untitledName';
 import { createAsyncListenerRegistry } from './utils/asyncListenerRegistry';
-import { openSystemFilePaths } from './utils/systemOpenFiles';
+import { openSystemPaths } from './utils/systemOpenFiles';
 import {
   pickFileToOpen,
   pickFileToSave,
@@ -23,6 +23,7 @@ import {
   createFile,
   pickFolder,
   listDirectory,
+  getFileInfo,
   ensureDefaultFolder,
   fileExists,
   renamePath,
@@ -693,11 +694,22 @@ function App() {
         if (!active) return;
         const paths = await invoke<string[]>('take_pending_open_files');
         if (!active || paths.length === 0) return;
-        await openSystemFilePaths(paths, {
+        await openSystemPaths(paths, {
+          getPathKind: async (path) => {
+            const info = await getFileInfo(path);
+            return info.is_dir ? 'directory' : 'file';
+          },
           openFile,
           addTab,
+          openFolder: async (path) => {
+            const currentShowHidden = useSettingsStore.getState().settings.showHidden;
+            const tree = await listDirectory(path, currentShowHidden);
+            const editor = useEditorStore.getState();
+            editor.openFolder(path, tree);
+            editor.setActiveWorkspace('files');
+          },
           onError: (path, error) => {
-            console.error(`Failed to open system file: ${path}`, error);
+            console.error(`Failed to open system path: ${path}`, error);
           },
         });
       } catch (error) {
@@ -893,7 +905,9 @@ function App() {
             )}
           </div>
 
-          {activeWorkspace === 'tools' ? <ToolStatusBar /> : <StatusBar />}
+          {activeWorkspace === 'tools'
+            ? <ToolStatusBar activeTool={activeToolTab?.state.activeTool} />
+            : <StatusBar />}
         </div>
       </div>
 

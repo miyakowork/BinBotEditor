@@ -1,4 +1,4 @@
-import { Clock3, Languages, ShieldCheck, TerminalSquare } from 'lucide-react';
+import { Clock3, Cloud, Languages, ShieldCheck, TerminalSquare } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ToolKind } from '../types';
 import FocusSafeButton from './ui/FocusSafeButton';
@@ -16,7 +16,7 @@ export const COMMON_TOOLS: Array<{
 }> = [
   { id: 'time', label: '时间工具', description: '时间戳转换与格式化', icon: Clock3 },
   { id: 'curl', label: 'cURL 解析', description: '只解析，不发送请求', icon: TerminalSquare },
-  { id: 'translation', label: '翻译', description: 'Apple 设备端翻译', icon: Languages },
+  { id: 'translation', label: '翻译', description: '使用自备 API Key 的 AI 翻译', icon: Languages },
 ];
 
 function CommonToolsToolbar({ activeTool, onToolChange }: CommonToolsToolbarProps) {
@@ -49,9 +49,15 @@ function CommonToolsToolbar({ activeTool, onToolChange }: CommonToolsToolbarProp
           </FocusSafeButton>
         ))}
       </div>
-      <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 pl-3 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-        <ShieldCheck className="h-3.5 w-3.5" />
-        仅本地处理
+      <span className={`ml-auto inline-flex shrink-0 items-center gap-1.5 pl-3 text-[10px] font-medium ${
+        activeTool === 'translation'
+          ? 'text-brand dark:text-violet-200'
+          : 'text-emerald-700 dark:text-emerald-300'
+      }`}>
+        {activeTool === 'translation'
+          ? <Cloud className="h-3.5 w-3.5" />
+          : <ShieldCheck className="h-3.5 w-3.5" />}
+        {activeTool === 'translation' ? 'AI 联网处理' : '仅本地处理'}
       </span>
     </div>
   );

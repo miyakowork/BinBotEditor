@@ -36,6 +36,16 @@ test('tool selection uses the same compact horizontal mode as editor toolbars', 
   assert.doesNotMatch(toolbarSource, /<button\b/);
 });
 
+test('tool privacy label distinguishes AI translation from local-only tools', () => {
+  assert.match(toolbarSource, /activeTool === 'translation'/);
+  assert.match(toolbarSource, /AI 联网处理/);
+  assert.match(toolbarSource, /仅本地处理/);
+  assert.match(toolbarSource, /使用自备 API Key 的 AI 翻译/);
+  assert.match(statusSource, /activeTool === 'translation'/);
+  assert.match(statusSource, /AI 翻译/);
+  assert.match(statusSource, /输入不会保存/);
+});
+
 test('time workspace shares one input and exposes all common representations', () => {
   assert.match(pageSource, /tab\.state\.timeInput/);
   assert.match(pageSource, /格式化时间/);

@@ -955,7 +955,8 @@ function Settings() {
                         </FocusSafeButton>
                       </div>
                       <p className="mt-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-                        首次保存或保险库被锁定时，将请求保险库密码；验证通过后自动加密保存。
+                        首次保存或保险库被锁定时，将请求保险库密码；验证通过后自动加密保存，
+                        可用于 AI 翻译和 AI 命名。
                       </p>
                       <div className="mt-2 flex min-h-5 items-center justify-between gap-3">
                         {credentialMessage && (
@@ -1102,7 +1103,7 @@ function Settings() {
                 id="about-title"
                 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100"
               >BinBot Editor</h2>
-              <p className="mt-1.5 text-xs font-medium tracking-wide text-brand dark:text-violet-300">版本 0.8.0</p>
+              <p className="mt-1.5 text-xs font-medium tracking-wide text-brand dark:text-violet-300">版本 0.9.0</p>
               <p className="mt-5 max-w-sm text-sm leading-6 text-gray-500 dark:text-gray-400">
                 一款支持语法高亮与多标签页的现代代码编辑器
               </p>

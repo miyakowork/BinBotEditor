@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { X, Plus, FileWarning, Blocks, FileCode2 } from 'lucide-react';
+import { X, Plus, FileWarning, Blocks } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
@@ -38,7 +38,6 @@ function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
   const tabs = useEditorStore((s) => s.tabs);
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const activeWorkspace = useEditorStore((s) => s.activeWorkspace);
-  const setActiveWorkspace = useEditorStore((s) => s.setActiveWorkspace);
   const setActiveTab = useEditorStore((s) => s.setActiveTab);
   const folderPath = useEditorStore((s) => s.folderPath);
   const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
@@ -48,7 +47,6 @@ function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
   const fileTabs = tabs.filter(isFileTab);
   const toolTabs = tabs.filter((tab) => tab.kind === 'tools');
   const workspaceTabs = activeWorkspace === 'files' ? fileTabs : toolTabs;
-  const hasDirtyFiles = fileTabs.some((tab) => tab.isDirty);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [pendingRename, setPendingRename] = useState<{ tabId: string; path: string; name: string } | null>(null);
@@ -246,53 +244,6 @@ function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
 
   return (
     <div className="flex items-stretch h-9 bg-gray-100 dark:bg-[#252526] border-b border-gray-200 dark:border-[#2d2d2d] select-none transition-colors duration-200">
-      <div
-        role="tablist"
-        aria-label="标签工作区"
-        className="shrink-0 flex items-center gap-0.5 border-r border-gray-200 px-1.5 dark:border-[#363638]"
-      >
-        <FocusSafeNavigationItem
-          role="tab"
-          aria-selected={activeWorkspace === 'files'}
-          title={`文件标签：${fileTabs.length} 个${hasDirtyFiles ? '，包含未保存修改' : ''}`}
-          onClick={() => setActiveWorkspace('files')}
-          className={`relative flex h-7 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors ${
-            activeWorkspace === 'files'
-              ? 'bg-white text-gray-800 shadow-sm ring-1 ring-black/[0.05] dark:bg-[#353536] dark:text-gray-100 dark:ring-white/[0.06]'
-              : 'text-gray-500 hover:bg-black/[0.04] hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05] dark:hover:text-gray-200'
-          }`}
-        >
-          <FileCode2 className="h-3.5 w-3.5" />
-          <span>文件</span>
-          <span className="min-w-[1.1rem] rounded bg-gray-200/70 px-1 text-center text-[10px] tabular-nums text-gray-500 dark:bg-black/20 dark:text-gray-400">
-            {fileTabs.length}
-          </span>
-          {hasDirtyFiles && (
-            <span
-              aria-hidden="true"
-              className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-amber-500 ring-2 ring-gray-100 dark:ring-[#252526]"
-            />
-          )}
-        </FocusSafeNavigationItem>
-        <FocusSafeNavigationItem
-          role="tab"
-          aria-selected={activeWorkspace === 'tools'}
-          title={`工具标签：${toolTabs.length} 个`}
-          onClick={() => setActiveWorkspace('tools')}
-          className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors ${
-            activeWorkspace === 'tools'
-              ? 'bg-brand/10 text-brand shadow-sm ring-1 ring-brand/15 dark:bg-violet-400/10 dark:text-violet-300 dark:ring-violet-300/10'
-              : 'text-gray-500 hover:bg-black/[0.04] hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.05] dark:hover:text-gray-200'
-          }`}
-        >
-          <Blocks className="h-3.5 w-3.5" />
-          <span>工具</span>
-          <span className="min-w-[1.1rem] rounded bg-gray-200/70 px-1 text-center text-[10px] tabular-nums text-gray-500 dark:bg-black/20 dark:text-gray-400">
-            {toolTabs.length}
-          </span>
-        </FocusSafeNavigationItem>
-      </div>
-
       {/* Tabs (horizontally scrollable, shrink-wrap to content) */}
       <div
         role="tablist"

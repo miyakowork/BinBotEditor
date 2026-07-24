@@ -3,26 +3,27 @@ import {
   AlertCircle,
   ArrowRight,
   ArrowRightLeft,
+  Bot,
   Check,
   Copy,
-  Download,
   Eraser,
+  KeyRound,
   Languages,
   LoaderCircle,
-  RefreshCw,
-  ShieldCheck,
+  Settings2,
   Sparkles,
 } from 'lucide-react';
 import type { ToolTab, ToolTabState } from '../types';
 import {
-  getTranslationCapability,
-  getTranslationLanguages,
-  translateWithApple,
-} from '../tools/appleTranslation';
+  TRANSLATION_LANGUAGES,
+  translateWithAi,
+} from '../tools/aiTranslation';
 import type {
-  TranslationCapability,
   TranslationLanguage,
-} from '../tools/appleTranslation';
+} from '../tools/aiTranslation';
+import { useAiCatalogStore } from '../ai/catalogStore';
+import { ensureAiVaultUnlocked } from '../ai/vaultStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { copyText } from '../utils/copyText';
 import CustomSelect from './ui/CustomSelect';
 import FocusSafeButton from './ui/FocusSafeButton';
@@ -32,52 +33,49 @@ interface TranslationToolProps {
   update: (patch: Partial<ToolTabState>) => void;
 }
 
-type LoadState = 'loading' | 'ready' | 'error';
-
 const preferredFallbackTargets = ['en', 'zh-Hans', 'ja', 'ko'];
 
 function messageFromError(error: unknown): string {
+  const code = (error as { code?: string } | null)?.code;
+  const messages: Record<string, string> = {
+    not_configured: '请先为当前 AI 服务商配置并验证 API Key。',
+    authentication_failed: 'API Key 验证失败，请检查后重新配置。',
+    rate_limited: 'AI 服务请求过于频繁，请稍后重试。',
+    insufficient_balance: '当前 API Key 的额度不足。',
+    timeout: 'AI 翻译请求超时，请稍后重试。',
+    service_unavailable: 'AI 服务暂不可用，请稍后重试。',
+    invalid_response: 'AI 返回的翻译结果无效，请重试。',
+    provider_not_found: '当前 AI 服务商不可用，请重新选择。',
+    model_not_found: '当前 AI 模型不可用，请重新选择。',
+    vault_locked: '请先解锁 AI 保险库。',
+    vault_not_initialized: '请先创建 AI 保险库并配置 API Key。',
+  };
+  if (code && messages[code]) return messages[code];
   if (typeof error === 'string') return error;
   if (error instanceof Error) return error.message;
   return '翻译失败，请稍后重试。';
 }
 
-function languageLabel(languages: TranslationLanguage[], id: string): string {
+function languageLabel(languages: readonly TranslationLanguage[], id: string): string {
   return languages.find((language) => language.id === id)?.name ?? id;
 }
 
 function TranslationTool({ tab, update }: TranslationToolProps) {
-  const [capability, setCapability] = useState<TranslationCapability | null>(null);
-  const [languages, setLanguages] = useState<TranslationLanguage[]>([]);
-  const [loadState, setLoadState] = useState<LoadState>('loading');
+  const catalogStatus = useAiCatalogStore((state) => state.status);
+  const providers = useAiCatalogStore((state) => state.providers);
+  const selectedProviderId = useSettingsStore((state) => state.settings.aiProviderId);
+  const selectedModelId = useSettingsStore(
+    (state) => state.settings.aiModelByProvider[state.settings.aiProviderId] ?? '',
+  );
   const [error, setError] = useState('');
+  const [needsConfiguration, setNeedsConfiguration] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [detectedSourceLanguage, setDetectedSourceLanguage] = useState('');
-
-  const loadNativeSupport = async () => {
-    setLoadState('loading');
-    setError('');
-    try {
-      const nextCapability = await getTranslationCapability();
-      setCapability(nextCapability);
-      if (!nextCapability.available) {
-        setLanguages([]);
-        setLoadState('ready');
-        return;
-      }
-      const nextLanguages = await getTranslationLanguages();
-      setLanguages(nextLanguages);
-      setLoadState('ready');
-    } catch (nextError) {
-      setError(messageFromError(nextError));
-      setLoadState('error');
-    }
-  };
-
-  useEffect(() => {
-    void loadNativeSupport();
-  }, []);
+  const languages = TRANSLATION_LANGUAGES;
+  const selectedProvider = providers.find(({ id }) => id === selectedProviderId);
+  const selectedModel = selectedProvider?.models.find(({ id }) => id === selectedModelId);
+  const aiSelectionReady = catalogStatus === 'ready' && Boolean(selectedProvider && selectedModel);
 
   useEffect(() => {
     if (!copied) return undefined;
@@ -110,18 +108,33 @@ function TranslationTool({ tab, update }: TranslationToolProps) {
   [languages, tab.state.translationSourceLanguage]);
 
   const handleTranslate = async () => {
-    if (!tab.state.translationInput.trim() || !tab.state.translationTargetLanguage) return;
+    if (
+      !tab.state.translationInput.trim()
+      || !tab.state.translationTargetLanguage
+      || !aiSelectionReady
+    ) return;
     setIsTranslating(true);
     setError('');
+    setNeedsConfiguration(false);
     try {
-      const result = await translateWithApple({
+      if (!await ensureAiVaultUnlocked()) return;
+      const settings = useSettingsStore.getState().settings;
+      const providerId = settings.aiProviderId;
+      const modelId = settings.aiModelByProvider[providerId];
+      if (!modelId) throw new Error('当前 AI 模型不可用，请重新选择。');
+      const result = await translateWithAi({
+        providerId,
+        modelId,
         text: tab.state.translationInput,
-        sourceLanguage: tab.state.translationSourceLanguage || undefined,
+        sourceLanguage: tab.state.translationSourceLanguage,
         targetLanguage: tab.state.translationTargetLanguage,
       });
       setDetectedSourceLanguage(result.sourceLanguage);
       update({ translationOutput: result.text });
     } catch (nextError) {
+      setNeedsConfiguration(
+        (nextError as { code?: string } | null)?.code === 'not_configured',
+      );
       setError(messageFromError(nextError));
     } finally {
       setIsTranslating(false);
@@ -139,66 +152,13 @@ function TranslationTool({ tab, update }: TranslationToolProps) {
     });
     setDetectedSourceLanguage('');
     setError('');
+    setNeedsConfiguration(false);
   };
 
   const handleCopy = async () => {
     const didCopy = await copyText(tab.state.translationOutput);
     setCopied(didCopy);
   };
-
-  if (loadState === 'loading') {
-    return (
-      <div className="grid min-h-[25rem] place-items-center rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#252526]">
-        <div className="text-center">
-          <LoaderCircle className="mx-auto h-7 w-7 animate-spin text-brand dark:text-violet-300" />
-          <p className="mt-3 text-sm font-medium text-gray-700 dark:text-gray-200">正在连接 Apple 翻译</p>
-          <p className="mt-1 text-[11px] text-gray-400 dark:text-gray-500">检查系统版本与可用语言</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (loadState === 'error') {
-    return (
-      <div className="grid min-h-[25rem] place-items-center rounded-2xl border border-rose-200 bg-rose-50/60 px-6 text-center dark:border-rose-400/20 dark:bg-rose-400/[0.06]">
-        <div>
-          <AlertCircle className="mx-auto h-8 w-8 text-rose-400" />
-          <p className="mt-3 text-sm font-semibold text-gray-800 dark:text-gray-100">无法初始化翻译服务</p>
-          <p className="mt-1 max-w-lg text-xs leading-5 text-gray-500 dark:text-gray-400">{error}</p>
-          <FocusSafeButton
-            type="button"
-            onClick={() => void loadNativeSupport()}
-            className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-brand px-4 text-xs font-semibold text-white transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            重新检查
-          </FocusSafeButton>
-        </div>
-      </div>
-    );
-  }
-
-  if (!capability?.available) {
-    return (
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#252526]">
-        <div className="grid min-h-[25rem] place-items-center px-6 text-center">
-          <div>
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gray-100 text-gray-400 dark:bg-white/[0.06] dark:text-gray-500">
-              <Languages className="h-7 w-7" />
-            </span>
-            <p className="mt-4 text-base font-semibold text-gray-900 dark:text-white">此设备暂不支持 Apple 翻译</p>
-            <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-gray-500 dark:text-gray-400">
-              需要 macOS {capability?.minimumSystemVersion ?? '15.0'} 或更高版本。
-              {capability?.systemVersion ? ` 当前系统为 ${capability.systemVersion}。` : ''}
-            </p>
-            {capability?.message && (
-              <p className="mt-2 text-[11px] text-gray-400 dark:text-gray-500">{capability.message}</p>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   const canSwap = Boolean(
     tab.state.translationSourceLanguage || detectedSourceLanguage,
@@ -219,18 +179,29 @@ function TranslationTool({ tab, update }: TranslationToolProps) {
             </span>
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-gray-900 dark:text-white">双语工作台</h2>
-              <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">由 macOS 原生模型在设备端完成翻译</p>
+              <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+                使用当前 AI 服务商和模型完成翻译
+              </p>
             </div>
           </div>
           <div className="sm:ml-auto flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              设备端处理
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/20 bg-brand/[0.06] px-2.5 py-1 text-[10px] font-semibold text-brand dark:border-violet-300/20 dark:bg-violet-300/10 dark:text-violet-200">
+              <Bot className="h-3.5 w-3.5" />
+              {selectedProvider?.name ?? 'AI 服务商'}
+              {selectedModel ? ` · ${selectedModel.name}` : ''}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[10px] font-medium text-gray-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-400">
-              <Download className="h-3.5 w-3.5" />
-              模型由系统管理
+              <KeyRound className="h-3.5 w-3.5" />
+              自备 API Key
             </span>
+            <FocusSafeButton
+              type="button"
+              onClick={() => useSettingsStore.getState().openSettings('ai')}
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[10px] font-medium text-gray-500 transition hover:bg-gray-100 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-violet-200"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              AI 设置
+            </FocusSafeButton>
           </div>
         </div>
 
@@ -243,6 +214,7 @@ function TranslationTool({ tab, update }: TranslationToolProps) {
                 update({ translationSourceLanguage });
                 setDetectedSourceLanguage('');
                 setError('');
+                setNeedsConfiguration(false);
               }}
               ariaLabel="源语言"
               searchable
@@ -264,6 +236,7 @@ function TranslationTool({ tab, update }: TranslationToolProps) {
               onChange={(translationTargetLanguage) => {
                 update({ translationTargetLanguage });
                 setError('');
+                setNeedsConfiguration(false);
               }}
               ariaLabel="目标语言"
               searchable
@@ -291,6 +264,7 @@ function TranslationTool({ tab, update }: TranslationToolProps) {
               onChange={(event) => {
                 update({ translationInput: event.target.value });
                 setError('');
+                setNeedsConfiguration(false);
               }}
               onKeyDown={(event) => {
                 if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -310,6 +284,7 @@ function TranslationTool({ tab, update }: TranslationToolProps) {
                   update({ translationInput: '', translationOutput: '' });
                   setDetectedSourceLanguage('');
                   setError('');
+                  setNeedsConfiguration(false);
                 }}
                 disabled={!tab.state.translationInput && !tab.state.translationOutput}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-30 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
@@ -320,7 +295,7 @@ function TranslationTool({ tab, update }: TranslationToolProps) {
               <FocusSafeButton
                 type="button"
                 onClick={() => void handleTranslate()}
-                disabled={!tab.state.translationInput.trim() || isTranslating}
+                disabled={!tab.state.translationInput.trim() || isTranslating || !aiSelectionReady}
                 className="inline-flex h-9 min-w-28 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-xs font-semibold text-white transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {isTranslating
@@ -357,7 +332,8 @@ function TranslationTool({ tab, update }: TranslationToolProps) {
               )}
             </div>
             <p className="mt-3 text-[10px] leading-4 text-gray-400 dark:text-gray-500">
-              首次使用某组语言时，macOS 可能请求下载语言包；完成后即可离线使用。
+              内容将发送给 {selectedProvider?.name ?? '当前 AI 服务商'}；文本只在当前工具 Tab
+              内存中保存，API Key 由加密保险库管理。
             </p>
           </div>
         </div>
@@ -366,7 +342,16 @@ function TranslationTool({ tab, update }: TranslationToolProps) {
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>{error}</span>
+          <span className="flex-1">{error}</span>
+          {needsConfiguration && (
+            <FocusSafeButton
+              type="button"
+              onClick={() => useSettingsStore.getState().openSettings('ai')}
+              className="shrink-0 rounded-md px-2 py-1 font-semibold text-amber-800 transition hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 dark:text-amber-200 dark:hover:bg-amber-300/10"
+            >
+              前往 AI 设置
+            </FocusSafeButton>
+          )}
         </div>
       )}
     </div>

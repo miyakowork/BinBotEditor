@@ -20,6 +20,7 @@ pub struct FileInfo {
     pub size: u64,
     pub extension: String,
     pub last_modified: u64,
+    pub is_dir: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -407,6 +408,7 @@ pub fn file_get_info(path: String) -> Result<FileInfo, String> {
         size: metadata.len(),
         extension,
         last_modified,
+        is_dir: metadata.is_dir(),
     })
 }
 
@@ -560,6 +562,19 @@ mod tests {
         let error = delete_path(missing.to_string_lossy().into_owned()).unwrap_err();
 
         assert!(error.contains("路径不存在"));
+    }
+
+    #[test]
+    fn file_info_distinguishes_files_from_directories() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("sample.txt");
+        fs::write(&file, "content").unwrap();
+
+        let directory_info = file_get_info(temp.path().to_string_lossy().into_owned()).unwrap();
+        let file_info = file_get_info(file.to_string_lossy().into_owned()).unwrap();
+
+        assert!(directory_info.is_dir);
+        assert!(!file_info.is_dir);
     }
 
     #[test]

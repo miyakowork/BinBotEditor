@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "BinBot Editor",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "identifier": "com.binbot.editor",
   "build": {
     "frontendDist": "../dist",
@@ -35,6 +35,13 @@
           "dockerfile", "diff", "patch", "txt", "log", "env"
         ],
         "name": "Supported Code and Text Files",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [],
+        "contentTypes": ["public.folder"],
+        "name": "Folders",
         "role": "Editor",
         "rank": "Alternate"
       }

@@ -1,12 +1,16 @@
-export interface SystemOpenFileDependencies<FileData> {
+export type SystemOpenPathKind = 'file' | 'directory';
+
+export interface SystemOpenPathDependencies<FileData> {
+  getPathKind: (path: string) => Promise<SystemOpenPathKind>;
   openFile: (path: string) => Promise<FileData>;
   addTab: (file: FileData) => void;
+  openFolder: (path: string) => Promise<void>;
   onError?: (path: string, error: unknown) => void;
 }
 
-export async function openSystemFilePaths<FileData>(
+export async function openSystemPaths<FileData>(
   paths: string[],
-  dependencies: SystemOpenFileDependencies<FileData>,
+  dependencies: SystemOpenPathDependencies<FileData>,
 ): Promise<void> {
   const seen = new Set<string>();
 
@@ -15,6 +19,11 @@ export async function openSystemFilePaths<FileData>(
     seen.add(path);
 
     try {
+      const kind = await dependencies.getPathKind(path);
+      if (kind === 'directory') {
+        await dependencies.openFolder(path);
+        continue;
+      }
       const file = await dependencies.openFile(path);
       dependencies.addTab(file);
     } catch (error) {
