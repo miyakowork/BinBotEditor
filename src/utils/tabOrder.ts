@@ -28,3 +28,13 @@ export function getTabDropPlacement(
 ): TabDropPlacement {
   return clientX < targetLeft + targetWidth / 2 ? 'before' : 'after';
 }
+
+export function hasExceededTabDragThreshold(
+  startX: number,
+  startY: number,
+  currentX: number,
+  currentY: number,
+  threshold = 5,
+): boolean {
+  return Math.hypot(currentX - startX, currentY - startY) >= threshold;
+}

@@ -58,6 +58,18 @@ test('cURL workspace uses a full-width command deck with segmented structured ou
   assert.doesNotMatch(pageSource, /xl:grid-cols-\[minmax\(20rem/);
 });
 
+test('cURL command input deck follows the light and dark application themes', () => {
+  assert.match(
+    pageSource,
+    /border-gray-100[^"]*bg-white[^"]*text-gray-900[^"]*dark:border-white\/10[^"]*dark:bg-\[#17161d\][^"]*dark:text-white/,
+  );
+  assert.match(pageSource, /bg-white dark:bg-\[#17161d\] p-4 sm:p-5/);
+  assert.match(
+    pageSource,
+    /border-gray-200 bg-gray-50[\s\S]*?text-gray-900[\s\S]*?dark:border-white\/10 dark:bg-black\/20 dark:text-gray-100/,
+  );
+});
+
 test('cURL JSON body is formatted and syntax highlighted without unsafe HTML', () => {
   assert.match(pageSource, /prepareJsonPresentation/);
   assert.match(pageSource, /JSON · 已格式化/);

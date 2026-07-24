@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getTabDropPlacement, reorderTabItems } from '../src/utils/tabOrder.ts';
+import {
+  getTabDropPlacement,
+  hasExceededTabDragThreshold,
+  reorderTabItems,
+} from '../src/utils/tabOrder.ts';
 
 interface TestTab {
   id: string;
@@ -57,4 +61,10 @@ test('uses the target midpoint to choose the insertion edge', () => {
   assert.equal(getTabDropPlacement(124, 100, 50), 'before');
   assert.equal(getTabDropPlacement(125, 100, 50), 'after');
   assert.equal(getTabDropPlacement(149, 100, 50), 'after');
+});
+
+test('starts pointer dragging only after meaningful movement', () => {
+  assert.equal(hasExceededTabDragThreshold(100, 100, 103, 103), false);
+  assert.equal(hasExceededTabDragThreshold(100, 100, 104, 103), true);
+  assert.equal(hasExceededTabDragThreshold(100, 100, 96, 97), true);
 });

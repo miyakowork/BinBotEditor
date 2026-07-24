@@ -56,42 +56,46 @@ test('focus-safe buttons can defer pointer activation so native dragging does no
   assert.match(focusButtonSource, /if \(event\.detail === 0\) \{\s*onClick\?\.\(event\);/);
 });
 
-test('TabBar uses native dragging with midpoint placement and never activates from a drop', () => {
+test('TabBar uses captured pointer dragging and never activates after a reorder', () => {
   assert.match(
     tabBarSource,
-    /import \{ getTabDropPlacement \} from '\.\.\/utils\/tabOrder';/,
+    /import \{ getTabDropPlacement, hasExceededTabDragThreshold \} from '\.\.\/utils\/tabOrder';/,
   );
   assert.match(
     tabBarSource,
     /import type \{ TabDropPlacement \} from '\.\.\/utils\/tabOrder';/,
   );
   assert.match(tabBarSource, /const reorderTab = useEditorStore\(\(s\) => s\.reorderTab\);/);
-  assert.match(tabBarSource, /const \[draggedTabId, setDraggedTabId\] = useState<string \| null>\(null\);/);
+  assert.match(tabBarSource, /const pointerDragRef = useRef<TabPointerDrag \| null>\(null\);/);
   assert.match(
     tabBarSource,
     /const \[dropTarget, setDropTarget\] = useState<\{ tabId: string; placement: TabDropPlacement \} \| null>\(null\);/,
   );
-  assert.match(tabBarSource, /event\.dataTransfer\.effectAllowed = 'move';/);
-  assert.match(tabBarSource, /event\.dataTransfer\.setData\('text\/plain', tabId\);/);
-  assert.match(tabBarSource, /event\.dataTransfer\.dropEffect = 'move';/);
+  assert.match(tabBarSource, /event\.currentTarget\.setPointerCapture\(event\.pointerId\);/);
+  assert.match(tabBarSource, /hasExceededTabDragThreshold\(/);
+  assert.match(tabBarSource, /document\s*\.elementFromPoint\(event\.clientX, event\.clientY\)/);
+  assert.match(tabBarSource, /\.closest<HTMLElement>\('\[data-tab-id\]'\)/);
+  assert.match(tabBarSource, /data-tab-id=\{tab\.id\}/);
   assert.match(
     tabBarSource,
     /getTabDropPlacement\(event\.clientX, bounds\.left, bounds\.width\)/,
   );
 
-  const dropHandler = tabBarSource.match(
-    /const handleDrop = \([\s\S]*?\n  \};\n\n  const handleRename/,
+  const pointerUpHandler = tabBarSource.match(
+    /const handlePointerUp = \([\s\S]*?\n  \};\n\n  const handlePointerCancel/,
   )?.[0] ?? '';
-  assert.match(dropHandler, /reorderTab\(draggedTabId, targetTabId, placement\);/);
-  assert.doesNotMatch(dropHandler, /setActiveTab/);
+  assert.match(pointerUpHandler, /event\.preventDefault\(\);/);
+  assert.match(pointerUpHandler, /reorderTab\(/);
+  assert.doesNotMatch(pointerUpHandler, /setActiveTab/);
 
   assert.match(tabBarSource, /activationMode="pointerup"/);
-  assert.match(tabBarSource, /draggable/);
-  assert.match(tabBarSource, /onDragStart=\{\(event\) => handleDragStart\(event, tab\.id\)\}/);
-  assert.match(tabBarSource, /onDragOver=\{\(event\) => handleDragOver\(event, tab\.id\)\}/);
-  assert.match(tabBarSource, /onDragLeave=\{\(event\) => handleDragLeave\(event, tab\.id\)\}/);
-  assert.match(tabBarSource, /onDrop=\{\(event\) => handleDrop\(event, tab\.id\)\}/);
-  assert.match(tabBarSource, /onDragEnd=\{clearDragState\}/);
+  assert.match(tabBarSource, /onPointerDown=\{\(event\) => handlePointerDown\(event, tab\.id\)\}/);
+  assert.match(tabBarSource, /onPointerMove=\{handlePointerMove\}/);
+  assert.match(tabBarSource, /onPointerUp=\{handlePointerUp\}/);
+  assert.match(tabBarSource, /onPointerCancel=\{handlePointerCancel\}/);
+  assert.match(tabBarSource, /onLostPointerCapture=\{handlePointerCancel\}/);
+  assert.doesNotMatch(tabBarSource, /^\s+draggable(?:=|\s)/m);
+  assert.doesNotMatch(tabBarSource, /onDragStart|onDragOver|onDragLeave|onDragEnd|dataTransfer/);
   assert.match(tabBarSource, /dropTarget\?\.tabId === tab\.id/);
   assert.match(tabBarSource, /dropTarget\.placement === 'before' \? 'left-0' : 'right-0'/);
   assert.match(tabBarSource, /bg-brand/);

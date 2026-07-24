@@ -258,21 +258,21 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
 
           {tab.state.activeTool === 'curl' && (
             <div className="space-y-4">
-              <Surface className="border-slate-800 dark:border-white/10">
-                <div className="flex items-center gap-3 border-b border-white/10 bg-[#17161d] px-5 py-4 text-white">
-                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-violet-400/15 text-violet-300">
+              <Surface>
+                <div className="flex items-center gap-3 border-b border-gray-100 bg-white px-5 py-4 text-gray-900 dark:border-white/10 dark:bg-[#17161d] dark:text-white">
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand/10 text-brand dark:bg-violet-400/15 dark:text-violet-300">
                     <TerminalSquare className="h-[18px] w-[18px]" />
                   </span>
                   <div>
                     <h2 className="text-sm font-semibold">Command Deck</h2>
-                    <p className="mt-0.5 text-[11px] text-gray-400">粘贴 cURL，立即拆解请求结构</p>
+                    <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">粘贴 cURL，立即拆解请求结构</p>
                   </div>
-                  <span className="ml-auto flex items-center gap-1.5 text-[10px] font-medium text-emerald-300">
+                  <span className="ml-auto flex items-center gap-1.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     不发送请求
                   </span>
                 </div>
-                <div className="bg-[#17161d] p-4 sm:p-5">
+                <div className="bg-white dark:bg-[#17161d] p-4 sm:p-5">
                   <label htmlFor={`${tab.id}-curl`} className="sr-only">cURL 命令</label>
                   <textarea
                     id={`${tab.id}-curl`}
@@ -280,18 +280,18 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
                     onChange={(event) => update({ curlInput: event.target.value })}
                     spellCheck={false}
                     placeholder={'curl https://api.example.com/users \\\n  -H \'Authorization: Bearer token\''}
-                    className="min-h-52 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-4 py-4 font-mono text-xs leading-6 text-gray-100 outline-none transition placeholder:text-gray-600 focus:border-violet-400/60 focus:ring-2 focus:ring-violet-400/10"
+                    className="min-h-52 w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-4 py-4 font-mono text-xs leading-6 text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-brand focus:ring-2 focus:ring-brand/10 dark:border-white/10 dark:bg-black/20 dark:text-gray-100 dark:placeholder:text-gray-600 dark:focus:border-violet-400/60 dark:focus:ring-violet-400/10"
                   />
                   <div className="mt-3 flex items-center justify-between gap-3">
-                    <p className="text-[10px] leading-4 text-gray-500">
+                    <p className="text-[10px] leading-4 text-gray-500 dark:text-gray-500">
                       支持 method、headers、query 与 body
-                      <span className="ml-2 text-gray-600">{tab.state.curlInput.length} chars</span>
+                      <span className="ml-2 text-gray-400 dark:text-gray-600">{tab.state.curlInput.length} chars</span>
                     </p>
                     <FocusSafeButton
                       type="button"
                       onClick={() => update({ curlInput: '' })}
                       disabled={!tab.state.curlInput}
-                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[10px] font-medium text-gray-400 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50 disabled:opacity-30"
+                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[10px] font-medium text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-30 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:ring-violet-400/50"
                     >
                       <Eraser className="h-3.5 w-3.5" />
                       清空

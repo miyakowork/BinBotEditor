@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { X, Plus, FileWarning, Blocks } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
 import { listDirectory, renamePath, revealInFileManager } from '../utils/fileOps';
-import { getTabDropPlacement } from '../utils/tabOrder';
+import { getTabDropPlacement, hasExceededTabDragThreshold } from '../utils/tabOrder';
 import type { TabDropPlacement } from '../utils/tabOrder';
 import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import ContextMenu, { MenuItem } from './ContextMenu';
@@ -25,6 +25,14 @@ interface ContextMenuState {
   tabId: string;
 }
 
+interface TabPointerDrag {
+  pointerId: number;
+  tabId: string;
+  startX: number;
+  startY: number;
+  dragging: boolean;
+}
+
 function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   const tabs = useEditorStore((s) => s.tabs);
   const activeTabId = useEditorStore((s) => s.activeTabId);
@@ -39,8 +47,8 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   const [pendingRename, setPendingRename] = useState<{ tabId: string; path: string; name: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
-  const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ tabId: string; placement: TabDropPlacement } | null>(null);
+  const pointerDragRef = useRef<TabPointerDrag | null>(null);
 
   const handleContextMenu = (e: React.MouseEvent, tabId: string) => {
     e.preventDefault();
@@ -107,52 +115,77 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
     return items;
   };
 
-  const clearDragState = () => {
-    setDraggedTabId(null);
+  const clearPointerDrag = () => {
+    pointerDragRef.current = null;
     setDropTarget(null);
   };
 
-  const handleDragStart = (event: React.DragEvent<HTMLButtonElement>, tabId: string) => {
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', tabId);
-    setDraggedTabId(tabId);
+  const getPointerDropTarget = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const targetElement = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-tab-id]');
+    const targetTabId = targetElement?.dataset.tabId;
+    const draggedTab = pointerDragRef.current;
+    if (!draggedTab || !targetElement || !targetTabId || targetTabId === draggedTab.tabId) {
+      return null;
+    }
+
+    const bounds = targetElement.getBoundingClientRect();
+    return {
+      tabId: targetTabId,
+      placement: getTabDropPlacement(event.clientX, bounds.left, bounds.width),
+    } satisfies { tabId: string; placement: TabDropPlacement };
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>, tabId: string) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointerDragRef.current = {
+      pointerId: event.pointerId,
+      tabId,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+    };
     setDropTarget(null);
   };
 
-  const handleDragOver = (event: React.DragEvent<HTMLDivElement>, targetTabId: string) => {
-    if (!draggedTabId || draggedTabId === targetTabId) {
-      setDropTarget(null);
-      return;
+  const handlePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const pointerDrag = pointerDragRef.current;
+    if (!pointerDrag || pointerDrag.pointerId !== event.pointerId) return;
+    if (!pointerDrag.dragging) {
+      if (!hasExceededTabDragThreshold(
+        pointerDrag.startX,
+        pointerDrag.startY,
+        event.clientX,
+        event.clientY,
+      )) return;
+      pointerDrag.dragging = true;
     }
 
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const placement = getTabDropPlacement(event.clientX, bounds.left, bounds.width);
-    setDropTarget((current) => (
-      current?.tabId === targetTabId && current.placement === placement
-        ? current
-        : { tabId: targetTabId, placement }
-    ));
+    setDropTarget(getPointerDropTarget(event));
   };
 
-  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>, targetTabId: string) => {
-    const nextTarget = event.relatedTarget;
-    if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return;
-    setDropTarget((current) => current?.tabId === targetTabId ? null : current);
-  };
-
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>, targetTabId: string) => {
-    if (!draggedTabId || draggedTabId === targetTabId) {
-      clearDragState();
-      return;
+  const handlePointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const pointerDrag = pointerDragRef.current;
+    if (!pointerDrag || pointerDrag.pointerId !== event.pointerId) return;
+    const target = pointerDrag.dragging ? getPointerDropTarget(event) : null;
+    pointerDragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
     }
-
+    if (!pointerDrag.dragging) return;
     event.preventDefault();
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const placement = getTabDropPlacement(event.clientX, bounds.left, bounds.width);
-    reorderTab(draggedTabId, targetTabId, placement);
-    clearDragState();
+    if (target) reorderTab(pointerDrag.tabId, target.tabId, target.placement);
+    setDropTarget(null);
+  };
+
+  const handlePointerCancel = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (pointerDragRef.current?.pointerId !== event.pointerId) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    clearPointerDrag();
   };
 
   const handleRename = async (newName: string) => {
@@ -205,10 +238,8 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
           return (
             <div
               key={tab.id}
+              data-tab-id={tab.id}
               onContextMenu={(e) => handleContextMenu(e, tab.id)}
-              onDragOver={(event) => handleDragOver(event, tab.id)}
-              onDragLeave={(event) => handleDragLeave(event, tab.id)}
-              onDrop={(event) => handleDrop(event, tab.id)}
               className={`group relative flex items-center h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-gray-200 dark:border-[#2d2d2d] text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-brand after:transition-all after:duration-200 ${
                 isActive
                   ? 'bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-gray-100 after:opacity-100 after:scale-x-100'
@@ -229,9 +260,11 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                 tabIndex={isActive ? 0 : -1}
                 title={fileTab?.isMissing ? `文件已删除：${fileTab.path || fileTab.name}` : (fileTab?.path || tab.name)}
                 activationMode="pointerup"
-                draggable
-                onDragStart={(event) => handleDragStart(event, tab.id)}
-                onDragEnd={clearDragState}
+                onPointerDown={(event) => handlePointerDown(event, tab.id)}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerCancel}
+                onLostPointerCapture={handlePointerCancel}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(event) => {
                   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
