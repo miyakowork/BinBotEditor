@@ -20,6 +20,7 @@ test('common tools page switches between redesigned time and cURL workspaces', (
   assert.match(pageSource, /convertTime/);
   assert.match(pageSource, /parseCurlCommand/);
   assert.match(pageSource, /useDeferredValue\(tab\.state\.curlInput\)/);
+  assert.match(pageSource, /<TranslationTool tab=\{tab\} update=\{update\}/);
 });
 
 test('tool selection uses the same compact horizontal mode as editor toolbars', () => {
@@ -30,6 +31,7 @@ test('tool selection uses the same compact horizontal mode as editor toolbars', 
   assert.doesNotMatch(toolbarSource, /label: '时间戳转换'/);
   assert.doesNotMatch(toolbarSource, /label: '时间格式化'/);
   assert.match(toolbarSource, /aria-pressed=\{activeTool === id\}/);
+  assert.match(toolbarSource, /id: 'translation'/);
   assert.match(toolbarSource, /FocusSafeButton/);
   assert.doesNotMatch(toolbarSource, /<button\b/);
 });

@@ -21,6 +21,7 @@ import { useEditorStore } from '../store/editorStore';
 import { copyText } from '../utils/copyText';
 import FocusSafeButton from './ui/FocusSafeButton';
 import CommonToolsToolbar, { COMMON_TOOLS } from './CommonToolsToolbar';
+import TranslationTool from './TranslationTool';
 
 interface CommonToolsPageProps {
   tab: ToolTab;
@@ -428,6 +429,10 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
                 </div>
               )}
             </div>
+          )}
+
+          {tab.state.activeTool === 'translation' && (
+            <TranslationTool tab={tab} update={update} />
           )}
         </div>
       </main>

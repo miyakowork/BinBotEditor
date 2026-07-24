@@ -15,12 +15,16 @@ export interface FileTab extends BaseTab {
   cursorCol: number;    // 光标列号
 }
 
-export type ToolKind = 'time' | 'curl';
+export type ToolKind = 'time' | 'curl' | 'translation';
 
 export interface ToolTabState {
   activeTool: ToolKind;
   timeInput: string;
   curlInput: string;
+  translationInput: string;
+  translationOutput: string;
+  translationSourceLanguage: string;
+  translationTargetLanguage: string;
 }
 
 export interface ToolTab extends BaseTab {

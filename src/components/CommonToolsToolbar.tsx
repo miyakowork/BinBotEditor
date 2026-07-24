@@ -1,4 +1,4 @@
-import { Clock3, ShieldCheck, TerminalSquare } from 'lucide-react';
+import { Clock3, Languages, ShieldCheck, TerminalSquare } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ToolKind } from '../types';
 import FocusSafeButton from './ui/FocusSafeButton';
@@ -16,6 +16,7 @@ export const COMMON_TOOLS: Array<{
 }> = [
   { id: 'time', label: '时间工具', description: '时间戳转换与格式化', icon: Clock3 },
   { id: 'curl', label: 'cURL 解析', description: '只解析，不发送请求', icon: TerminalSquare },
+  { id: 'translation', label: '翻译', description: 'Apple 设备端翻译', icon: Languages },
 ];
 
 function CommonToolsToolbar({ activeTool, onToolChange }: CommonToolsToolbarProps) {

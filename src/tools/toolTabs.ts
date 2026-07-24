@@ -7,6 +7,10 @@ function createToolTabState(): ToolTabState {
     activeTool: 'time',
     timeInput: '',
     curlInput: '',
+    translationInput: '',
+    translationOutput: '',
+    translationSourceLanguage: '',
+    translationTargetLanguage: 'en',
   };
 }
 

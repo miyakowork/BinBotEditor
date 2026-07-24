@@ -2,6 +2,7 @@ mod ai;
 mod commands;
 mod format_kotlin;
 mod system_open;
+mod translation;
 
 use std::collections::HashMap;
 use system_open::PendingOpenFiles;
@@ -123,6 +124,11 @@ pub fn run() {
                     .center()
                     .build()?;
 
+            #[cfg(target_os = "macos")]
+            if let Ok(native_window) = main_window.ns_window() {
+                translation::attach_to_window(native_window);
+            }
+
             // Listen for the frontend "app-ready" signal to close the splash
             // and reveal the main window only after React has fully rendered.
             // Use `listen_any` so the event is caught regardless of its target.
@@ -179,6 +185,9 @@ pub fn run() {
             ai::secrets::ai_provider_validate,
             ai::secrets::ai_complete,
             system_open::take_pending_open_files,
+            translation::translation_capability,
+            translation::translation_languages,
+            translation::translation_translate,
             apply_shortcuts,
         ])
         .build(tauri::generate_context!())

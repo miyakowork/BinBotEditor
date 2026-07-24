@@ -39,6 +39,10 @@ test('each tool tab receives independent blank in-memory state', () => {
     activeTool: 'time',
     timeInput: '',
     curlInput: '',
+    translationInput: '',
+    translationOutput: '',
+    translationSourceLanguage: '',
+    translationTargetLanguage: 'en',
   });
 });
 
