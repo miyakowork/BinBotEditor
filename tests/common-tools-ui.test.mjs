@@ -47,6 +47,15 @@ test('time workspace shares one input and exposes all common representations', (
   assert.doesNotMatch(pageSource, /tab\.state\.dateTimeInput/);
 });
 
+test('time workspace exposes local calendar boundary shortcuts', () => {
+  assert.match(pageSource, /getTimeShortcutValue/);
+  assert.match(pageSource, /快捷时间/);
+  for (const label of ['今天开始', '今天结束', '昨天开始', '昨天结束', '本周开始', '本周结束', '本月开始', '本月结束']) {
+    assert.match(pageSource, new RegExp(label));
+  }
+  assert.match(pageSource, /按设备本地时间，周一为每周开始/);
+});
+
 test('cURL workspace uses a full-width command deck with segmented structured output', () => {
   assert.match(pageSource, /aria-label="cURL 解析结果分区"/);
   assert.match(pageSource, /curlSection/);

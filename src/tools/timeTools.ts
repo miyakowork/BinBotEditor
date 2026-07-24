@@ -3,6 +3,15 @@ export type ToolResult<T> =
   | { ok: false; error: string };
 
 export type DateTimePreset = 'local-date-time' | 'iso' | 'date' | 'time';
+export type TimeShortcut =
+  | 'today-start'
+  | 'today-end'
+  | 'yesterday-start'
+  | 'yesterday-end'
+  | 'week-start'
+  | 'week-end'
+  | 'month-start'
+  | 'month-end';
 
 export interface ParsedTimestamp {
   unit: 'seconds' | 'milliseconds';
@@ -48,6 +57,43 @@ function validDate(milliseconds: number): Date | null {
   if (!Number.isFinite(milliseconds)) return null;
   const date = new Date(milliseconds);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function getTimeShortcutValue(shortcut: TimeShortcut, now = new Date()): string {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const day = now.getDate();
+  const mondayOffset = (now.getDay() + 6) % 7;
+  let date: Date;
+
+  switch (shortcut) {
+    case 'today-start':
+      date = new Date(year, month, day, 0, 0, 0, 0);
+      break;
+    case 'today-end':
+      date = new Date(year, month, day, 23, 59, 59, 999);
+      break;
+    case 'yesterday-start':
+      date = new Date(year, month, day - 1, 0, 0, 0, 0);
+      break;
+    case 'yesterday-end':
+      date = new Date(year, month, day - 1, 23, 59, 59, 999);
+      break;
+    case 'week-start':
+      date = new Date(year, month, day - mondayOffset, 0, 0, 0, 0);
+      break;
+    case 'week-end':
+      date = new Date(year, month, day - mondayOffset + 6, 23, 59, 59, 999);
+      break;
+    case 'month-start':
+      date = new Date(year, month, 1, 0, 0, 0, 0);
+      break;
+    case 'month-end':
+      date = new Date(year, month + 1, 0, 23, 59, 59, 999);
+      break;
+  }
+
+  return formatLocalParts(date).dateTime;
 }
 
 export function parseTimestamp(input: string): ToolResult<ParsedTimestamp> {

@@ -11,7 +11,8 @@ import {
   TerminalSquare,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { convertTime } from '../tools/timeTools';
+import { convertTime, getTimeShortcutValue } from '../tools/timeTools';
+import type { TimeShortcut } from '../tools/timeTools';
 import { parseCurlCommand } from '../tools/curlParser';
 import { prepareJsonPresentation } from '../tools/jsonPresentation';
 import type { JsonPresentation, JsonTokenKind } from '../tools/jsonPresentation';
@@ -39,6 +40,17 @@ const CURL_SECTIONS: Array<{ id: CurlSection; label: string; title: string }> = 
   { id: 'query', label: 'Query', title: '查询参数' },
   { id: 'headers', label: 'Headers', title: '请求头' },
   { id: 'body', label: 'Body', title: '请求体' },
+];
+
+const TIME_SHORTCUTS: Array<{ id: TimeShortcut; label: string }> = [
+  { id: 'today-start', label: '今天开始' },
+  { id: 'today-end', label: '今天结束' },
+  { id: 'yesterday-start', label: '昨天开始' },
+  { id: 'yesterday-end', label: '昨天结束' },
+  { id: 'week-start', label: '本周开始' },
+  { id: 'week-end', label: '本周结束' },
+  { id: 'month-start', label: '本月开始' },
+  { id: 'month-end', label: '本月结束' },
 ];
 
 const JSON_TOKEN_CLASSES: Record<JsonTokenKind, string> = {
@@ -222,6 +234,24 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
                     >
                       <Eraser className="h-4 w-4" />
                     </FocusSafeButton>
+                  </div>
+                  <div className="mt-4 border-t border-gray-100 pt-4 dark:border-white/[0.07]">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                      <span className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">快捷时间</span>
+                      <span className="text-[10px] text-gray-400 dark:text-gray-500">按设备本地时间，周一为每周开始</span>
+                    </div>
+                    <div role="group" aria-label="快捷时间" className="flex flex-wrap gap-2">
+                      {TIME_SHORTCUTS.map((shortcut) => (
+                        <FocusSafeButton
+                          key={shortcut.id}
+                          type="button"
+                          onClick={() => update({ timeInput: getTimeShortcutValue(shortcut.id) })}
+                          className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-[11px] font-medium text-gray-600 transition hover:border-brand/30 hover:bg-brand/5 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 dark:border-white/10 dark:bg-white/[0.03] dark:text-gray-300 dark:hover:border-violet-400/30 dark:hover:bg-brand/15 dark:hover:text-violet-200"
+                        >
+                          {shortcut.label}
+                        </FocusSafeButton>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </Surface>

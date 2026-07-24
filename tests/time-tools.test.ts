@@ -4,8 +4,10 @@ import test from 'node:test';
 import {
   convertTime,
   formatDateTime,
+  getTimeShortcutValue,
   parseTimestamp,
   type DateTimePreset,
+  type TimeShortcut,
 } from '../src/tools/timeTools.ts';
 
 test('converts one input into every common time representation', () => {
@@ -90,5 +92,23 @@ test('rejects ambiguous, impossible, blank, and out-of-range date-time input', (
     const result = formatDateTime(input, 'local-date-time');
     assert.equal(result.ok, false, input);
     if (!result.ok) assert.ok(result.error.length > 0);
+  }
+});
+
+test('builds local calendar shortcuts without relying on elapsed milliseconds', () => {
+  const now = new Date(2026, 6, 24, 15, 16, 17, 500);
+  const expected: Record<TimeShortcut, string> = {
+    'today-start': '2026-07-24 00:00:00',
+    'today-end': '2026-07-24 23:59:59',
+    'yesterday-start': '2026-07-23 00:00:00',
+    'yesterday-end': '2026-07-23 23:59:59',
+    'week-start': '2026-07-20 00:00:00',
+    'week-end': '2026-07-26 23:59:59',
+    'month-start': '2026-07-01 00:00:00',
+    'month-end': '2026-07-31 23:59:59',
+  };
+
+  for (const shortcut of Object.keys(expected) as TimeShortcut[]) {
+    assert.equal(getTimeShortcutValue(shortcut, now), expected[shortcut], shortcut);
   }
 });
