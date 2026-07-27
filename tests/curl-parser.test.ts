@@ -63,16 +63,28 @@ test('supports --url and equals forms while inferring POST from data', () => {
   assert.equal(result.value.body, 'first=one&second=two');
 });
 
-test('defaults to GET and reports unsupported options without blocking a valid request', () => {
+test('defaults to GET, imports common request switches, and reports unsupported options without blocking a valid request', () => {
   const result = parseCurlCommand('curl --compressed -L https://example.test/health');
   assert.equal(result.ok, true);
   if (!result.ok) return;
   assert.equal(result.value.method, 'GET');
   assert.equal(result.value.body, null);
-  assert.deepEqual(result.value.warnings, [
-    '暂未解析选项：--compressed',
-    '暂未解析选项：-L',
+  assert.equal(result.value.followRedirects, true);
+  assert.deepEqual(result.value.warnings, ['暂未解析选项：--compressed']);
+});
+
+test('imports cURL header shortcuts and skips unsupported form arguments without treating them as a URL', () => {
+  const result = parseCurlCommand(
+    "curl -A 'BinBot Client' -b 'session=abc' -e 'https://editor.test' -F 'file=@sample.txt' https://example.test/upload",
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.value.headers, [
+    { name: 'User-Agent', value: 'BinBot Client' },
+    { name: 'Cookie', value: 'session=abc' },
+    { name: 'Referer', value: 'https://editor.test' },
   ]);
+  assert.deepEqual(result.value.warnings, ['暂未解析选项：-F']);
 });
 
 test('accepts a curl executable path and preserves URL decoding', () => {

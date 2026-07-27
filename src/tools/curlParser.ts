@@ -7,6 +7,7 @@ export interface ParsedCurl {
   headers: Array<{ name: string; value: string }>;
   body: string | null;
   warnings: string[];
+  followRedirects?: boolean;
 }
 
 type QuoteState = 'bare' | 'single' | 'double';
@@ -108,12 +109,26 @@ const DATA_OPTIONS = new Set([
 ]);
 
 const UNSUPPORTED_VALUE_OPTIONS = new Set([
-  '-A', '--user-agent', '-b', '--cookie', '-e', '--referer', '-o', '--output',
+  '-o', '--output',
   '-u', '--user', '--cacert', '--cert', '--connect-timeout', '--key', '--max-time', '--proxy',
+  '-F', '--form', '--form-string',
 ]);
 
+const HEADER_VALUE_OPTIONS: Record<string, string> = {
+  '-A': 'User-Agent',
+  '--user-agent': 'User-Agent',
+  '-b': 'Cookie',
+  '--cookie': 'Cookie',
+  '-e': 'Referer',
+  '--referer': 'Referer',
+};
+
+function isHeaderValueOption(option: string): boolean {
+  return Object.prototype.hasOwnProperty.call(HEADER_VALUE_OPTIONS, option);
+}
+
 function executableIsCurl(token: string): boolean {
-  return token === 'curl' || /(?:^|[\\/])curl$/.test(token);
+  return token === 'curl' || token === 'curl.exe' || /(?:^|[\\/])curl(?:\.exe)?$/i.test(token);
 }
 
 function parseHeader(value: string): ToolResult<{ name: string; value: string }> {
@@ -137,6 +152,7 @@ export function parseCurlCommand(input: string): ToolResult<ParsedCurl> {
   const dataParts: string[] = [];
   const warnings: string[] = [];
   let optionsEnded = false;
+  let followRedirects: boolean | undefined;
 
   const requireNext = (index: number, option: string): ToolResult<string> => {
     const value = tokens[index + 1];
@@ -157,7 +173,7 @@ export function parseCurlCommand(input: string): ToolResult<ParsedCurl> {
     const option = equals > 0 ? token.slice(0, equals) : token;
     const inlineValue = equals > 0 ? token.slice(equals + 1) : null;
 
-    if (!optionsEnded && (option === '--url' || option === '-X' || option === '--request' || option === '-H' || option === '--header' || DATA_OPTIONS.has(option))) {
+    if (!optionsEnded && (option === '--url' || option === '-X' || option === '--request' || option === '-H' || option === '--header' || DATA_OPTIONS.has(option) || isHeaderValueOption(option))) {
       const required = inlineValue === null ? requireNext(index, option) : { ok: true as const, value: inlineValue };
       if (!required.ok) return required;
       if (inlineValue === null) index += 1;
@@ -174,9 +190,16 @@ export function parseCurlCommand(input: string): ToolResult<ParsedCurl> {
         const header = parseHeader(required.value);
         if (!header.ok) return header;
         headers.push(header.value);
+      } else if (isHeaderValueOption(option)) {
+        headers.push({ name: HEADER_VALUE_OPTIONS[option], value: required.value });
       } else {
         dataParts.push(required.value);
       }
+      continue;
+    }
+
+    if (!optionsEnded && (option === '-L' || option === '--location')) {
+      followRedirects = true;
       continue;
     }
 
@@ -219,6 +242,7 @@ export function parseCurlCommand(input: string): ToolResult<ParsedCurl> {
       headers,
       body: dataParts.length > 0 ? dataParts.join('&') : null,
       warnings,
+      ...(followRedirects === undefined ? {} : { followRedirects }),
     },
   };
 }

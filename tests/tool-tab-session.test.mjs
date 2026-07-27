@@ -23,12 +23,26 @@ test('editor session persists file tabs but excludes tool tabs and sensitive inp
   useEditorStore.getState().updateToolTabState(toolId, {
     activeTool: 'curl',
     curlInput: 'curl -H "Authorization: Bearer session-secret" https://example.test',
+    http: {
+      ...useEditorStore.getState().tabs.find((tab) => tab.id === toolId).state.http,
+      curlInput: 'curl -H "Cookie: request-session-secret" https://example.test',
+      draft: {
+        ...useEditorStore.getState().tabs.find((tab) => tab.id === toolId).state.http.draft,
+        headers: [{ id: 'request-secret', name: 'Authorization', value: 'Bearer request-session-secret', enabled: true }],
+      },
+    },
+    crypto: {
+      ...useEditorStore.getState().tabs.find((tab) => tab.id === toolId).state.crypto,
+      input: 'crypto-plaintext-secret',
+      password: 'crypto-password-secret',
+      output: 'crypto-ciphertext-secret',
+    },
   });
 
   saveSession(useEditorStore.getState());
   const raw = storage.get('editorSession');
   assert.equal(typeof raw, 'string');
-  assert.doesNotMatch(raw, /session-secret|curlInput|toolNumber|常用工具/);
+  assert.doesNotMatch(raw, /session-secret|request-session-secret|crypto-plaintext-secret|crypto-password-secret|crypto-ciphertext-secret|curlInput|toolNumber|常用工具/);
 
   const session = JSON.parse(raw);
   assert.equal(session.tabs.length, 1);

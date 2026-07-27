@@ -22,6 +22,8 @@ import { copyText } from '../utils/copyText';
 import FocusSafeButton from './ui/FocusSafeButton';
 import CommonToolsToolbar, { COMMON_TOOLS } from './CommonToolsToolbar';
 import TranslationTool from './TranslationTool';
+import HttpRequestTool from './HttpRequestTool';
+import CryptoTool from './CryptoTool';
 
 interface CommonToolsPageProps {
   tab: ToolTab;
@@ -165,6 +167,7 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
   };
 
   const pageLabel = COMMON_TOOLS.find((tool) => tool.id === tab.state.activeTool)?.label;
+  const isNetworkTool = tab.state.activeTool === 'translation' || tab.state.activeTool === 'http';
   const activeCurlSection = CURL_SECTIONS.find((section) => section.id === curlSection) ?? CURL_SECTIONS[0];
   const activeCurlPresentation = curlPresentations?.[curlSection];
 
@@ -178,7 +181,7 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
         <div className="mx-auto w-full max-w-6xl p-5 lg:p-7">
           <header className="mb-5 flex items-start justify-between gap-5">
             <div>
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-brand dark:text-violet-300">LOCAL WORKSPACE</p>
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-brand dark:text-violet-300">{isNetworkTool ? 'NETWORK WORKSPACE' : 'LOCAL WORKSPACE'}</p>
               <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{pageLabel}</h1>
               <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">当前结果跟随本工具 Tab，关闭后立即清除。</p>
             </div>
@@ -429,6 +432,14 @@ function CommonToolsPage({ tab }: CommonToolsPageProps) {
                 </div>
               )}
             </div>
+          )}
+
+          {tab.state.activeTool === 'http' && (
+            <HttpRequestTool tab={tab} update={update} />
+          )}
+
+          {tab.state.activeTool === 'crypto' && (
+            <CryptoTool tab={tab} update={update} />
           )}
 
           {tab.state.activeTool === 'translation' && (

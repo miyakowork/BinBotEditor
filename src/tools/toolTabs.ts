@@ -1,12 +1,60 @@
-import type { Tab, ToolTab, ToolTabState } from '../types.ts';
+import type { CryptoState, HttpKeyValue, Tab, ToolTab, ToolTabState } from '../types.ts';
 
 let nextToolId = 1;
+let nextHttpRowId = 1;
+
+export function createHttpKeyValue(name = '', value = '', enabled = true): HttpKeyValue {
+  return {
+    id: `http-row-${nextHttpRowId++}`,
+    name,
+    value,
+    enabled,
+  };
+}
+
+export function createHttpRequestState(): ToolTabState['http'] {
+  return {
+    draft: {
+      method: 'GET',
+      url: '',
+      query: [],
+      headers: [],
+      bodyKind: 'none',
+      body: '',
+      followRedirects: true,
+    },
+    curlInput: '',
+    importOpen: false,
+    status: 'idle',
+    requestId: 0,
+    error: '',
+    response: null,
+  };
+}
+
+export function createCryptoState(): CryptoState {
+  return {
+    workspace: 'encoding',
+    transformDirection: 'encode',
+    encoding: 'base64',
+    digestAlgorithm: 'SHA-256',
+    aesDirection: 'encrypt',
+    input: '',
+    password: '',
+    output: '',
+    status: 'idle',
+    requestId: 0,
+    error: '',
+  };
+}
 
 function createToolTabState(): ToolTabState {
   return {
     activeTool: 'time',
     timeInput: '',
     curlInput: '',
+    http: createHttpRequestState(),
+    crypto: createCryptoState(),
     translationInput: '',
     translationOutput: '',
     translationSourceLanguage: '',

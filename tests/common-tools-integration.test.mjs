@@ -52,12 +52,20 @@ test('active workspace selects the editor or common tools workspace and status b
 
 test('file and tool tabs are exposed as separate workspace groups', () => {
   assert.match(toolbarSource, /aria-label="标签工作区"/);
-  assert.match(toolbarSource, /setActiveWorkspace\('files'\)/);
-  assert.match(toolbarSource, /setActiveWorkspace\('tools'\)/);
+  assert.match(toolbarSource, /activateWorkspace\('files'\)/);
+  assert.match(toolbarSource, /activateWorkspace\('tools'\)/);
   assert.doesNotMatch(tabBarSource, /aria-label="标签工作区"/);
   assert.match(tabBarSource, /const workspaceTabs = activeWorkspace === 'files' \? fileTabs : toolTabs;/);
   assert.match(tabBarSource, /\{workspaceTabs\.map\(\(tab\) =>/);
   assert.match(tabBarSource, /onClick=\{activeWorkspace === 'files' \? onNewFile : onNewTool\}/);
+});
+
+test('the first tool-workspace activation creates an initial tool tab only once', () => {
+  assert.match(toolbarSource, /hasVisitedToolsWorkspace/);
+  assert.match(toolbarSource, /activeWorkspace === 'tools'/);
+  assert.match(toolbarSource, /!hasVisitedToolsWorkspace\.current && toolTabCount === 0/);
+  assert.match(toolbarSource, /onOpenTools\?\.\(\)/);
+  assert.match(toolbarSource, /hasVisitedToolsWorkspace\.current = true/);
 });
 
 test('tool-tab context menus omit file-system and rename actions', () => {

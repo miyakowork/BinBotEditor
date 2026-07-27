@@ -15,12 +15,77 @@ export interface FileTab extends BaseTab {
   cursorCol: number;    // 光标列号
 }
 
-export type ToolKind = 'time' | 'curl' | 'translation';
+export type ToolKind = 'time' | 'curl' | 'http' | 'crypto' | 'translation';
+
+export type CryptoWorkspace = 'encoding' | 'digest' | 'aes';
+export type CryptoTransformDirection = 'encode' | 'decode';
+export type CryptoEncoding = 'base64' | 'base64url' | 'hex' | 'url';
+export type CryptoDigestAlgorithm = 'SHA-256' | 'SHA-384' | 'SHA-512';
+export type CryptoAesDirection = 'encrypt' | 'decrypt';
+export type CryptoStatus = 'idle' | 'loading' | 'success' | 'error';
+
+export type HttpBodyKind = 'none' | 'json' | 'text' | 'form';
+export type HttpRequestStatus = 'idle' | 'loading' | 'success' | 'error';
+
+export interface HttpKeyValue {
+  id: string;
+  name: string;
+  value: string;
+  enabled: boolean;
+}
+
+export interface HttpRequestDraft {
+  method: string;
+  url: string;
+  query: HttpKeyValue[];
+  headers: HttpKeyValue[];
+  bodyKind: HttpBodyKind;
+  body: string;
+  followRedirects: boolean;
+}
+
+export interface HttpResponseData {
+  status: number;
+  url: string;
+  durationMs: number;
+  size: number;
+  truncated: boolean;
+  contentType: string | null;
+  bodyKind: 'text' | 'binary';
+  body: string | null;
+  headers: Array<{ name: string; value: string }>;
+}
+
+export interface HttpRequestState {
+  draft: HttpRequestDraft;
+  curlInput: string;
+  importOpen: boolean;
+  status: HttpRequestStatus;
+  requestId: number;
+  error: string;
+  response: HttpResponseData | null;
+}
+
+export interface CryptoState {
+  workspace: CryptoWorkspace;
+  transformDirection: CryptoTransformDirection;
+  encoding: CryptoEncoding;
+  digestAlgorithm: CryptoDigestAlgorithm;
+  aesDirection: CryptoAesDirection;
+  input: string;
+  password: string;
+  output: string;
+  status: CryptoStatus;
+  requestId: number;
+  error: string;
+}
 
 export interface ToolTabState {
   activeTool: ToolKind;
   timeInput: string;
   curlInput: string;
+  http: HttpRequestState;
+  crypto: CryptoState;
   translationInput: string;
   translationOutput: string;
   translationSourceLanguage: string;

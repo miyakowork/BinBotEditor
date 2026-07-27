@@ -1,4 +1,5 @@
 import { Sun, Moon, Settings, PanelLeft, FolderOpen, Search, Plus, Blocks, FileCode2 } from 'lucide-react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { toggleThemeAnimated } from '../utils/theme';
@@ -26,6 +27,23 @@ function Toolbar({ onOpenFolder, onOpenTools, onNewFile, onToggleSidebar }: Tool
   const fileTabCount = tabs.filter(isFileTab).length;
   const toolTabCount = tabs.length - fileTabCount;
   const hasDirtyFiles = tabs.some((tab) => isFileTab(tab) && tab.isDirty);
+  const hasVisitedToolsWorkspace = useRef(false);
+
+  useEffect(() => {
+    if (activeWorkspace === 'tools') hasVisitedToolsWorkspace.current = true;
+  }, [activeWorkspace]);
+
+  const activateWorkspace = useCallback((workspace: TabWorkspace) => {
+    if (workspace === 'tools') {
+      const shouldCreateFirstTool = !hasVisitedToolsWorkspace.current && toolTabCount === 0 && Boolean(onOpenTools);
+      hasVisitedToolsWorkspace.current = true;
+      if (shouldCreateFirstTool) {
+        onOpenTools?.();
+        return;
+      }
+    }
+    setActiveWorkspace(workspace);
+  }, [onOpenTools, setActiveWorkspace, toolTabCount]);
 
   const handleWorkspaceKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -38,7 +56,7 @@ function Toolbar({ onOpenFolder, onOpenTools, onNewFile, onToggleSidebar }: Tool
       : event.key === 'ArrowRight' || event.key === 'End'
         ? 'tools'
         : workspace;
-    setActiveWorkspace(nextWorkspace);
+    activateWorkspace(nextWorkspace);
     event.currentTarget
       .closest('[role="tablist"]')
       ?.querySelector<HTMLButtonElement>(`[data-workspace="${nextWorkspace}"]`)
@@ -119,7 +137,7 @@ function Toolbar({ onOpenFolder, onOpenTools, onNewFile, onToggleSidebar }: Tool
             aria-selected={activeWorkspace === 'files'}
             tabIndex={activeWorkspace === 'files' ? 0 : -1}
             title={`文件标签：${fileTabCount} 个${hasDirtyFiles ? '，包含未保存修改' : ''}`}
-            onClick={() => setActiveWorkspace('files')}
+            onClick={() => activateWorkspace('files')}
             onKeyDown={(event) => handleWorkspaceKeyDown(event, 'files')}
             className={`relative flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium transition-[color,background-color,box-shadow] duration-150 ${
               activeWorkspace === 'files'
@@ -145,7 +163,7 @@ function Toolbar({ onOpenFolder, onOpenTools, onNewFile, onToggleSidebar }: Tool
             aria-selected={activeWorkspace === 'tools'}
             tabIndex={activeWorkspace === 'tools' ? 0 : -1}
             title={`工具标签：${toolTabCount} 个`}
-            onClick={() => setActiveWorkspace('tools')}
+            onClick={() => activateWorkspace('tools')}
             onKeyDown={(event) => handleWorkspaceKeyDown(event, 'tools')}
             className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium transition-[color,background-color,box-shadow] duration-150 ${
               activeWorkspace === 'tools'
