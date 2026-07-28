@@ -125,11 +125,22 @@ const baseExtensions = [
 
 /** 根据设置构建字体相关主题。 */
 function buildSettingsTheme(fontSize: number, fontFamily: string, lineHeight: number) {
+  const fontRendering = {
+    fontFamily,
+    fontSize: `${fontSize}px`,
+    lineHeight: String(lineHeight),
+    fontVariantLigatures: 'none',
+    fontFeatureSettings: '"liga" 0, "calt" 0',
+    fontKerning: 'none',
+    fontSynthesis: 'none',
+  };
+
   return EditorView.theme({
-    '&': { height: '100%' },
-    '.cm-scroller': { overflow: 'auto', fontFamily },
-    '.cm-content': { paddingLeft: '4px', fontSize: `${fontSize}px`, lineHeight: String(lineHeight) },
-    '.cm-gutters': { fontSize: `${fontSize}px` },
+    '&': { height: '100%', ...fontRendering },
+    '.cm-scroller': { overflow: 'auto', ...fontRendering },
+    '.cm-content': { paddingLeft: '4px', ...fontRendering },
+    '.cm-line': { fontFamily },
+    '.cm-gutters': { ...fontRendering },
     '.cm-lineNumbers .cm-gutterElement': { paddingRight: '12px' },
   });
 }
@@ -202,8 +213,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   // external updates back into the store.
   const mountedTabId = useRef<string | null>(null);
 
-  // Drives the fade-in transition when switching documents.
-  const [isTransitioning, setIsTransitioning] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isFormatting, setIsFormatting] = useState(false);
   const [isGeneratingFilename, setIsGeneratingFilename] = useState(false);
@@ -262,9 +271,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
     if (viewRef.current && mountedTabId.current === activeTab.id) {
       return;
     }
-
-    // Fade out before swapping the document, then fade back in.
-    setIsTransitioning(true);
 
     // Destroy previous view before creating a new one.
     if (viewRef.current) {
@@ -329,10 +335,17 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
     // focus-policy: coordinator-fallback-registration preserves an external focus owner.
     if (!focusShouldStayOutsideEditor) view.focus();
 
-    // Fade the new document in on the next frame.
-    const raf = requestAnimationFrame(() => setIsTransitioning(false));
+    // Custom fonts may finish loading after CodeMirror's first geometry pass.
+    // Measure again once the selected face is ready so glyphs and cursor/line
+    // coordinates always use the same font metrics.
+    void document.fonts
+      .load(`${s.fontSize}px ${s.fontFamily}`)
+      .catch(() => [])
+      .then(() => {
+        if (viewRef.current === view) view.requestMeasure();
+      });
+
     return () => {
-      cancelAnimationFrame(raf);
       unregisterEditorFallback();
     };
 
@@ -398,9 +411,16 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   // React to font size / family / line height changes.
   useEffect(() => {
     if (!viewRef.current) return;
-    viewRef.current.dispatch({
+    const view = viewRef.current;
+    view.dispatch({
       effects: settingsThemeComp.current.reconfigure(buildSettingsTheme(fontSize, fontFamily, editorLineHeight)),
     });
+    void document.fonts
+      .load(`${fontSize}px ${fontFamily}`)
+      .catch(() => [])
+      .then(() => {
+        if (viewRef.current === view) view.requestMeasure();
+      });
   }, [fontSize, fontFamily, editorLineHeight]);
 
   // React to tab size changes.
@@ -900,9 +920,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
         ref={hostRef}
         onPointerDownCapture={handleEditorPointerDownCapture}
         onContextMenu={handleContextMenu}
-        className={`flex-1 min-h-0 overflow-hidden bg-white dark:bg-[#1e1e1e] text-sm transition-opacity duration-150 ${
-          isTransitioning ? 'opacity-0' : 'opacity-100'
-        }`}
+        className="flex-1 min-h-0 overflow-hidden bg-white dark:bg-[#1e1e1e]"
       />
       {contextMenu && (
         <ContextMenu
