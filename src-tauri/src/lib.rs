@@ -133,6 +133,7 @@ pub fn run() {
                 splash_ready.close().ok();
                 win_ready.show().ok();
                 win_ready.set_focus().ok();
+                win_ready.emit("main-window-shown", ()).ok();
             });
 
             // Safety net: make sure the window is shown even if the
@@ -146,6 +147,7 @@ pub fn run() {
                     splash_fallback.close().ok();
                     win_fallback.show().ok();
                     win_fallback.set_focus().ok();
+                    win_fallback.emit("main-window-shown", ()).ok();
                 }
             });
 

@@ -49,6 +49,20 @@ test('main window restores a valid saved position and otherwise starts centered'
   assert.ok(readyIndex > builderEndIndex, 'main window placement must finish before it can be shown');
 });
 
+test('both startup reveal paths notify the editor after the native window is visible', () => {
+  const source = readFileSync(resolve(repoRoot, 'src-tauri/src/lib.rs'), 'utf8');
+  const notifications = source.match(/emit\("main-window-shown", \(\)\)/g) ?? [];
+  const readyReveal = source.slice(
+    source.indexOf('app.listen_any("app-ready"'),
+    source.indexOf('// Safety net:'),
+  );
+  const fallbackReveal = source.slice(source.indexOf('let win_fallback ='));
+
+  assert.equal(notifications.length, 2);
+  assert.ok(readyReveal.indexOf('.show()') < readyReveal.indexOf('emit("main-window-shown"'));
+  assert.ok(fallbackReveal.indexOf('.show()') < fallbackReveal.indexOf('emit("main-window-shown"'));
+});
+
 function numericDefault(source, key) {
   const match = source.match(new RegExp(`\\b${key}:\\s*(\\d+),`));
   return match ? Number(match[1]) : undefined;

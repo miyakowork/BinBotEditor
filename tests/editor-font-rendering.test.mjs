@@ -7,20 +7,31 @@ const editorSource = readFileSync(
   'utf8',
 );
 
-test('CodeMirror uses one explicit set of font metrics for content and gutters', () => {
-  assert.match(editorSource, /const fontRendering = \{/);
-  assert.match(editorSource, /fontVariantLigatures: 'none'/);
-  assert.match(editorSource, /fontFeatureSettings: '"liga" 0, "calt" 0'/);
-  assert.match(editorSource, /fontKerning: 'none'/);
-  assert.match(editorSource, /fontSynthesis: 'none'/);
-  assert.match(editorSource, /'\.cm-content': \{ paddingLeft: '4px', \.\.\.fontRendering \}/);
-  assert.match(editorSource, /'\.cm-gutters': \{ \.\.\.fontRendering \}/);
+test('CodeMirror inherits one set of geometry metrics from its scroller', () => {
+  assert.match(
+    editorSource,
+    /'\.cm-scroller': \{\s*overflow: 'auto',\s*fontFamily,\s*fontSize: `\$\{fontSize\}px`,\s*lineHeight: String\(lineHeight\),\s*\}/,
+  );
+  assert.match(editorSource, /'\.cm-content': \{ paddingLeft: '4px' \}/);
+  assert.doesNotMatch(editorSource, /'\.cm-gutters': \{/);
+  assert.doesNotMatch(editorSource, /const fontRendering = \{/);
 });
 
-test('the editor remeasures after a custom font finishes loading', () => {
-  const fontLoads = editorSource.match(/document\.fonts\s*\.load\(/g) ?? [];
-  assert.equal(fontLoads.length, 2);
-  assert.match(editorSource, /if \(viewRef\.current === view\) view\.requestMeasure\(\);/);
+test('the editor rebuilds geometry after the native main window becomes visible', () => {
+  assert.match(editorSource, /listen\('main-window-shown', refreshVisibleGeometry\)/);
+  assert.match(
+    editorSource,
+    /scheduleFrame\(\(\) => \{\s*scheduleFrame\(\(\) => \{/,
+  );
+  assert.match(
+    editorSource,
+    /settingsThemeComp\.current\.reconfigure\(\s*buildSettingsTheme\(/,
+  );
+});
+
+test('font loading does not trigger a partial manual measurement before reveal', () => {
+  assert.doesNotMatch(editorSource, /document\.fonts\s*\.load\(/);
+  assert.doesNotMatch(editorSource, /\.requestMeasure\(\)/);
 });
 
 test('the editor text surface is not composited through an opacity transition', () => {

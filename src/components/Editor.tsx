@@ -34,6 +34,7 @@ import {
 } from '@codemirror/autocomplete';
 import { lintKeymap } from '@codemirror/lint';
 import { oneDark } from '@codemirror/theme-one-dark';
+import { listen } from '@tauri-apps/api/event';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { useAiCatalogStore } from '../ai/catalogStore';
@@ -125,22 +126,15 @@ const baseExtensions = [
 
 /** 根据设置构建字体相关主题。 */
 function buildSettingsTheme(fontSize: number, fontFamily: string, lineHeight: number) {
-  const fontRendering = {
-    fontFamily,
-    fontSize: `${fontSize}px`,
-    lineHeight: String(lineHeight),
-    fontVariantLigatures: 'none',
-    fontFeatureSettings: '"liga" 0, "calt" 0',
-    fontKerning: 'none',
-    fontSynthesis: 'none',
-  };
-
   return EditorView.theme({
-    '&': { height: '100%', ...fontRendering },
-    '.cm-scroller': { overflow: 'auto', ...fontRendering },
-    '.cm-content': { paddingLeft: '4px', ...fontRendering },
-    '.cm-line': { fontFamily },
-    '.cm-gutters': { ...fontRendering },
+    '&': { height: '100%' },
+    '.cm-scroller': {
+      overflow: 'auto',
+      fontFamily,
+      fontSize: `${fontSize}px`,
+      lineHeight: String(lineHeight),
+    },
+    '.cm-content': { paddingLeft: '4px' },
     '.cm-lineNumbers .cm-gutterElement': { paddingRight: '12px' },
   });
 }
@@ -335,16 +329,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
     // focus-policy: coordinator-fallback-registration preserves an external focus owner.
     if (!focusShouldStayOutsideEditor) view.focus();
 
-    // Custom fonts may finish loading after CodeMirror's first geometry pass.
-    // Measure again once the selected face is ready so glyphs and cursor/line
-    // coordinates always use the same font metrics.
-    void document.fonts
-      .load(`${s.fontSize}px ${s.fontFamily}`)
-      .catch(() => [])
-      .then(() => {
-        if (viewRef.current === view) view.requestMeasure();
-      });
-
     return () => {
       unregisterEditorFallback();
     };
@@ -411,17 +395,69 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   // React to font size / family / line height changes.
   useEffect(() => {
     if (!viewRef.current) return;
-    const view = viewRef.current;
-    view.dispatch({
+    viewRef.current.dispatch({
       effects: settingsThemeComp.current.reconfigure(buildSettingsTheme(fontSize, fontFamily, editorLineHeight)),
     });
-    void document.fonts
-      .load(`${fontSize}px ${fontFamily}`)
-      .catch(() => [])
-      .then(() => {
-        if (viewRef.current === view) view.requestMeasure();
-      });
   }, [fontSize, fontFamily, editorLineHeight]);
+
+  // CodeMirror may build its initial height map while Tauri's main window is
+  // still hidden behind the splash screen. Once the native window is visible,
+  // wait for two visible paint frames and replace the settings theme. A new
+  // theme extension makes CodeMirror invalidate font metrics and rebuild the
+  // content/gutter geometry from the pixels that are actually on screen.
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    const pendingFrames = new Set<number>();
+
+    const scheduleFrame = (callback: () => void) => {
+      const frame = requestAnimationFrame(() => {
+        pendingFrames.delete(frame);
+        callback();
+      });
+      pendingFrames.add(frame);
+    };
+
+    const refreshVisibleGeometry = () => {
+      scheduleFrame(() => {
+        scheduleFrame(() => {
+          if (disposed || !viewRef.current) return;
+          const settings = useSettingsStore.getState().settings;
+          viewRef.current.dispatch({
+            effects: settingsThemeComp.current.reconfigure(
+              buildSettingsTheme(
+                settings.fontSize,
+                settings.fontFamily,
+                settings.editorLineHeight,
+              ),
+            ),
+          });
+        });
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refreshVisibleGeometry();
+    };
+
+    void listen('main-window-shown', refreshVisibleGeometry)
+      .then((stopListening) => {
+        if (disposed) stopListening();
+        else unlisten = stopListening;
+      })
+      .catch(() => {
+        // Browser-only previews do not expose Tauri's event bridge.
+      });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      pendingFrames.forEach((frame) => cancelAnimationFrame(frame));
+      pendingFrames.clear();
+    };
+  }, []);
 
   // React to tab size changes.
   useEffect(() => {
