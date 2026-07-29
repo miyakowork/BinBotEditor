@@ -6,6 +6,10 @@ const editorSource = readFileSync(
   new URL('../src/components/Editor.tsx', import.meta.url),
   'utf8',
 );
+const appSource = readFileSync(
+  new URL('../src/App.tsx', import.meta.url),
+  'utf8',
+);
 
 test('CodeMirror inherits one set of geometry metrics from its scroller', () => {
   assert.match(
@@ -42,4 +46,15 @@ test('the editor text surface is not composited through an opacity transition', 
 
   assert.ok(hostIndex >= 0);
   assert.doesNotMatch(host, /transition-opacity|opacity-0|opacity-100/);
+});
+
+test('the CodeMirror workspace has no transformed entrance-animation ancestor', () => {
+  assert.match(
+    appSource,
+    /className=\{`flex-1 min-h-0 flex flex-col \$\{\s*activeWorkspace === 'files' && activeFileTab \? '' : 'animate-fade-in'\s*\}`\}/,
+  );
+  assert.doesNotMatch(
+    appSource,
+    /className="flex-1 min-h-0 flex flex-col animate-fade-in"/,
+  );
 });

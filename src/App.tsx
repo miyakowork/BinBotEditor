@@ -885,7 +885,9 @@ function App() {
             key={activeWorkspace === 'tools'
               ? activeToolTab?.id ?? 'empty-tools'
               : tabs.length > 0 ? 'editor' : 'welcome'}
-            className="flex-1 min-h-0 flex flex-col animate-fade-in"
+            className={`flex-1 min-h-0 flex flex-col ${
+              activeWorkspace === 'files' && activeFileTab ? '' : 'animate-fade-in'
+            }`}
           >
             {activeWorkspace === 'tools' ? (
               activeToolTab
