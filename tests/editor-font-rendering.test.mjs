@@ -17,19 +17,21 @@ test('CodeMirror inherits one set of geometry metrics from its scroller', () => 
   assert.doesNotMatch(editorSource, /const fontRendering = \{/);
 });
 
-test('the editor rebuilds geometry after the native main window becomes visible', () => {
-  assert.match(editorSource, /listen\('main-window-shown', refreshVisibleGeometry\)/);
+test('the editor is constructed only after the native main window becomes visible', () => {
+  assert.match(editorSource, /const \[mainWindowShown, setMainWindowShown\] = useState\(false\)/);
+  assert.match(editorSource, /listen\('main-window-shown', markMainWindowShown\)/);
+  assert.match(editorSource, /await getCurrentWindow\(\)\.isVisible\(\)/);
   assert.match(
     editorSource,
-    /scheduleFrame\(\(\) => \{\s*scheduleFrame\(\(\) => \{/,
+    /if \(!mainWindowShown\) \{[\s\S]*?return;[\s\S]*?new EditorView\(/,
   );
   assert.match(
     editorSource,
-    /settingsThemeComp\.current\.reconfigure\(\s*buildSettingsTheme\(/,
+    /}\s*, \[activeTabId, mainWindowShown\]\);/,
   );
 });
 
-test('font loading does not trigger a partial manual measurement before reveal', () => {
+test('font loading does not trigger a partial manual measurement', () => {
   assert.doesNotMatch(editorSource, /document\.fonts\s*\.load\(/);
   assert.doesNotMatch(editorSource, /\.requestMeasure\(\)/);
 });

@@ -35,6 +35,7 @@ import {
 import { lintKeymap } from '@codemirror/lint';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { useAiCatalogStore } from '../ai/catalogStore';
@@ -231,6 +232,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const jsonStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const formatStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const formatActionRef = useRef<(wholeDocument?: boolean) => void>(() => undefined);
+  const [mainWindowShown, setMainWindowShown] = useState(false);
 
   const handleEditorPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -239,8 +241,79 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
     if (view && !view.hasFocus) view.focus();
   };
 
+  // Never construct CodeMirror while Tauri's native window is hidden behind
+  // the splash screen. WKWebView versions differ in whether ResizeObserver and
+  // IntersectionObserver recover a height map first measured inside a hidden
+  // NSWindow, so post-reveal remeasurement is not a reliable repair.
+  useEffect(() => {
+    let disposed = false;
+    let markedShown = false;
+    let frame: number | null = null;
+    let visibilityTimer: ReturnType<typeof setTimeout> | null = null;
+    let unlisten: (() => void) | undefined;
+
+    const markMainWindowShown = () => {
+      if (disposed || markedShown) return;
+      markedShown = true;
+      if (visibilityTimer) clearTimeout(visibilityTimer);
+      // A frame scheduled from the native reveal event runs only once the
+      // WebView can actually paint. React then creates EditorView after that
+      // visible frame, with final host and font geometry.
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        if (!disposed) setMainWindowShown(true);
+      });
+    };
+
+    if (!('__TAURI_INTERNALS__' in window)) {
+      markMainWindowShown();
+      return () => {
+        disposed = true;
+        if (frame !== null) cancelAnimationFrame(frame);
+      };
+    }
+
+    const pollNativeVisibility = async () => {
+      if (disposed || markedShown) return;
+      try {
+        if (await getCurrentWindow().isVisible()) {
+          markMainWindowShown();
+          return;
+        }
+      } catch {
+        // Keep polling: the event listener remains the primary reveal signal.
+      }
+      if (!disposed && !markedShown) {
+        visibilityTimer = setTimeout(() => {
+          void pollNativeVisibility();
+        }, 250);
+      }
+    };
+
+    void listen('main-window-shown', markMainWindowShown)
+      .then((stopListening) => {
+        if (disposed) stopListening();
+        else unlisten = stopListening;
+      })
+      .catch(() => {
+        // Visibility polling below also covers a missed native event.
+      });
+    void pollNativeVisibility();
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+      if (frame !== null) cancelAnimationFrame(frame);
+      if (visibilityTimer) clearTimeout(visibilityTimer);
+    };
+  }, []);
+
   // Create / recreate the editor when the active tab changes.
   useEffect(() => {
+    if (!mainWindowShown) {
+      return;
+    }
+
     formatRequestId.current += 1;
     filenameRequestId.current += 1;
     setIsFormatting(false);
@@ -334,7 +407,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
     };
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTabId]);
+  }, [activeTabId, mainWindowShown]);
 
   // 搜索结果点击后跳转到指定行
   useEffect(() => {
@@ -399,65 +472,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
       effects: settingsThemeComp.current.reconfigure(buildSettingsTheme(fontSize, fontFamily, editorLineHeight)),
     });
   }, [fontSize, fontFamily, editorLineHeight]);
-
-  // CodeMirror may build its initial height map while Tauri's main window is
-  // still hidden behind the splash screen. Once the native window is visible,
-  // wait for two visible paint frames and replace the settings theme. A new
-  // theme extension makes CodeMirror invalidate font metrics and rebuild the
-  // content/gutter geometry from the pixels that are actually on screen.
-  useEffect(() => {
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    const pendingFrames = new Set<number>();
-
-    const scheduleFrame = (callback: () => void) => {
-      const frame = requestAnimationFrame(() => {
-        pendingFrames.delete(frame);
-        callback();
-      });
-      pendingFrames.add(frame);
-    };
-
-    const refreshVisibleGeometry = () => {
-      scheduleFrame(() => {
-        scheduleFrame(() => {
-          if (disposed || !viewRef.current) return;
-          const settings = useSettingsStore.getState().settings;
-          viewRef.current.dispatch({
-            effects: settingsThemeComp.current.reconfigure(
-              buildSettingsTheme(
-                settings.fontSize,
-                settings.fontFamily,
-                settings.editorLineHeight,
-              ),
-            ),
-          });
-        });
-      });
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') refreshVisibleGeometry();
-    };
-
-    void listen('main-window-shown', refreshVisibleGeometry)
-      .then((stopListening) => {
-        if (disposed) stopListening();
-        else unlisten = stopListening;
-      })
-      .catch(() => {
-        // Browser-only previews do not expose Tauri's event bridge.
-      });
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      disposed = true;
-      unlisten?.();
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      pendingFrames.forEach((frame) => cancelAnimationFrame(frame));
-      pendingFrames.clear();
-    };
-  }, []);
 
   // React to tab size changes.
   useEffect(() => {

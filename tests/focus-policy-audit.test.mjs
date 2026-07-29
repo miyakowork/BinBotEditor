@@ -131,7 +131,7 @@ test('direct EditorView focusing stays on named approved focus-policy paths', ()
   };
   const approvedScopes = [
     scope('handleEditorPointerDownCapture', 'const handleEditorPointerDownCapture =', '\n  };', 'editor-pointer-capture'),
-    scope('active-tab editor lifecycle effect', '// Create / recreate the editor', '}, [activeTabId]);', 'coordinator-fallback-registration'),
+    scope('active-tab editor lifecycle effect', '// Create / recreate the editor', '}, [activeTabId, mainWindowShown]);', 'coordinator-fallback-registration'),
     scope('pending line-jump effect', '// 搜索结果点击后跳转到指定行', '}, [pendingGoToLine, setPendingGoToLine]);', 'explicit-line-jump'),
     scope('replaceWholeDocument', 'const replaceWholeDocument =', '\n  };', 'transform-cursor-restoration'),
     scope('handleCompactCopy', 'const handleCompactCopy =', '\n  };', 'transform-cursor-restoration'),
