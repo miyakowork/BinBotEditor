@@ -1,7 +1,7 @@
 {
   "name": "binbot-editor",
   "productName": "BinBot Editor",
-  "version": "0.10.5",
+  "version": "0.10.6",
   "description": "A modern code editor with syntax highlighting and multi-tab support",
   "author": "Binbot",
   "license": "MIT",

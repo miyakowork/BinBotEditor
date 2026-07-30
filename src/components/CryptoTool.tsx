@@ -254,7 +254,7 @@ function CryptoTool({ tab, update }: CryptoToolProps) {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-semibold text-gray-600 dark:text-gray-300">{inputLabel}</span>
+              <span className="mb-1.5 flex h-7 items-center text-xs font-semibold text-gray-600 dark:text-gray-300">{inputLabel}</span>
               <textarea
                 aria-label={inputLabel}
                 value={crypto.input}
@@ -265,7 +265,7 @@ function CryptoTool({ tab, update }: CryptoToolProps) {
               />
             </label>
             <div className="min-w-0">
-              <div className="mb-1.5 flex items-center justify-between gap-3">
+              <div className="mb-1.5 flex h-7 items-center justify-between gap-3">
                 <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">结果</span>
                 <FocusSafeButton
                   type="button"
@@ -285,7 +285,7 @@ function CryptoTool({ tab, update }: CryptoToolProps) {
                 readOnly
                 spellCheck={false}
                 placeholder="执行后在此显示结果"
-                className="min-h-64 w-full resize-y rounded-xl border border-gray-200 bg-[#111827] px-3.5 py-3 font-mono text-xs leading-6 text-slate-100 outline-none placeholder:text-slate-500 dark:border-white/10"
+                className="min-h-64 w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3 font-mono text-xs leading-6 text-gray-900 outline-none placeholder:text-gray-400 dark:border-white/10 dark:bg-[#111827] dark:text-slate-100 dark:placeholder:text-slate-500"
               />
             </div>
           </div>

@@ -26,6 +26,21 @@ test('crypto UI separates encodings, one-way digests, and AES-GCM', () => {
   assert.match(cryptoTool, /createCryptoState/);
 });
 
+test('crypto input and result surfaces stay aligned and follow the active theme', () => {
+  assert.match(
+    cryptoTool,
+    /mb-1\.5 flex h-7 items-center text-xs font-semibold[^"]+">\{inputLabel\}/,
+  );
+  assert.match(
+    cryptoTool,
+    /mb-1\.5 flex h-7 items-center justify-between gap-3/,
+  );
+  assert.match(
+    cryptoTool,
+    /bg-gray-50[^"]+text-gray-900[^"]+dark:bg-\[#111827\][^"]+dark:text-slate-100/,
+  );
+});
+
 test('crypto implementation uses browser crypto locally and keeps a versioned envelope', () => {
   assert.match(cryptoTools, /globalThis\.crypto/);
   assert.match(cryptoTools, /AES-GCM/);

@@ -10,6 +10,9 @@ const appSource = readFileSync(
   new URL('../src/App.tsx', import.meta.url),
   'utf8',
 );
+const tauriConfig = JSON.parse(
+  readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'),
+);
 
 test('CodeMirror inherits one set of geometry metrics from its scroller', () => {
   assert.match(
@@ -56,5 +59,20 @@ test('the CodeMirror workspace has no transformed entrance-animation ancestor', 
   assert.doesNotMatch(
     appSource,
     /className="flex-1 min-h-0 flex flex-col animate-fade-in"/,
+  );
+});
+
+test('production CSP keeps CodeMirror runtime style modules executable', () => {
+  const security = tauriConfig.app.security;
+
+  assert.deepEqual(
+    security.dangerousDisableAssetCspModification,
+    ['style-src'],
+    'only style-src may opt out of Tauri asset CSP rewriting',
+  );
+  assert.match(
+    security.csp,
+    /style-src[^;]*'unsafe-inline'/,
+    'CodeMirror style-mod injects its layout and theme rules at runtime',
   );
 });
