@@ -98,6 +98,21 @@ test('Worker client sends request envelopes and resolves matching responses', as
   assert.equal(await pending, 'const x = 1;\n');
 });
 
+test('Worker client preserves parser failures reported by the Worker', async () => {
+  const worker = new FakeWorker();
+  const client = new FormatterWorkerClient(() => worker as unknown as Worker, 100);
+  const pending = client.format({ language: 'json', text: '{"a":' });
+
+  worker.respond({
+    id: 1,
+    ok: false,
+    code: 'parse',
+    message: 'Unexpected token',
+  });
+
+  await assert.rejects(pending, { code: 'parse' });
+});
+
 test('Worker client rejects requests that exceed its timeout', async () => {
   const worker = new FakeWorker();
   const client = new FormatterWorkerClient(() => worker as unknown as Worker, 5);
@@ -176,11 +191,31 @@ test('formatter Worker routes registry-backed requests and rejects other engines
     await workerScope.onmessage?.({
       data: { id: 42, request: { language: 'kotlin', text: 'class A' } },
     } as MessageEvent);
+    await workerScope.onmessage?.({
+      data: { id: 43, request: { language: 'json', text: '{"a":' } },
+    } as MessageEvent);
 
-    assert.deepEqual(responses, [
+    assert.equal(responses.length, 3);
+    const parseResponse = responses[2] as {
+      id: number;
+      ok: boolean;
+      code: string;
+      message: string;
+    };
+    assert.deepEqual(responses.slice(0, 2), [
       { id: 41, ok: true, formatted: 'const x = 1;\n' },
-      { id: 42, ok: false, message: 'Unsupported embedded formatter: kotlin' },
+      {
+        id: 42,
+        ok: false,
+        code: 'engine',
+        message: 'Unsupported embedded formatter: kotlin',
+      },
     ]);
+    assert.deepEqual(
+      { ...parseResponse, message: undefined },
+      { id: 43, ok: false, code: 'parse', message: undefined },
+    );
+    assert.match(parseResponse.message, /^Unexpected token/);
   } finally {
     if (previousSelf === undefined) {
       Reflect.deleteProperty(globalThis, 'self');

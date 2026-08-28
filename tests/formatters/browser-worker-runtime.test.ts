@@ -149,9 +149,23 @@ test('emitted browser worker formats shell, Java, PHP, and indentation-aware JSO
           tabWidth: 4,
         },
       },
+      {
+        id: 77,
+        request: {
+          language: 'json',
+          text: '{"a":',
+        },
+      },
     ]);
 
-    assert.deepEqual(responses, [
+    assert.equal(responses.length, 5);
+    const parseResponse = responses[4] as {
+      id: number;
+      ok: boolean;
+      code: string;
+      message: string;
+    };
+    assert.deepEqual(responses.slice(0, 4), [
       {
         id: 73,
         ok: true,
@@ -173,6 +187,11 @@ test('emitted browser worker formats shell, Java, PHP, and indentation-aware JSO
         formatted: '{\n    "a": 1,\n    "b": [\n        2,\n        3\n    ]\n}\n',
       },
     ]);
+    assert.deepEqual(
+      { ...parseResponse, message: undefined },
+      { id: 77, ok: false, code: 'parse', message: undefined },
+    );
+    assert.match(parseResponse.message, /^Unexpected token/);
   } finally {
     await rm(outputRoot, { recursive: true, force: true });
   }

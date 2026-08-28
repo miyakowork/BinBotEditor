@@ -1,9 +1,11 @@
-import type { FormatRequest } from './types.ts';
+import type { FormatRequest, FormatterErrorCode } from './types.ts';
+
+type WorkerFailureCode = Extract<FormatterErrorCode, 'parse' | 'engine'>;
 
 export type WorkerRequest = { id: number; request: FormatRequest };
 export type WorkerResponse =
   | { id: number; ok: true; formatted: string }
-  | { id: number; ok: false; message: string };
+  | { id: number; ok: false; code: WorkerFailureCode; message: string };
 
 interface PendingRequest {
   resolve: (formatted: string) => void;
@@ -69,7 +71,7 @@ export class FormatterWorkerClient {
       if (response.ok) {
         pending.resolve(response.formatted);
       } else {
-        pending.reject(createFormatterError('engine', response.message));
+        pending.reject(createFormatterError(response.code, response.message));
       }
     };
     worker.onerror = (event) => {
@@ -95,6 +97,9 @@ export class FormatterWorkerClient {
   }
 }
 
-function createFormatterError(code: 'timeout' | 'engine', message: string): Error {
+function createFormatterError(
+  code: Extract<FormatterErrorCode, 'parse' | 'timeout' | 'engine'>,
+  message: string,
+): Error {
   return Object.assign(new Error(message), { name: 'FormatterError', code });
 }

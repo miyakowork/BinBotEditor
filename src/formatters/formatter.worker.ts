@@ -2,6 +2,7 @@ import { FORMATTER_SPECS, isFormatLanguage } from './languages.ts';
 import { formatWithPrettier } from './prettierEngine.ts';
 import { createRuffEngine } from './ruffEngine.ts';
 import type { WorkerRequest, WorkerResponse } from './workerClient.ts';
+import { FormatterError, type FormatterErrorCode } from './types.ts';
 
 interface FormatterWorkerScope {
   onmessage: ((event: MessageEvent<WorkerRequest>) => Promise<void>) | null;
@@ -28,15 +29,24 @@ async function handleRequest(message: WorkerRequest): Promise<void> {
     const spec = FORMATTER_SPECS[request.language];
     let formatted: string;
     if (spec.engine === 'prettier') {
-      formatted = await formatWithPrettier(
-        request.text,
-        request.language,
-        request.range,
-        request.tabWidth,
-      );
+      try {
+        formatted = await formatWithPrettier(
+          request.text,
+          request.language,
+          request.range,
+          request.tabWidth,
+        );
+      } catch (error) {
+        throw formatterFailure('parse', error);
+      }
     } else if (spec.engine === 'ruff') {
       ruffEngine ??= createRuffEngine();
-      formatted = (await ruffEngine).format(request.text);
+      const engine = await ruffEngine;
+      try {
+        formatted = engine.format(request.text);
+      } catch (error) {
+        throw formatterFailure('parse', error);
+      }
     } else {
       throw new Error(`Unsupported embedded formatter: ${request.language}`);
     }
@@ -46,7 +56,26 @@ async function handleRequest(message: WorkerRequest): Promise<void> {
     workerScope.postMessage({
       id,
       ok: false,
+      code: formatterFailureCode(error),
       message: error instanceof Error ? error.message : String(error),
     });
   }
+}
+
+type WorkerFailureCode = Extract<FormatterErrorCode, 'parse' | 'engine'>;
+
+function formatterFailure(code: WorkerFailureCode, cause: unknown): FormatterError {
+  return new FormatterError(
+    code,
+    cause instanceof Error ? cause.message : String(cause),
+  );
+}
+
+function formatterFailureCode(error: unknown): WorkerFailureCode {
+  return error
+    && typeof error === 'object'
+    && 'code' in error
+    && error.code === 'parse'
+    ? 'parse'
+    : 'engine';
 }
