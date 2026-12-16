@@ -23,12 +23,14 @@ test('each file-tree row opens the shared context menu without invoking its clic
 
 test('delete menu items have shared danger presentation', () => {
   assert.match(menuSource, /danger\?: boolean/);
-  assert.match(menuSource, /item\.danger[\s\S]*?text-red/);
+  const menuItem = readFileSync(new URL('../src/components/ui/FocusSafeMenuItem.tsx', import.meta.url), 'utf8');
+  assert.match(menuSource, /item\.danger \? 'destructive'/);
+  assert.match(menuItem, /variant === 'destructive'[\s\S]*?text-destructive/);
   assert.match(treeSource, /danger: true/);
 });
 
 test('confirmation dialog explains recursive deletion and unsaved changes', () => {
-  assert.match(dialogSource, /role="dialog"/);
+  assert.match(dialogSource, /<DialogContent initialFocus=\{cancelRef\}/);
   assert.match(dialogSource, /此操作将递归删除其中的所有文件和子文件夹/);
   assert.match(dialogSource, /存在未保存的修改，继续删除将永久丢失这些修改/);
   assert.match(dialogSource, /删除文件夹|删除文件/);

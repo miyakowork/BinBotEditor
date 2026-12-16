@@ -16,6 +16,10 @@ const toggleSource = readFileSync(
   new URL('../../src/components/ui/CustomToggle.tsx', import.meta.url),
   'utf8',
 );
+const switchSource = readFileSync(
+  new URL('../../src/components/ui/switch.tsx', import.meta.url),
+  'utf8',
+);
 const selectSource = readFileSync(
   new URL('../../src/components/ui/CustomSelect.tsx', import.meta.url),
   'utf8',
@@ -186,17 +190,24 @@ test('catalog error exposes a focus-safe retry that reloads the catalog safely',
   assert.doesNotMatch(settingsSource, /AI 区域|Workspace ID|Base URL/);
 });
 
-test('CustomSelect supports an optional accessible trigger label and disabled state', () => {
+test('plain and searchable settings choices forward their accessible names and disabled state', () => {
   assert.match(selectSource, /ariaLabel\?: string/);
   assert.match(selectSource, /disabled\?: boolean/);
-  assert.match(selectSource, /aria-label=\{ariaLabel\}/);
-  assert.match(selectSource, /disabled=\{disabled\}/);
+  assert.match(selectSource, /<SelectTrigger aria-label=\{ariaLabel\}/);
+  assert.match(selectSource, /<ComboboxTrigger aria-label=\{ariaLabel\}/);
+  assert.match(selectSource, /<Select<string>[^>]*disabled=\{disabled\}/);
+  assert.match(selectSource, /<Combobox<Option>[^>]*disabled=\{disabled\}/);
+  assert.match(selectSource, /!disabled && next !== null && next !== value/);
+  assert.match(selectSource, /filter=\{fuzzyMatch\}/);
 });
 
 test('shared toggle exposes switch semantics without breaking existing callers', () => {
   assert.match(toggleSource, /accessibleLabel\?: string/);
-  assert.match(toggleSource, /role="switch"/);
-  assert.match(toggleSource, /aria-checked=\{checked\}/);
+  assert.match(switchSource, /import \{ Switch as Primitive \} from '@base-ui\/react\/switch'/);
+  assert.match(switchSource, /<Primitive\.Root[\s\S]*?nativeButton[\s\S]*?render=\{<FocusSafeButton \/>\}/);
+  assert.match(toggleSource, /<Switch\s+checked=\{checked\}/);
+  assert.match(toggleSource, /onCheckedChange=\{onChange\}/);
+  assert.match(toggleSource, /disabled=\{disabled\}/);
   assert.match(toggleSource, /aria-label=\{accessibleLabel\}/);
 });
 

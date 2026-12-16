@@ -20,7 +20,6 @@ pub(crate) struct AiProviderDescriptor {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum AiCapability {
     FilenameGeneration,
-    Translation,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]

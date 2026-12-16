@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BinBot Editor</title>
+    <link rel="icon" type="image/svg+xml" href="./icon-source.svg" />
     <script>
       // Read the persisted theme (shared localStorage with the main window,
       // same origin) and apply it BEFORE first paint so the splash matches the
@@ -158,8 +159,8 @@
       }
       .logo {
         position: relative;
-        width: 88px;
-        height: 88px;
+        width: 96px;
+        height: 96px;
         opacity: 0;
         transform: scale(0.6);
         animation:
@@ -181,24 +182,6 @@
           transform: translateY(-4px);
         }
       }
-      /* Draw-on effect for the logo strokes. */
-      .logo path {
-        stroke-dasharray: 720;
-        stroke-dashoffset: 720;
-        animation: draw 0.9s ease 0.25s forwards;
-      }
-      .logo path:nth-child(2) {
-        animation-delay: 0.35s;
-      }
-      .logo path:nth-child(3) {
-        animation-delay: 0.45s;
-      }
-      @keyframes draw {
-        to {
-          stroke-dashoffset: 0;
-        }
-      }
-
       .title {
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         font-size: 21px;
@@ -290,7 +273,6 @@
         .card::after,
         .halo,
         .logo,
-        .logo path,
         .title,
         .bar,
         .status,
@@ -298,7 +280,6 @@
           animation: none !important;
           opacity: 1 !important;
           transform: none !important;
-          stroke-dashoffset: 0 !important;
         }
       }
     </style>
@@ -308,42 +289,12 @@
       <div class="card">
         <div class="logo-wrap">
           <div class="halo"></div>
-          <svg class="logo" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="code" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#89b4fa" />
-                <stop offset="100%" stop-color="#cba6f7" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M 380 320 L 220 512 L 380 704"
-              stroke="url(#code)"
-              stroke-width="64"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              fill="none"
-            />
-            <path
-              d="M 644 320 L 804 512 L 644 704"
-              stroke="url(#code)"
-              stroke-width="64"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              fill="none"
-            />
-            <path
-              d="M 564 260 L 460 764"
-              stroke="url(#code)"
-              stroke-width="56"
-              stroke-linecap="round"
-              fill="none"
-            />
-          </svg>
+          <img class="logo" src="./icon-source.svg" alt="" />
         </div>
         <div class="title">BinBot Editor</div>
         <div class="bar"></div>
         <div class="status" id="status">正在启动…</div>
-      <div class="version">v0.10.6</div>
+        <div class="version">v0.10.6</div>
       </div>
     </div>
 

@@ -23,7 +23,6 @@ import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import DeletePathDialog from './DeletePathDialog';
 import RenamePathDialog from './RenamePathDialog';
-import { isFileTab } from '../types';
 
 interface SidebarStyleProps {
   fontSize: number;
@@ -62,7 +61,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
 
-  const activeTab = tabs.filter(isFileTab).find((tab) => tab.id === activeTabId);
+  const activeTab = tabs.find((tab) => tab.id === activeTabId);
   const isActive = !entry.is_dir && activeTab?.path === entry.path;
   const isHidden = entry.is_dir && entry.name.startsWith('.');
   const isCompact = !!entry.compact_name;
@@ -191,8 +190,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
   const handleConfirmDelete = async () => {
     if (!pendingDelete || !folderPath || deleting) return;
     const affectedTabs = tabs.filter((tab) => (
-      isFileTab(tab)
-      && tab.path !== null
+      tab.path !== null
       && isPathAffected(tab.path, pendingDelete.path, pendingDelete.is_dir)
     ));
 
@@ -219,8 +217,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
   };
 
   const hasUnsavedChanges = pendingDelete !== null && tabs.some((tab) => (
-    isFileTab(tab)
-    && tab.isDirty
+    tab.isDirty
     && tab.path !== null
     && isPathAffected(tab.path, pendingDelete.path, pendingDelete.is_dir)
   ));
@@ -245,10 +242,10 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
         }}
         className={`group flex min-h-7 w-full min-w-0 items-center gap-1.5 py-1.5 pr-2 text-left cursor-pointer select-none transition-colors duration-150 ${
           isActive
-            ? 'bg-brand/10 dark:bg-brand/20 text-gray-900 dark:text-gray-100'
+            ? 'bg-accent text-accent-foreground'
             : isHidden
-              ? 'text-gray-400 dark:text-gray-500 hover:bg-gray-200/50 dark:hover:bg-[#2a2a2b]/70'
-              : 'text-gray-600 dark:text-gray-400 hover:bg-gray-200/70 dark:hover:bg-[#2a2a2b]'
+              ? 'text-muted-foreground hover:bg-secondary'
+              : 'text-muted-foreground hover:bg-secondary'
         }`}
       >
         {/* 展开/折叠箭头（仅目录） */}
@@ -266,9 +263,9 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
         <span className="shrink-0 flex items-center justify-center">
           {entry.is_dir ? (
             expanded ? (
-              <FolderOpen className={`w-4 h-4 ${isHidden ? 'text-gray-400 dark:text-gray-500' : 'text-blue-500 dark:text-blue-400'}`} />
+              <FolderOpen className={`w-4 h-4 ${isHidden ? 'text-muted-foreground' : 'text-blue-500 dark:text-blue-400'}`} />
             ) : (
-              <Folder className={`w-4 h-4 ${isHidden ? 'text-gray-400 dark:text-gray-500' : 'text-blue-500 dark:text-blue-400'}`} />
+              <Folder className={`w-4 h-4 ${isHidden ? 'text-muted-foreground' : 'text-blue-500 dark:text-blue-400'}`} />
             )
           ) : (
             (() => {
@@ -284,7 +281,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
             <>
               {entry.compact_name!.split('.').map((part, i) => (
                 <span key={i}>
-                  {i > 0 && <span className="text-gray-400 dark:text-gray-500">/</span>}
+                  {i > 0 && <span className="text-muted-foreground">/</span>}
                   {part}
                 </span>
               ))}
@@ -293,7 +290,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
             displayName
           )}
         </span>
-        {loading && <span className="text-xs text-gray-400 animate-pulse">…</span>}
+        {loading && <span className="text-xs text-muted-foreground animate-pulse">…</span>}
       </FocusSafeNavigationItem>
 
       {/* 子项：条件渲染 */}
@@ -343,7 +340,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
           parentPath={pendingRename.path.replace(/[\\/][^\\/]+$/, '')}
           aiSource={pendingRename.is_dir ? undefined : {
             load: async () => {
-              const openTab = useEditorStore.getState().tabs.filter(isFileTab).find(
+              const openTab = useEditorStore.getState().tabs.find(
                 (tab) => tab.path === pendingRename.path,
               );
               if (openTab) {
@@ -416,15 +413,15 @@ function FileTree({ width }: FileTreeProps) {
   return (
     <div
       style={{ width: width ?? 240 }}
-      className="shrink-0 h-full flex flex-col bg-gray-100 dark:bg-[#252526] select-none transition-colors duration-200"
+      className="shrink-0 h-full flex flex-col bg-sidebar select-none transition-colors duration-200"
     >
       {/* 标题栏 */}
       <div
-        className="flex items-center justify-between h-9 px-3 shrink-0 border-b border-gray-200 dark:border-[#2d2d2d]"
+        className="flex items-center justify-between h-9 px-3 shrink-0 border-b border-border"
       >
         <span
           title={folderPath || '文件树'}
-          className="truncate text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+          className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
         >
           {folderName}
         </span>
@@ -433,20 +430,23 @@ function FileTree({ width }: FileTreeProps) {
             <>
               <Tooltip content={showHidden ? '隐藏隐藏文件夹' : '显示隐藏文件夹'}>
                 <FocusSafeButton
+                  aria-label="显示隐藏文件夹"
+                  aria-pressed={showHidden}
                   onClick={handleToggleHidden}
-                  className={`shrink-0 flex items-center justify-center w-5 h-5 rounded transition-colors duration-100 hover:bg-gray-300 dark:hover:bg-[#3a3a3a] ${
-                    showHidden
-                      ? 'text-brand dark:text-violet-300'
-                      : 'text-gray-400 dark:text-gray-500'
-                  }`}
+                  variant="ghost"
+                  size="icon"
+                  className="size-5 aria-pressed:text-primary"
                 >
                   {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                 </FocusSafeButton>
               </Tooltip>
               <Tooltip content="关闭文件夹">
                 <FocusSafeButton
+                  aria-label="关闭文件夹"
                   onClick={closeFolder}
-                  className="shrink-0 flex items-center justify-center w-5 h-5 rounded transition-transform duration-100 hover:scale-110 hover:bg-gray-300 dark:hover:bg-[#3a3a3a] text-gray-500 dark:text-gray-400"
+                  variant="ghost"
+                  size="icon"
+                  className="size-5"
                 >
                   <X className="w-3.5 h-3.5" />
                 </FocusSafeButton>
@@ -459,7 +459,7 @@ function FileTree({ width }: FileTreeProps) {
       {/* 文件树（纵向滚动） */}
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin py-1">
         {!folderPath || !folderTree ? (
-          <div className="flex h-full items-center justify-center px-4 text-center text-xs text-gray-400 dark:text-gray-500">
+          <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
             未打开文件夹
           </div>
         ) : (

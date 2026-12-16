@@ -1,5 +1,7 @@
-import { FileText, FolderOpen, FilePlus } from 'lucide-react';
+import { FolderOpen, FilePlus, FileText, Save, SquareX, PanelsTopLeft } from 'lucide-react';
 import FocusSafeButton from './ui/FocusSafeButton';
+
+const appIcon = new URL('../../icon-source.svg', import.meta.url).href;
 
 interface WelcomeScreenProps {
   onOpenFile: () => void;
@@ -27,7 +29,7 @@ function ShortcutKeys({ keys, slots = keys.length }: ShortcutKeysProps) {
       {keys.map((key, index) => (
         <kbd
           key={`${key}-${index}`}
-          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-gray-200/90 bg-gradient-to-b from-white to-gray-100 font-mono text-[11px] font-semibold leading-none text-gray-600 shadow-[0_1px_0_rgba(15,23,42,0.18),0_2px_5px_rgba(15,23,42,0.08)] dark:border-white/10 dark:from-[#343434] dark:to-[#292929] dark:text-gray-300 dark:shadow-[0_1px_0_rgba(0,0,0,0.7),0_2px_5px_rgba(0,0,0,0.28)]"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border bg-background font-mono text-[11px] font-medium leading-none text-muted-foreground shadow-sm"
         >
           {key}
         </kbd>
@@ -38,49 +40,37 @@ function ShortcutKeys({ keys, slots = keys.length }: ShortcutKeysProps) {
 
 function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenProps) {
   const shortcuts = [
-    { keys: ['⌘', 'O'], label: '打开文件', onClick: onOpenFile },
-    { keys: ['⇧', '⌘', 'O'], label: '打开文件夹', onClick: onOpenFolder },
-    { keys: ['⌘', 'N'], label: '新建文件', onClick: onNewFile },
-    { keys: ['⌘', 'S'], label: '保存文件', onClick: undefined },
-    { keys: ['⌘', 'W'], label: '关闭标签', onClick: undefined },
-    { keys: ['⌃', '⇥'], label: '切换标签', onClick: undefined },
+    { keys: ['⌘', 'O'], label: '打开文件', icon: FileText, onClick: onOpenFile },
+    { keys: ['⇧', '⌘', 'O'], label: '打开文件夹', icon: FolderOpen, onClick: onOpenFolder },
+    { keys: ['⌘', 'N'], label: '新建文件', icon: FilePlus, onClick: onNewFile },
+    { keys: ['⌘', 'S'], label: '保存文件', icon: Save, onClick: undefined },
+    { keys: ['⌘', 'W'], label: '关闭标签', icon: SquareX, onClick: undefined },
+    { keys: ['⌃', '⇥'], label: '切换标签', icon: PanelsTopLeft, onClick: undefined },
   ] as const;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col items-center justify-center bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 select-none animate-fade-in">
-      <FileText className="w-16 h-16 mb-4 text-gray-300 dark:text-gray-600 animate-float" />
+    <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto bg-background py-6 text-foreground select-none animate-fade-in">
+      <div className="my-auto flex w-80 max-w-full flex-col items-center px-3">
+        <img src={appIcon} alt="" draggable={false} className="mb-2 size-20" />
+        <h1 className="text-2xl font-semibold tracking-tight">BinBot Editor</h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">将文件拖到窗口即可打开</p>
 
-      <h1 className="text-3xl font-semibold tracking-tight text-brand dark:text-violet-300">
-        BinBot Editor
-      </h1>
-
-      <p className="mt-3 text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2 transition-colors duration-200">
-        <FolderOpen className="w-4 h-4" />
-        <span className="inline-flex items-center gap-1.5">
-          按 <ShortcutKeys keys={['⌘', 'O']} /> 打开文件，或拖拽文件到窗口
-        </span>
-      </p>
-      <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2 transition-colors duration-200">
-        <FilePlus className="w-4 h-4" />
-        <span className="inline-flex items-center gap-1.5">
-          按 <ShortcutKeys keys={['⌘', 'N']} /> 新建空白文件
-        </span>
-      </p>
-
-      <div className="mt-8 w-80 space-y-1">
-        {shortcuts.map((shortcut, index) => (
-          <FocusSafeButton
-            key={shortcut.label}
-            type="button"
-            onClick={shortcut.onClick}
-            disabled={!shortcut.onClick}
-            className="group flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg px-3 text-sm text-gray-500 transition-colors duration-150 hover:bg-gray-50 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:text-gray-400 dark:hover:bg-white/[0.035] dark:hover:text-gray-200 disabled:pointer-events-none disabled:text-gray-400/65 dark:disabled:text-gray-500/70 animate-slide-in"
-            style={{ animationDelay: `${150 + index * 60}ms` }}
-          >
-            <span>{shortcut.label}</span>
-            <ShortcutKeys keys={shortcut.keys} slots={3} />
-          </FocusSafeButton>
-        ))}
+        <div className="mt-6 w-full space-y-1">
+          {shortcuts.map((shortcut) => (
+            <FocusSafeButton
+              key={shortcut.label}
+              variant="ghost"
+              size="default"
+              onClick={shortcut.onClick}
+              disabled={!shortcut.onClick}
+              className="flex h-10 w-full justify-start gap-2.5 text-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-70"
+            >
+              <shortcut.icon className={shortcut.onClick ? 'size-4 text-primary' : 'size-4'} />
+              <span className="flex-1 text-left">{shortcut.label}</span>
+              <ShortcutKeys keys={shortcut.keys} slots={3} />
+            </FocusSafeButton>
+          ))}
+        </div>
       </div>
     </div>
   );

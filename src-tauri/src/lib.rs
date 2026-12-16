@@ -1,7 +1,6 @@
 mod ai;
 mod commands;
 mod format_kotlin;
-mod http_request;
 mod system_open;
 
 use std::collections::HashMap;
@@ -168,7 +167,6 @@ pub fn run() {
             commands::list_system_fonts,
             commands::search_files,
             format_kotlin::format_kotlin,
-            http_request::http_request_send,
             ai::secrets::ai_secret_set,
             ai::secrets::ai_secret_validate_and_set,
             ai::secrets::ai_secret_delete,

@@ -66,7 +66,6 @@ import { listDirectory, renamePath } from '../utils/fileOps';
 import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import RenamePathDialog from './RenamePathDialog';
 import FocusSafeButton from './ui/FocusSafeButton';
-import { isFileTab } from '../types';
 import { registerEditorFocusFallback } from '../utils/focusCoordinator';
 import { ensureAiVaultUnlocked } from '../ai/vaultStore';
 import {
@@ -191,7 +190,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
   const openSettings = useSettingsStore((s) => s.openSettings);
 
-  const activeTab = tabs.filter(isFileTab).find((tab) => tab.id === activeTabId);
+  const activeTab = tabs.find((tab) => tab.id === activeTabId);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -649,7 +648,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const handleFormat = async (wholeDocument = false) => {
     const view = viewRef.current;
     const tabId = mountedTabId.current;
-    const tab = useEditorStore.getState().tabs.filter(isFileTab).find((item) => item.id === tabId);
+    const tab = useEditorStore.getState().tabs.find((item) => item.id === tabId);
     if (!view || !tabId || !tab || isFormatting) return;
 
     const document = view.state.doc.toString();
@@ -728,7 +727,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const handleGenerateFilename = async () => {
     const view = viewRef.current;
     const tabId = mountedTabId.current;
-    const tab = useEditorStore.getState().tabs.filter(isFileTab).find((item) => item.id === tabId);
+    const tab = useEditorStore.getState().tabs.find((item) => item.id === tabId);
     if (!view || !tabId || !tab || catalogStatus !== 'ready' || isGeneratingFilename) return;
 
     setIsGeneratingFilename(true);
@@ -758,7 +757,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
         maxChars: aiFilenameMaxChars,
       });
       const currentTabId = mountedTabId.current ?? '';
-      const currentTab = useEditorStore.getState().tabs.filter(isFileTab).find(
+      const currentTab = useEditorStore.getState().tabs.find(
         (item) => item.id === currentTabId,
       );
       const currentSettings = useSettingsStore.getState().settings;
@@ -778,7 +777,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
       });
     } catch (error) {
       const currentTabId = mountedTabId.current ?? '';
-      const currentTab = useEditorStore.getState().tabs.filter(isFileTab).find(
+      const currentTab = useEditorStore.getState().tabs.find(
         (item) => item.id === currentTabId,
       );
       const currentSettings = useSettingsStore.getState().settings;
@@ -819,7 +818,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const handleFilenameRename = async (newName: string) => {
     const pending = pendingFilenameRename;
     if (!pending || isRenamingFilename) return;
-    const currentTab = useEditorStore.getState().tabs.filter(isFileTab).find(
+    const currentTab = useEditorStore.getState().tabs.find(
       (tab) => tab.id === pending.tabId,
     );
     if (!currentTab || currentTab.path !== pending.path) {
@@ -970,7 +969,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
         ref={hostRef}
         onPointerDownCapture={handleEditorPointerDownCapture}
         onContextMenu={handleContextMenu}
-        className="flex-1 min-h-0 overflow-hidden bg-white dark:bg-[#1e1e1e]"
+        className="flex-1 min-h-0 overflow-hidden bg-background"
       />
       {contextMenu && (
         <ContextMenu
@@ -987,7 +986,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
           parentPath={pendingFilenameRename.path?.replace(/[\\/][^\\/]+$/, '') ?? '未保存文件'}
           aiSource={{
             load: async () => {
-              const currentTab = useEditorStore.getState().tabs.filter(isFileTab).find(
+              const currentTab = useEditorStore.getState().tabs.find(
                 (tab) => tab.id === pendingFilenameRename.tabId,
               );
               if (!currentTab || currentTab.path !== pendingFilenameRename.path) {

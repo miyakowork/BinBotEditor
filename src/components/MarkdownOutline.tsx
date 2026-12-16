@@ -20,16 +20,16 @@ function MarkdownOutline({ width, content, documentName }: MarkdownOutlineProps)
   const items = useMemo(() => parseMarkdownOutline(content), [content]);
 
   return (
-    <aside style={{ width: width ?? 240, fontFamily }} className="flex h-full shrink-0 flex-col bg-gray-100 transition-colors duration-200 dark:bg-[#252526]">
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 dark:border-[#2d2d2d]">
-        <span title={documentName} className="truncate text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+    <aside style={{ width: width ?? 240, fontFamily }} className="flex h-full shrink-0 flex-col bg-sidebar transition-colors duration-200">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+        <span title={documentName} className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           Outline · {documentName}
         </span>
       </div>
 
       <nav aria-label="Markdown Outline" className="min-h-0 flex-1 overflow-y-auto py-1 scrollbar-thin">
         {items.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 px-5 text-center text-xs text-gray-400 dark:text-gray-500">
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-5 text-center text-xs text-muted-foreground">
             <Hash className="h-5 w-5 opacity-60" />
             <span>当前文档没有标题</span>
           </div>
@@ -40,9 +40,9 @@ function MarkdownOutline({ width, content, documentName }: MarkdownOutlineProps)
               title={item.text}
               onClick={() => setPendingGoToLine(item.line)}
               style={{ paddingLeft: 8 + (item.level - 1) * indent, fontSize: `${fontSize}px`, lineHeight }}
-              className="flex w-full items-center gap-1.5 py-0.5 pr-2 text-left text-gray-600 transition-colors hover:bg-gray-200/70 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-[#2a2a2b] dark:hover:text-gray-100"
+              className="flex w-full items-center gap-1.5 py-0.5 pr-2 text-left text-sidebar-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
-              <span className="shrink-0 text-[10px] text-gray-400 dark:text-gray-600">H{item.level}</span>
+              <span className="shrink-0 text-[10px] text-muted-foreground">H{item.level}</span>
               <span className="truncate">{item.text}</span>
             </FocusSafeNavigationItem>
           ))

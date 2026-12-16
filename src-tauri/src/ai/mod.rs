@@ -533,55 +533,6 @@ mod secret_tests {
     }
 
     #[test]
-    fn translation_requires_a_configured_key_and_enforces_its_own_bounds() {
-        let store = Arc::new(FakeSecretStore::default());
-        let provider = Arc::new(CapturingProvider::deepseek());
-        let service = AiService::builder()
-            .register(provider.clone())
-            .build()
-            .unwrap();
-        let state = AiState::new(service, store.clone());
-        let translation = AiRequest {
-            capability: AiCapability::Translation,
-            system_prompt: "Translate to English and return JSON.".into(),
-            user_content: "你好".into(),
-            response_format: AiResponseFormat::JsonObject,
-            max_output_tokens: 8_192,
-        };
-
-        let missing_key = tauri::async_runtime::block_on(state.complete(
-            "deepseek",
-            "deepseek-v4-flash",
-            &translation,
-        ))
-        .unwrap_err();
-        assert_eq!(missing_key.code, AiErrorCode::NotConfigured);
-        assert_eq!(provider.calls.load(Ordering::SeqCst), 0);
-
-        store.set("deepseek", "stored-fixture").unwrap();
-        tauri::async_runtime::block_on(state.complete(
-            "deepseek",
-            "deepseek-v4-flash",
-            &translation,
-        ))
-        .unwrap();
-        assert_eq!(provider.calls.load(Ordering::SeqCst), 1);
-
-        let oversized = AiRequest {
-            user_content: "界".repeat(12_001),
-            ..translation
-        };
-        let invalid = tauri::async_runtime::block_on(state.complete(
-            "deepseek",
-            "deepseek-v4-flash",
-            &oversized,
-        ))
-        .unwrap_err();
-        assert_eq!(invalid.code, AiErrorCode::InvalidResponse);
-        assert_eq!(provider.calls.load(Ordering::SeqCst), 1);
-    }
-
-    #[test]
     fn public_ai_values_never_serialize_an_api_key_field() {
         let request_json = serde_json::to_value(request()).unwrap();
         let response_json = serde_json::to_value(AiResponse {

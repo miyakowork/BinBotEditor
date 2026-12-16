@@ -45,12 +45,7 @@ import NewFileDialog from './components/NewFileDialog';
 import SaveChangesDialog from './components/SaveChangesDialog';
 import MarkdownOutline from './components/MarkdownOutline';
 import AiVaultDialog from './components/AiVaultDialog';
-import CommonToolsPage from './components/CommonToolsPage';
-import ToolStatusBar from './components/ToolStatusBar';
-import ToolWorkspaceEmpty from './components/ToolWorkspaceEmpty';
-import ToolTabLimitDialog from './components/ToolTabLimitDialog';
 import { loadAiVaultStatus } from './ai/vaultStore';
-import { isFileTab, isToolTab } from './types';
 
 // Module-level guard so the one-time startup sequence is not run twice under
 // React StrictMode.
@@ -84,7 +79,6 @@ function App() {
   const tabs = useEditorStore((s) => s.tabs);
   const theme = useEditorStore((s) => s.theme);
   const addTab = useEditorStore((s) => s.addTab);
-  const addToolTab = useEditorStore((s) => s.addToolTab);
   const closeTab = useEditorStore((s) => s.closeTab);
   const markSaved = useEditorStore((s) => s.markSaved);
   const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
@@ -93,12 +87,9 @@ function App() {
   const folderPath = useEditorStore((s) => s.folderPath);
   const folderTree = useEditorStore((s) => s.folderTree);
   const sidebarVisible = useEditorStore((s) => s.sidebarVisible);
-  const activeWorkspace = useEditorStore((s) => s.activeWorkspace);
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
-  const activeFileTab = isFileTab(activeTab) ? activeTab : undefined;
-  const activeToolTab = isToolTab(activeTab) ? activeTab : undefined;
-  const activeIsMarkdown = activeFileTab?.language === 'markdown';
+  const activeIsMarkdown = activeTab?.language === 'markdown';
   const globalSearchOpen = useEditorStore((s) => s.globalSearchOpen);
   const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
 
@@ -106,10 +97,8 @@ function App() {
   const uiFontSize = useSettingsStore((s) => s.settings.uiFontSize);
   const uiFontFamily = useSettingsStore((s) => s.settings.uiFontFamily);
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
-  const maxToolTabs = useSettingsStore((s) => s.settings.maxToolTabs);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const settingsOpen = useSettingsStore((s) => s.isOpen);
-  const openSettings = useSettingsStore((s) => s.openSettings);
 
   useEffect(() => {
     void loadAiVaultStatus();
@@ -124,11 +113,7 @@ function App() {
     return saved === 'files' ? 'files' : 'outline';
   });
   const effectiveSidebarMode = activeIsMarkdown ? markdownSidebarMode : 'files';
-  const shouldShowSidebar = Boolean(
-    activeWorkspace === 'files'
-      && sidebarVisible
-      && (activeIsMarkdown || Boolean(folderPath && folderTree?.length)),
-  );
+  const shouldShowSidebar = sidebarVisible && (activeIsMarkdown || Boolean(folderPath && folderTree?.length));
   const isResizing = useRef(false);
   const isFocusSyncing = useRef(false);
   const startupReady = useRef<Promise<void>>(Promise.resolve());
@@ -152,7 +137,7 @@ function App() {
         const { aiProviderId, aiModelByProvider } = useSettingsStore.getState().settings;
         return aiProviderId === providerId && aiModelByProvider[providerId] === modelId;
       },
-      getTab: (tabId) => useEditorStore.getState().tabs.filter(isFileTab).find(
+      getTab: (tabId) => useEditorStore.getState().tabs.find(
         (tab) => tab.id === tabId,
       ),
       generateFilenameSuggestion,
@@ -172,7 +157,6 @@ function App() {
 
   // 默认工作目录引导弹窗（首次启动且未设置默认目录时显示）
   const [defaultFolderGuideOpen, setDefaultFolderGuideOpen] = useState(false);
-  const [toolTabLimitPrompt, setToolTabLimitPrompt] = useState<{ count: number; limit: number } | null>(null);
 
   // 无路径标签首次保存时，使用应用内的新建文件弹窗选择名称、语言与目录。
   const [pendingNewFileSave, setPendingNewFileSave] = useState<{
@@ -181,7 +165,7 @@ function App() {
     closeAfterSave?: boolean;
   } | null>(null);
   const pendingNewFileSaveTab = pendingNewFileSave
-    ? tabs.filter(isFileTab).find((tab) => tab.id === pendingNewFileSave.tabId && !tab.path)
+    ? tabs.find((tab) => tab.id === pendingNewFileSave.tabId && !tab.path)
     : undefined;
 
   // 所有标签关闭入口共享同一确认队列，避免批量关闭绕过未保存提示。
@@ -189,7 +173,7 @@ function App() {
   const [savingClosingTab, setSavingClosingTab] = useState(false);
   const [closeSaveError, setCloseSaveError] = useState<string | null>(null);
   const pendingCloseTab = pendingCloseTabIds.length > 0
-    ? tabs.filter(isFileTab).find((tab) => tab.id === pendingCloseTabIds[0])
+    ? tabs.find((tab) => tab.id === pendingCloseTabIds[0])
     : undefined;
 
   // ---- File drop state ----
@@ -375,7 +359,7 @@ function App() {
 
       try {
         const { tabs: currentTabs, setMissingFiles } = useEditorStore.getState();
-        const diskTabs = currentTabs.filter(isFileTab).filter((tab) => Boolean(tab.path));
+        const diskTabs = currentTabs.filter((tab) => Boolean(tab.path));
         const results = await Promise.all(
           diskTabs.map(async (tab) => {
             try {
@@ -396,7 +380,7 @@ function App() {
           fileResults.filter((result) => result.isMissing).map((result) => result.id),
         );
         const newlyMissingTabs = currentTabs.filter(
-          (tab) => isFileTab(tab) && missingIds.has(tab.id) && !tab.isMissing,
+          (tab) => missingIds.has(tab.id) && !tab.isMissing,
         );
         setMissingFiles(fileResults);
 
@@ -453,15 +437,15 @@ function App() {
   // 自动保存：内容变更后按设置的延迟去抖写盘（仅对已有路径且未保存的文件生效）。
   useEffect(() => {
     if (autoSave === 'off') return;
-    const tab = useEditorStore.getState().getActiveFileTab();
+    const tab = useEditorStore.getState().getActiveTab();
     if (!tab || !tab.isDirty || !tab.path || tab.isMissing) return;
     const delay = autoSave === '1s' ? 1000 : 5000;
     const timer = setTimeout(async () => {
-      const t = useEditorStore.getState().getActiveFileTab();
+      const t = useEditorStore.getState().getActiveTab();
       if (t && t.isDirty && t.path && !t.isMissing) {
         await pathMutationCoordinator.write(t.path, t.content, saveFile);
         const current = useEditorStore.getState().tabs.find((tab) => tab.id === t.id);
-        if (!isFileTab(current) || current.path !== t.path || current.content !== t.content) return;
+        if (!current || current.path !== t.path || current.content !== t.content) return;
         markSaved(t.id);
         void autoFilenameCoordinator.current?.afterSuccessfulSave({
           tabId: t.id,
@@ -478,15 +462,6 @@ function App() {
   // ---- Menu action handlers ----
   const handleNewFile = () => {
     addTab({ name: createUntitledName(), path: null, content: '', language: 'plaintext' });
-  };
-
-  const handleOpenTools = () => {
-    const toolTabCount = tabs.filter(isToolTab).length;
-    if (toolTabCount < maxToolTabs) {
-      addToolTab();
-      return;
-    }
-    setToolTabLimitPrompt({ count: toolTabCount, limit: maxToolTabs });
   };
 
   const handleOpenFile = async () => {
@@ -557,14 +532,9 @@ function App() {
   const requestCloseTabs = (tabIds: string[]) => {
     const uniqueIds = [...new Set(tabIds)];
     const requestedTabs = useEditorStore.getState().tabs.filter((tab) => uniqueIds.includes(tab.id));
-    const requestedFileTabs = requestedTabs.filter(isFileTab);
-    const tabsNeedingConfirmation = requestedFileTabs.filter((tab) => !tab.path || tab.isDirty);
+    const tabsNeedingConfirmation = requestedTabs.filter((tab) => !tab.path || tab.isDirty);
 
     requestedTabs
-      .filter((tab) => !isFileTab(tab))
-      .forEach((tab) => closeTab(tab.id));
-
-    requestedFileTabs
       .filter((tab) => tab.path && !tab.isDirty)
       .forEach((tab) => closeTab(tab.id));
 
@@ -598,7 +568,7 @@ function App() {
   };
 
   const handleSaveFile = async () => {
-    const tab = useEditorStore.getState().getActiveFileTab();
+    const tab = useEditorStore.getState().getActiveTab();
     if (!tab) return;
     if (tab.path) {
       await pathMutationCoordinator.write(tab.path, tab.content, saveFile);
@@ -622,7 +592,7 @@ function App() {
     dir: string | null,
   ) => {
     if (!pendingNewFileSave || !dir) return;
-    const tab = useEditorStore.getState().tabs.filter(isFileTab).find(
+    const tab = useEditorStore.getState().tabs.find(
       (candidate) => candidate.id === pendingNewFileSave.tabId && !candidate.path,
     );
     if (!tab) {
@@ -666,7 +636,7 @@ function App() {
   };
 
   const handleSaveAs = async () => {
-    const tab = useEditorStore.getState().getActiveFileTab();
+    const tab = useEditorStore.getState().getActiveTab();
     if (!tab) return;
     const path = await pickFileToSave(tab.name);
     if (!path) return;
@@ -704,9 +674,7 @@ function App() {
           openFolder: async (path) => {
             const currentShowHidden = useSettingsStore.getState().settings.showHidden;
             const tree = await listDirectory(path, currentShowHidden);
-            const editor = useEditorStore.getState();
-            editor.openFolder(path, tree);
-            editor.setActiveWorkspace('files');
+            useEditorStore.getState().openFolder(path, tree);
           },
           onError: (path, error) => {
             console.error(`Failed to open system path: ${path}`, error);
@@ -757,7 +725,7 @@ function App() {
 
   return (
     <div
-      className="h-screen flex flex-col bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-gray-100 overflow-hidden transition-colors duration-300 relative"
+      className="h-screen flex flex-col bg-background text-foreground overflow-hidden transition-colors duration-300 relative"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -825,26 +793,9 @@ function App() {
         />
       )}
 
-      {toolTabLimitPrompt && (
-        <ToolTabLimitDialog
-          count={toolTabLimitPrompt.count}
-          limit={toolTabLimitPrompt.limit}
-          onCancel={() => setToolTabLimitPrompt(null)}
-          onForceCreate={() => {
-            setToolTabLimitPrompt(null);
-            addToolTab();
-          }}
-          onOpenSettings={() => {
-            setToolTabLimitPrompt(null);
-            openSettings('ui', 'max-tool-tabs');
-          }}
-        />
-      )}
-
       {/* 顶部工具栏 */}
       <Toolbar
         onOpenFolder={handleOpenFolder}
-        onOpenTools={handleOpenTools}
         onNewFile={handleNewFile}
         onToggleSidebar={handleToggleSidebar}
       />
@@ -853,11 +804,11 @@ function App() {
         {/* 侧边栏 */}
         {shouldShowSidebar && (
           <>
-            {effectiveSidebarMode === 'outline' && activeFileTab ? (
+            {effectiveSidebarMode === 'outline' && activeTab ? (
               <MarkdownOutline
                 width={sidebarWidth}
-                content={activeFileTab.content}
-                documentName={activeFileTab.name}
+                content={activeTab.content}
+                documentName={activeTab.name}
               />
             ) : (
               <FileTree width={sidebarWidth} />
@@ -865,35 +816,22 @@ function App() {
             {/* 可拖拽的分隔条 */}
             <div
               onMouseDown={handleResizeStart}
-              className="shrink-0 w-1 h-full cursor-col-resize bg-gray-200 dark:bg-[#2d2d2d] hover:bg-brand/70 dark:hover:bg-brand active:bg-brand transition-colors duration-100"
+              className="shrink-0 w-1 h-full cursor-col-resize bg-border hover:bg-primary/70 active:bg-primary transition-colors duration-100"
             />
           </>
         )}
 
         {/* 主编辑区 */}
         <div className="flex-1 min-w-0 flex flex-col relative">
-          {/* 有任一标签时显示工作区切换与当前分组标签。 */}
           {tabs.length > 0 && (
             <TabBar
               onNewFile={handleNewFile}
-              onNewTool={handleOpenTools}
               onCloseTabs={requestCloseTabs}
             />
           )}
 
-          <div
-            key={activeWorkspace === 'tools'
-              ? activeToolTab?.id ?? 'empty-tools'
-              : tabs.length > 0 ? 'editor' : 'welcome'}
-            className={`flex-1 min-h-0 flex flex-col ${
-              activeWorkspace === 'files' && activeFileTab ? '' : 'animate-fade-in'
-            }`}
-          >
-            {activeWorkspace === 'tools' ? (
-              activeToolTab
-                ? <CommonToolsPage tab={activeToolTab} />
-                : <ToolWorkspaceEmpty onNewTool={handleOpenTools} />
-            ) : activeFileTab ? (
+          <div className="flex-1 min-h-0 flex flex-col">
+            {activeTab ? (
               <Editor
                 markdownSidebarMode={markdownSidebarMode}
                 onMarkdownSidebarModeChange={handleMarkdownSidebarMode}
@@ -907,9 +845,7 @@ function App() {
             )}
           </div>
 
-          {activeWorkspace === 'tools'
-            ? <ToolStatusBar activeTool={activeToolTab?.state.activeTool} />
-            : <StatusBar />}
+          <StatusBar />
         </div>
       </div>
 

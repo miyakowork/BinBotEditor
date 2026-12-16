@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { X, Plus, FileWarning, Blocks } from 'lucide-react';
+import { X, Plus, FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
@@ -12,11 +12,9 @@ import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
 import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import RenamePathDialog from './RenamePathDialog';
-import { isFileTab } from '../types';
 
 interface TabBarProps {
   onNewFile: () => void;
-  onNewTool: () => void;
   onCloseTabs: (ids: string[]) => void;
 }
 
@@ -34,19 +32,15 @@ interface TabPointerDrag {
   dragging: boolean;
 }
 
-function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
+function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   const tabs = useEditorStore((s) => s.tabs);
   const activeTabId = useEditorStore((s) => s.activeTabId);
-  const activeWorkspace = useEditorStore((s) => s.activeWorkspace);
   const setActiveTab = useEditorStore((s) => s.setActiveTab);
   const folderPath = useEditorStore((s) => s.folderPath);
   const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
   const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
   const reorderTab = useEditorStore((s) => s.reorderTab);
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
-  const fileTabs = tabs.filter(isFileTab);
-  const toolTabs = tabs.filter((tab) => tab.kind === 'tools');
-  const workspaceTabs = activeWorkspace === 'files' ? fileTabs : toolTabs;
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [pendingRename, setPendingRename] = useState<{ tabId: string; path: string; name: string } | null>(null);
@@ -61,75 +55,56 @@ function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
   };
 
   const buildMenuItems = (tabId: string): MenuItem[] => {
-    const idx = workspaceTabs.findIndex((t) => t.id === tabId);
-    const hasTabsToRight = idx > -1 && idx < workspaceTabs.length - 1;
-    const hasSavedTabs = workspaceTabs.some((tab) => (
-      isFileTab(tab) && Boolean(tab.path) && !tab.isDirty
-    ));
-    const targetTab = workspaceTabs.find((t) => t.id === tabId);
-    const targetFileTab = isFileTab(targetTab) ? targetTab : undefined;
-    const tabPath = targetFileTab?.path ?? null;
-    const workspaceLabel = activeWorkspace === 'files' ? '文件' : '工具';
-    const items: MenuItem[] = [
+    const idx = tabs.findIndex((tab) => tab.id === tabId);
+    if (idx === -1) return [];
+    const targetTab = tabs[idx];
+    const tabPath = targetTab.path;
+    const savedTabIds = tabs.filter((tab) => tab.path && !tab.isDirty).map((tab) => tab.id);
+    return [
       { label: '关闭', shortcut: '⌘W', onClick: () => onCloseTabs([tabId]) },
       {
         label: '关闭其他标签',
-        onClick: () => onCloseTabs(workspaceTabs.filter((tab) => tab.id !== tabId).map((tab) => tab.id)),
-        disabled: workspaceTabs.length <= 1,
+        onClick: () => onCloseTabs(tabs.filter((tab) => tab.id !== tabId).map((tab) => tab.id)),
+        disabled: tabs.length <= 1,
       },
       {
-        label: `关闭所有${workspaceLabel}标签`,
-        onClick: () => onCloseTabs(workspaceTabs.map((tab) => tab.id)),
+        label: '关闭所有标签',
+        onClick: () => onCloseTabs(tabs.map((tab) => tab.id)),
       },
-    ];
-    if (targetFileTab) {
-      items.push({
+      {
         label: '关闭已保存标签',
-        onClick: () => onCloseTabs(
-          workspaceTabs
-            .filter((tab) => isFileTab(tab) && Boolean(tab.path) && !tab.isDirty)
-            .map((tab) => tab.id),
-        ),
-        disabled: !hasSavedTabs,
-      });
-    }
-    items.push(
+        onClick: () => onCloseTabs(savedTabIds),
+        disabled: savedTabIds.length === 0,
+      },
       {
         label: '关闭右侧标签',
-        onClick: () => onCloseTabs(workspaceTabs.slice(idx + 1).map((tab) => tab.id)),
-        disabled: !hasTabsToRight,
+        onClick: () => onCloseTabs(tabs.slice(idx + 1).map((tab) => tab.id)),
+        disabled: idx === tabs.length - 1,
       },
-    );
-    if (targetFileTab) {
-      items.push(
-        { label: '', separator: true },
-        {
-          label: '在文件系统中打开',
-          onClick: () => {
-            if (tabPath) revealInFileManager(tabPath).catch((err) => console.error('Failed to reveal in file manager:', err));
-          },
-          disabled: !tabPath,
+      { label: '', separator: true },
+      {
+        label: '在文件系统中打开',
+        onClick: () => {
+          if (tabPath) revealInFileManager(tabPath).catch((err) => console.error('Failed to reveal in file manager:', err));
         },
-        {
-          label: '重命名…',
-          onClick: () => {
-            if (tabPath) {
-              setRenameError(null);
-              setPendingRename({ tabId: targetFileTab.id, path: tabPath, name: targetFileTab.name });
-            }
-          },
-          disabled: !tabPath,
+        disabled: !tabPath,
+      },
+      {
+        label: '重命名…',
+        onClick: () => {
+          if (tabPath) {
+            setRenameError(null);
+            setPendingRename({ tabId, path: tabPath, name: targetTab.name });
+          }
         },
-      );
-    }
-    items.push(
+        disabled: !tabPath,
+      },
       { label: '', separator: true },
       { label: '向右拆分', shortcut: '⌥⌘2', disabled: true },
       { label: '向下拆分', shortcut: '⌥⌘3', disabled: true },
       { label: '', separator: true },
       { label: '固定', disabled: true },
-    );
-    return items;
+    ];
   };
 
   const clearPointerDrag = () => {
@@ -243,34 +218,31 @@ function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
     : '';
 
   return (
-    <div className="flex items-stretch h-9 bg-gray-100 dark:bg-[#252526] border-b border-gray-200 dark:border-[#2d2d2d] select-none transition-colors duration-200">
+    <div className="flex items-stretch h-9 bg-sidebar border-b border-border select-none transition-colors duration-200">
       {/* Tabs (horizontally scrollable, shrink-wrap to content) */}
       <div
         role="tablist"
-        aria-label={activeWorkspace === 'files' ? '打开的文件标签' : '打开的工具标签'}
+        aria-label="打开的文件标签"
         className="flex items-stretch overflow-x-auto scrollbar-none"
       >
-        {workspaceTabs.map((tab) => {
+        {tabs.map((tab) => {
           const isActive = tab.id === activeTabId;
-          const fileTab = isFileTab(tab) ? tab : undefined;
-          const fileIcon = getFileIcon(tab.name);
-          const FileIcon = fileTab ? fileIcon.Icon : Blocks;
-          const fileIconColor = fileTab ? fileIcon.color : 'text-brand dark:text-violet-300';
+          const { Icon: FileIcon, color: fileIconColor } = getFileIcon(tab.name);
           return (
             <div
               key={tab.id}
               data-tab-id={tab.id}
               onContextMenu={(e) => handleContextMenu(e, tab.id)}
-              className={`group relative flex items-center h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-gray-200 dark:border-[#2d2d2d] text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-brand after:transition-all after:duration-200 ${
+              className={`group relative flex items-center h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-border text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-primary after:transition-all after:duration-200 ${
                 isActive
-                  ? 'bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-gray-100 after:opacity-100 after:scale-x-100'
-                  : 'bg-gray-100 dark:bg-[#252526] text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-[#2a2a2b] after:opacity-0 after:scale-x-0'
+                  ? 'bg-background text-foreground after:opacity-100 after:scale-x-100'
+                  : 'bg-sidebar text-muted-foreground hover:bg-secondary after:opacity-0 after:scale-x-0'
               }`}
             >
               {dropTarget?.tabId === tab.id && (
                 <span
                   aria-hidden="true"
-                  className={`pointer-events-none absolute inset-y-1 z-20 w-0.5 rounded-full bg-brand ${
+                  className={`pointer-events-none absolute inset-y-1 z-20 w-0.5 rounded-full bg-primary ${
                     dropTarget.placement === 'before' ? 'left-0' : 'right-0'
                   }`}
                 />
@@ -279,7 +251,7 @@ function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
                 role="tab"
                 aria-selected={isActive}
                 tabIndex={isActive ? 0 : -1}
-                title={fileTab?.isMissing ? `文件已删除：${fileTab.path || fileTab.name}` : (fileTab?.path || tab.name)}
+                title={tab.isMissing ? `文件已删除：${tab.path || tab.name}` : (tab.path || tab.name)}
                 activationMode="pointerup"
                 onPointerDown={(event) => handlePointerDown(event, tab.id)}
                 onPointerMove={handlePointerMove}
@@ -302,16 +274,16 @@ function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
                 }}
                 className="flex h-full min-w-0 flex-1 items-center gap-1.5 bg-transparent pl-3 pr-1.5 text-left"
               >
-              {/* 文件类型彩色图标 */}
-              {fileTab?.isMissing ? (
-                <FileWarning className="shrink-0 w-3.5 h-3.5 text-amber-500" />
-              ) : (
-                <FileIcon className={`shrink-0 w-3.5 h-3.5 ${fileIconColor}`} />
-              )}
+                {/* 文件类型彩色图标 */}
+                {tab.isMissing ? (
+                  <FileWarning className="shrink-0 w-3.5 h-3.5 text-amber-500" />
+                ) : (
+                  <FileIcon className={`shrink-0 w-3.5 h-3.5 ${fileIconColor}`} />
+                )}
 
-              <span className={`truncate flex-1 ${fileTab?.isMissing ? 'text-amber-600 dark:text-amber-400' : ''}`}>
-                {tab.name}
-              </span>
+                <span className={`truncate flex-1 ${tab.isMissing ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                  {tab.name}
+                </span>
               </FocusSafeNavigationItem>
 
               {/* Close button / dirty dot */}
@@ -322,11 +294,11 @@ function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
                     e.stopPropagation();
                     onCloseTabs([tab.id]);
                   }}
-                  className="mr-2 shrink-0 flex items-center justify-center w-4 h-4 rounded transition-transform duration-100 hover:scale-110 hover:bg-gray-300 dark:hover:bg-[#3a3a3a]"
+                  className="mr-2 shrink-0 flex items-center justify-center w-4 h-4 rounded transition-transform duration-100 hover:scale-110 hover:bg-secondary"
                 >
-                  {fileTab?.isDirty ? (
+                  {tab.isDirty ? (
                     <>
-                      <span className="w-2 h-2 rounded-full bg-brand animate-pulse-dot group-hover:hidden" />
+                      <span className="w-2 h-2 rounded-full bg-primary animate-pulse-dot group-hover:hidden" />
                       <X className="hidden group-hover:block w-3 h-3" />
                     </>
                   ) : (
@@ -339,17 +311,12 @@ function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
         })}
       </div>
 
-      {/* Context-aware new-tab button — 紧贴当前工作区标签右侧 */}
       <div className="shrink-0 flex items-center">
-        <Tooltip content={activeWorkspace === 'files' ? '新建文件' : '新建工具标签'}>
+        <Tooltip content="新建文件">
           <FocusSafeButton
-            aria-label={activeWorkspace === 'files' ? '新建文件' : '新建工具标签'}
-            onClick={activeWorkspace === 'files' ? onNewFile : onNewTool}
-            className={`flex h-full w-8 items-center justify-center transition-colors duration-150 ${
-              activeWorkspace === 'files'
-                ? 'text-gray-500 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-[#2d2d2d]'
-                : 'text-brand hover:bg-brand/10 dark:text-violet-300 dark:hover:bg-violet-400/10'
-            }`}
+            aria-label="新建文件"
+            onClick={onNewFile}
+            variant="ghost" size="icon" className="h-full w-8 rounded-none"
           >
             <Plus className="w-4 h-4" />
           </FocusSafeButton>
@@ -375,7 +342,7 @@ function TabBar({ onNewFile, onNewTool, onCloseTabs }: TabBarProps) {
           aiSource={{
             load: async () => {
               const currentTab = useEditorStore.getState().tabs.find((tab) => tab.id === pendingRename.tabId);
-              if (!isFileTab(currentTab) || currentTab.path !== pendingRename.path) {
+              if (!currentTab || currentTab.path !== pendingRename.path) {
                 throw new Error('文件状态已变化，请重新打开重命名弹窗');
               }
               return { content: currentTab.content, language: currentTab.language };

@@ -15,3 +15,9 @@ test('toolbar keeps an empty draggable center region', () => {
     /<div data-tauri-drag-region className="flex-1 h-full flex items-center justify-center"\s*\/>/,
   );
 });
+
+test('the main toolbar contains only file and editor controls', () => {
+  const labels = Array.from(toolbarSource.matchAll(/aria-label="([^"]+)"/g), (match) => match[1]);
+  assert.deepEqual(labels, ['切换侧边栏', '打开文件夹', '新建文件', '在文件中查找', '切换主题', '设置']);
+  assert.doesNotMatch(toolbarSource, /role="tablist"/);
+});

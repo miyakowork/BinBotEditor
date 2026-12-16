@@ -1,13 +1,13 @@
 import { forwardRef } from 'react';
 import type {
-  ButtonHTMLAttributes,
   MouseEvent,
   PointerEvent,
 } from 'react';
+import { Button, type ButtonProps } from './button';
 import { restoreEditorFocus } from '../../utils/focusCoordinator';
 import { preservesNativeSubmitClick, submitOnPrimaryPointer } from '../../utils/focusSafeSubmit';
 
-export interface FocusSafeButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface FocusSafeButtonProps extends ButtonProps {
   restoreFocus?: 'editor' | 'none';
   activationMode?: 'pointerdown' | 'pointerup';
 }
@@ -66,7 +66,7 @@ const FocusSafeButton = forwardRef<HTMLButtonElement, FocusSafeButtonProps>(
     };
 
     return (
-      <button
+      <Button
         {...props}
         ref={ref}
         type={type}

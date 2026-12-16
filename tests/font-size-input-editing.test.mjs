@@ -12,7 +12,9 @@ const settingsSource = readFileSync(
 );
 
 test('number input keeps an editable text draft instead of immediately restoring the numeric value', () => {
+  assert.match(numberInputSource, /<Input\s[\s\S]*?type="number"/);
   assert.match(numberInputSource, /useState\(String\(value\)\)/);
+  assert.match(numberInputSource, /setDraft\(String\(value\)\);\s*\}, \[value\]\)/);
   assert.match(numberInputSource, /value=\{draft\}/);
   assert.match(numberInputSource, /const raw = e\.target\.value;\s*setDraft\(raw\);/);
   assert.match(numberInputSource, /if \(raw === ''\) return;/);
@@ -22,6 +24,7 @@ test('number input normalizes empty and out-of-range drafts when editing finishe
   assert.match(numberInputSource, /const commitDraft = \(\) => \{/);
   assert.match(numberInputSource, /Math\.min\(max, Math\.max\(min, parsed\)\)/);
   assert.match(numberInputSource, /onBlur=\{commitDraft\}/);
+  assert.match(numberInputSource, /if \(e\.nativeEvent\.isComposing \|\| e\.nativeEvent\.keyCode === 229\) return;/);
   assert.match(numberInputSource, /if \(e\.key === 'Enter'\) e\.currentTarget\.blur\(\);/);
 });
 

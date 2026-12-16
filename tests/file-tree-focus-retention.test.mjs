@@ -35,7 +35,7 @@ test('file-tree active background spans the full row without centering its conte
   )?.[0] ?? '';
 
   assert.match(treeItem, /className=\{`[^`]*\bw-full\b[^`]*\btext-left\b[^`]*`\}/);
-  assert.match(treeItem, /isActive[\s\S]*?'bg-brand\/10 dark:bg-brand\/20/);
+  assert.match(treeItem, /isActive[\s\S]*?'bg-accent text-accent-foreground/);
 });
 
 test('file-tree rows keep a comfortable 28px minimum height', () => {

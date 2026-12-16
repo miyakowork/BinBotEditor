@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { FolderOpen, Loader2, RefreshCw, SlidersHorizontal, Sparkles, Undo2 } from 'lucide-react';
-import { languages } from '../utils/languages';
+import { languages, type LanguageConfig } from '../utils/languages';
 import { getLanguageIcon } from '../utils/fileIcons';
 import { pickFolder } from '../utils/fileOps';
 import { splitFileName } from '../ai/filename';
@@ -12,9 +12,13 @@ import type { NewFileFilenameRequestSnapshot } from '../ai/generateFilename';
 import { useAiCatalogStore } from '../ai/catalogStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { aiFilenameErrorMessage } from '../editor/contextMenuActions';
-import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Input } from './ui/input';
+import {
+  Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput,
+  ComboboxItem, ComboboxList, ComboboxTrigger, ComboboxValue,
+} from './ui/combobox';
 import FocusSafeButton from './ui/FocusSafeButton';
-import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 import { ensureAiVaultUnlocked } from '../ai/vaultStore';
 
 interface NewFileDialogProps {
@@ -49,7 +53,6 @@ function NewFileDialog({
 }: NewFileDialogProps) {
   const [baseName, setBaseName] = useState(initialBaseName);
   const [selectedLang, setSelectedLang] = useState(initialLanguage);
-  const [searchTerm, setSearchTerm] = useState('');
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [targetDir, setTargetDir] = useState<string | null>(defaultDir);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -68,9 +71,6 @@ function NewFileDialog({
   const aiFilenameMaxChars = useSettingsStore((s) => s.settings.aiFilenameMaxChars);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const langDropdownRef = useRef<HTMLDivElement>(null);
-  const langSearchRef = useRef<HTMLInputElement>(null);
   const aiRequestId = useRef(0);
   const selectedLanguageRef = useRef(selectedLang);
   selectedLanguageRef.current = selectedLang;
@@ -81,9 +81,6 @@ function NewFileDialog({
   const handleCancel = () => {
     if (!submitting) onCancel();
   };
-
-  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: nameInputRef, onEscape: handleCancel });
-  useTemporaryFocus({ active: langDropdownOpen, containerRef: langDropdownRef, initialFocusRef: langSearchRef, onEscape: () => { setLangDropdownOpen(false); setSearchTerm(''); } });
 
   useEffect(() => () => {
     aiRequestId.current += 1;
@@ -111,27 +108,6 @@ function NewFileDialog({
     setAiMessage(null);
   }, [aiProviderId, catalogStatus, loadAiCatalog]);
 
-  // 点击外部关闭语言下拉
-  useEffect(() => {
-    if (!langDropdownOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (langDropdownRef.current && !langDropdownRef.current.contains(e.target as Node)) {
-        setLangDropdownOpen(false);
-        setSearchTerm('');
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [langDropdownOpen]);
-
-  const filteredLanguages = useMemo(() => {
-    if (!searchTerm) return languages;
-    const term = searchTerm.toLowerCase();
-    return languages.filter(
-      (l) => l.name.toLowerCase().includes(term) || l.id.toLowerCase().includes(term)
-    );
-  }, [searchTerm]);
-
   // 文件名输入框只允许输入名称（不允许包含 "."）
   const handleBaseNameChange = (value: string) => {
     // 过滤掉 "." 字符，防止用户手动输入扩展名
@@ -149,8 +125,6 @@ function NewFileDialog({
   const handleSelectLang = (langId: string) => {
     invalidateAiGeneration('语言已更改，请重新生成');
     setSelectedLang(langId);
-    setLangDropdownOpen(false);
-    setSearchTerm('');
     setSubmitError(null);
     nameInputRef.current?.focus();
   };
@@ -264,14 +238,7 @@ function NewFileDialog({
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && e.target === nameInputRef.current) {
-      e.preventDefault();
-      void handleSubmit();
-    }
-  };
-
-  const selectedLangName = languages.find((l) => l.id === selectedLang)?.name || 'Plain Text';
+  const selectedLanguage = languages.find((language) => language.id === selectedLang);
   const aiActionLabel = isGenerating
     ? '正在生成…'
     : aiAvailability === 'checking'
@@ -283,229 +250,211 @@ function NewFileDialog({
           : 'AI 命名';
   const aiActionDisabled = isGenerating || aiAvailability === 'checking';
   const aiActionClass = aiAvailability === 'ready'
-    ? 'text-brand dark:text-violet-300 bg-brand/5 dark:bg-brand/10 hover:bg-brand/10 dark:hover:bg-brand/20'
-    : 'text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-[#2a2a2b] hover:bg-gray-200 dark:hover:bg-[#333]';
+    ? 'bg-primary/5 text-primary hover:bg-primary/10'
+    : 'bg-muted text-muted-foreground hover:bg-accent';
 
   return (
-    <FocusSafeBackdrop
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/50 backdrop-blur-sm animate-fade-in"
-      onDismiss={handleCancel}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        className="w-[400px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c]"
-        onKeyDown={handleKeyDown}
-      >
-        {/* 标题 */}
-        <div className="px-5 pt-5 pb-3 rounded-t-lg overflow-hidden">
-          <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-200">新建文件</h2>
-        </div>
-
-        {/* 表单 */}
-        <div className="px-5 pb-4 space-y-4">
-          {/* 文件名 */}
-          <div>
-            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1.5">文件名</label>
-            <div className="flex items-stretch w-full rounded-md border border-gray-200 dark:border-[#3c3c3c] bg-gray-50 dark:bg-[#1e1e1e] overflow-hidden focus-within:border-brand dark:focus-within:border-brand transition-colors">
-              <input
-                ref={nameInputRef}
-                type="text"
-                value={baseName}
-                onChange={(e) => handleBaseNameChange(e.target.value)}
-                disabled={isGenerating}
-                aria-busy={isGenerating}
-                aria-describedby={[
-                  aiMessage ? 'new-file-ai-status' : null,
-                  submitError ? 'new-file-submit-error' : null,
-                ].filter(Boolean).join(' ') || undefined}
-                placeholder="untitled"
-                className="flex-1 min-w-0 px-3 py-2 text-sm bg-transparent outline-none text-gray-800 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 disabled:cursor-wait disabled:text-gray-400 dark:disabled:text-gray-500"
-              />
-              {ext && (
-                <span className="shrink-0 flex items-center px-3 py-2 text-sm text-gray-400 dark:text-gray-500 border-l border-gray-200 dark:border-[#3c3c3c] bg-gray-100 dark:bg-[#2a2a2b] select-none">
-                  {ext}
-                </span>
-              )}
-              <FocusSafeButton
-                aria-label={aiActionLabel}
-                disabled={aiActionDisabled}
-                onClick={handleAiAction}
-                className={`shrink-0 flex min-w-[92px] items-center justify-center gap-1.5 border-l border-gray-200 px-2.5 py-2 text-xs font-medium transition-colors dark:border-[#3c3c3c] disabled:cursor-wait disabled:opacity-70 ${aiActionClass}`}
-              >
-                {isGenerating || aiAvailability === 'checking' ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : aiAvailability === 'unconfigured' ? (
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                ) : aiAvailability === 'error' ? (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
+    <Dialog open onOpenChange={(open) => { if (!open) handleCancel(); }}>
+      <DialogContent initialFocus={nameInputRef} className="w-[420px]">
+        <DialogTitle className="px-5 pb-3 pt-5 text-base font-semibold">新建文件</DialogTitle>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleSubmit();
+          }}
+        >
+          <div className="px-5 pb-4 space-y-4">
+            {/* 文件名 */}
+            <div>
+              <label htmlFor="new-file-name" className="mb-1.5 block text-xs font-medium">文件名</label>
+              <div className="flex overflow-hidden rounded-md border border-input bg-background shadow-sm transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+                <Input
+                  ref={nameInputRef}
+                  id="new-file-name"
+                  type="text"
+                  value={baseName}
+                  onChange={(e) => handleBaseNameChange(e.target.value)}
+                  disabled={isGenerating}
+                  aria-busy={isGenerating}
+                  aria-describedby={[
+                    aiMessage ? 'new-file-ai-status' : null,
+                    submitError ? 'new-file-submit-error' : null,
+                  ].filter(Boolean).join(' ') || undefined}
+                  placeholder="untitled"
+                  className="min-w-0 flex-1 rounded-none border-0 shadow-none focus-visible:ring-0 disabled:cursor-wait"
+                />
+                {ext && (
+                  <span className="flex shrink-0 select-none items-center border-l border-input bg-muted px-3 text-sm text-muted-foreground">
+                    {ext}
+                  </span>
                 )}
-                <span>{aiActionLabel}</span>
-              </FocusSafeButton>
-            </div>
-            {(aiMessage || aiUndoBaseName !== null) && (
-              <div className="mt-1.5 flex min-h-6 items-start justify-between gap-2">
-                {aiMessage?.tone === 'error' ? (
-                  <p
-                    id="new-file-ai-status"
-                    role="alert"
-                    className="min-w-0 flex-1 rounded-md bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300"
-                  >
-                    {aiMessage.text}
-                  </p>
-                ) : aiMessage ? (
-                  <p
-                    id="new-file-ai-status"
-                    role="status"
-                    aria-live="polite"
-                    className={`min-w-0 flex-1 px-0.5 py-1 text-xs ${
-                      aiMessage.tone === 'success'
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-gray-500 dark:text-gray-400'
-                    }`}
-                  >
-                    {aiMessage.text}
-                  </p>
-                ) : <span className="flex-1" />}
-                {aiUndoBaseName !== null && (
-                  <FocusSafeButton
-                    aria-label="撤回 AI 命名"
-                    disabled={isGenerating}
-                    onClick={handleUndoAiName}
-                    className="shrink-0 flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-brand transition-colors hover:bg-brand/5 dark:text-violet-300 dark:hover:bg-brand/10 disabled:opacity-50"
-                  >
-                    <Undo2 className="h-3.5 w-3.5" />
-                    撤回
-                  </FocusSafeButton>
-                )}
-              </div>
-            )}
-            {submitError && (
-              <p
-                id="new-file-submit-error"
-                role="alert"
-                className="mt-1.5 rounded-md bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300"
-              >
-                {submitError}
-              </p>
-            )}
-          </div>
-
-          {/* 语言类型 */}
-          <div>
-            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1.5">语言类型</label>
-            <div className="relative" ref={langDropdownRef}>
-              <FocusSafeButton
-                onClick={() => setLangDropdownOpen((v) => !v)}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md outline-none text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-[#555] focus:border-brand dark:focus:border-brand transition-colors"
-              >
-                <span>{selectedLangName}</span>
-                <svg
-                  className={`w-4 h-4 text-gray-400 transition-transform duration-150 ${langDropdownOpen ? 'rotate-180' : ''}`}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+                <FocusSafeButton
+                  aria-label={aiActionLabel}
+                  disabled={aiActionDisabled}
+                  onClick={handleAiAction}
+                  variant="ghost"
+                  size="sm"
+                  className={`h-auto min-w-[92px] shrink-0 rounded-none border-l border-input ${aiActionClass}`}
                 >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </FocusSafeButton>
-
-              {langDropdownOpen && (
-                <div ref={langDropdownRef} className="absolute top-full left-0 right-0 mt-1 max-h-52 bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md shadow-lg z-10 flex flex-col overflow-hidden">
-                  <div className="px-2 py-1.5 border-b border-gray-200 dark:border-[#3c3c3c]">
-                    <input
-                      ref={langSearchRef}
-                      type="text"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Escape') {
-                          setLangDropdownOpen(false);
-                          setSearchTerm('');
-                        } else if (e.key === 'Enter' && filteredLanguages.length > 0) {
-                          handleSelectLang(filteredLanguages[0].id);
-                        }
-                      }}
-                      placeholder="搜索语言…"
-                      className="w-full px-2 py-1 text-xs bg-gray-50 dark:bg-[#2d2d2d] border border-gray-200 dark:border-[#555] rounded outline-none text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand dark:focus:border-brand"
-                    />
-                  </div>
-                  <ul className="overflow-y-auto flex-1 py-1">
-                    {filteredLanguages.length === 0 ? (
-                      <li className="px-3 py-1.5 text-xs text-gray-400 dark:text-gray-500 italic">无匹配语言</li>
-                    ) : (
-                      filteredLanguages.map((lang) => {
-                      const { Icon, color } = getLanguageIcon(lang.id);
-                      return (
-                        <li key={lang.id}>
-                        <FocusSafeButton
-                          onClick={() => handleSelectLang(lang.id)}
-                          className={`flex w-full items-center justify-start gap-2 px-3 py-1.5 text-left text-sm cursor-pointer transition-colors duration-100 ${
-                            lang.id === selectedLang
-                              ? 'bg-brand/5 dark:bg-brand/25 text-brand dark:text-violet-300 font-medium'
-                              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2a2d2e]'
-                          }`}
-                        >
-                          <Icon size={16} className={`shrink-0 ${color}`} />
-                          <span className="min-w-0 flex-1 text-left">{lang.name}</span>
-                          {lang.id === selectedLang && (
-                            <span className="text-brand dark:text-violet-300">✓</span>
-                          )}
-                        </FocusSafeButton>
-                        </li>
-                      );
-                    })
-                    )}
-                  </ul>
+                  {isGenerating || aiAvailability === 'checking' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : aiAvailability === 'unconfigured' ? (
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                  ) : aiAvailability === 'error' ? (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  <span>{aiActionLabel}</span>
+                </FocusSafeButton>
+              </div>
+              {(aiMessage || aiUndoBaseName !== null) && (
+                <div className="mt-1.5 flex min-h-6 items-start justify-between gap-2">
+                  {aiMessage?.tone === 'error' ? (
+                    <p
+                      id="new-file-ai-status"
+                      role="alert"
+                      className="min-w-0 flex-1 rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
+                    >
+                      {aiMessage.text}
+                    </p>
+                  ) : aiMessage ? (
+                    <p
+                      id="new-file-ai-status"
+                      role="status"
+                      aria-live="polite"
+                      className={`min-w-0 flex-1 px-0.5 py-1 text-xs ${
+                        aiMessage.tone === 'success'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-muted-foreground'
+                      }`}
+                    >
+                      {aiMessage.text}
+                    </p>
+                  ) : <span className="flex-1" />}
+                  {aiUndoBaseName !== null && (
+                    <FocusSafeButton
+                      aria-label="撤回 AI 命名"
+                      disabled={isGenerating}
+                      onClick={handleUndoAiName}
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 shrink-0 gap-1 px-2 text-primary"
+                    >
+                      <Undo2 className="h-3.5 w-3.5" />
+                      撤回
+                    </FocusSafeButton>
+                  )}
                 </div>
               )}
+              {submitError && (
+                <p
+                  id="new-file-submit-error"
+                  role="alert"
+                  className="mt-1.5 rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
+                >
+                  {submitError}
+                </p>
+              )}
+            </div>
+
+            {/* 语言类型 */}
+            <div>
+              <label htmlFor="new-file-language" className="mb-1.5 block text-xs font-medium">语言类型</label>
+              <Combobox<LanguageConfig>
+                items={languages}
+                value={selectedLanguage ?? null}
+                itemToStringLabel={(language) => language.name}
+                itemToStringValue={(language) => language.id}
+                filter={(language, query) => {
+                  const term = query.toLowerCase();
+                  return language.name.toLowerCase().includes(term) || language.id.toLowerCase().includes(term);
+                }}
+                autoHighlight
+                open={langDropdownOpen}
+                onOpenChange={setLangDropdownOpen}
+                onValueChange={(language) => { if (language) handleSelectLang(language.id); }}
+              >
+                <ComboboxTrigger
+                  id="new-file-language"
+                  className="h-9 w-full text-sm"
+                  onPointerDown={(event) => {
+                    // WKWebView may consume the click after blurring the filename field.
+                    if (event.button !== 0 || event.defaultPrevented) return;
+                    event.preventDefault();
+                    setLangDropdownOpen((open) => !open);
+                  }}
+                >
+                  <ComboboxValue placeholder="Plain Text" />
+                </ComboboxTrigger>
+                <ComboboxContent aria-label="选择语言类型">
+                  <ComboboxInput aria-label="搜索语言" placeholder="搜索语言…" />
+                  <ComboboxEmpty className="text-center text-muted-foreground">
+                    <div className="px-3 py-2">无匹配语言</div>
+                  </ComboboxEmpty>
+                  <ComboboxList>
+                    {(lang: LanguageConfig) => {
+                      const { Icon, color } = getLanguageIcon(lang.id);
+                      return (
+                        <ComboboxItem key={lang.id} value={lang}>
+                          <span className="flex items-center justify-start gap-2 text-left">
+                            <Icon size={16} className={`shrink-0 ${color}`} />
+                            <span className="truncate">{lang.name}</span>
+                          </span>
+                        </ComboboxItem>
+                      );
+                    }}
+                  </ComboboxList>
+                </ComboboxContent>
+              </Combobox>
+            </div>
+
+            {/* 存放位置 */}
+            <div>
+              <p className="mb-1.5 text-xs font-medium">存放位置</p>
+              <div className="flex overflow-hidden rounded-md border border-input bg-background shadow-sm">
+                <span
+                  title={targetDir || undefined}
+                  className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm"
+                  dir="ltr"
+                >
+                  {targetDir || '请选择存放位置'}
+                </span>
+                <FocusSafeButton
+                  onClick={handlePickDir}
+                  variant="ghost"
+                  size="sm"
+                  className="h-auto shrink-0 rounded-none border-l border-input bg-muted"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  更改
+                </FocusSafeButton>
+              </div>
             </div>
           </div>
 
-          {/* 存放位置 */}
-          <div>
-            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1.5">存放位置</label>
-            <div className="flex items-stretch w-full rounded-md border border-gray-200 dark:border-[#3c3c3c] bg-gray-50 dark:bg-[#1e1e1e] overflow-hidden">
-              <span
-                title={targetDir || undefined}
-                className="flex-1 min-w-0 truncate px-3 py-2 text-left text-sm text-gray-700 dark:text-gray-300"
-                dir="ltr"
-              >
-                {targetDir || '未选择（将作为未保存文件创建）'}
-              </span>
-              <FocusSafeButton
-                onClick={handlePickDir}
-                className="shrink-0 flex items-center gap-1 px-3 py-2 text-sm text-gray-500 dark:text-gray-400 border-l border-gray-200 dark:border-[#3c3c3c] bg-gray-100 dark:bg-[#2a2a2b] hover:bg-gray-200 dark:hover:bg-[#333] transition-colors"
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-                更改
-              </FocusSafeButton>
-            </div>
+          {/* 操作按钮 */}
+          <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
+            <FocusSafeButton
+              disabled={submitting}
+              onClick={handleCancel}
+              variant="ghost"
+              size="default"
+            >
+              取消
+            </FocusSafeButton>
+            <FocusSafeButton
+              disabled={submitting || isGenerating}
+              type="submit"
+              variant="default"
+              size="default"
+            >
+              {submitting ? '正在创建…' : isGenerating ? '等待 AI 命名…' : '创建'}
+            </FocusSafeButton>
           </div>
-        </div>
-
-        {/* 操作按钮 */}
-        <div className="flex items-center justify-end gap-2 px-5 py-3 bg-gray-50 dark:bg-[#1e1e1e] border-t border-gray-200 dark:border-[#3c3c3c] rounded-b-lg overflow-hidden">
-          <FocusSafeButton
-            disabled={submitting}
-            onClick={handleCancel}
-            className="px-4 py-1.5 text-sm rounded-md text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#2d2d2d] transition-colors disabled:opacity-50"
-          >
-            取消
-          </FocusSafeButton>
-          <FocusSafeButton
-            disabled={submitting || isGenerating}
-            onClick={() => { void handleSubmit(); }}
-            className="px-4 py-1.5 text-sm rounded-md bg-brand hover:bg-brand-strong text-white font-medium transition-colors disabled:cursor-wait disabled:opacity-60"
-          >
-            {submitting ? '正在创建…' : isGenerating ? '等待 AI 命名…' : '创建'}
-          </FocusSafeButton>
-        </div>
-      </div>
-    </FocusSafeBackdrop>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -197,28 +197,14 @@ impl AiState {
 const MAX_FILENAME_CONTENT_CHARS: usize = 16_384;
 const MAX_FILENAME_SYSTEM_PROMPT_CHARS: usize = 4_096;
 const MAX_FILENAME_OUTPUT_TOKENS: u32 = 128;
-const MAX_TRANSLATION_CONTENT_CHARS: usize = 12_000;
-const MAX_TRANSLATION_SYSTEM_PROMPT_CHARS: usize = 4_096;
-const MAX_TRANSLATION_OUTPUT_TOKENS: u32 = 8_192;
 
 fn validate_public_request(request: &AiRequest) -> Result<(), AiError> {
-    let valid = match request.capability {
-        AiCapability::FilenameGeneration => {
-            request.user_content.chars().count() <= MAX_FILENAME_CONTENT_CHARS
-                && request.system_prompt.chars().count() <= MAX_FILENAME_SYSTEM_PROMPT_CHARS
-                && !request.system_prompt.trim().is_empty()
-                && (1..=MAX_FILENAME_OUTPUT_TOKENS).contains(&request.max_output_tokens)
-                && request.response_format == AiResponseFormat::JsonObject
-        }
-        AiCapability::Translation => {
-            !request.user_content.trim().is_empty()
-                && request.user_content.chars().count() <= MAX_TRANSLATION_CONTENT_CHARS
-                && request.system_prompt.chars().count() <= MAX_TRANSLATION_SYSTEM_PROMPT_CHARS
-                && !request.system_prompt.trim().is_empty()
-                && (1..=MAX_TRANSLATION_OUTPUT_TOKENS).contains(&request.max_output_tokens)
-                && request.response_format == AiResponseFormat::JsonObject
-        }
-    };
+    let valid = request.capability == AiCapability::FilenameGeneration
+        && request.user_content.chars().count() <= MAX_FILENAME_CONTENT_CHARS
+        && request.system_prompt.chars().count() <= MAX_FILENAME_SYSTEM_PROMPT_CHARS
+        && !request.system_prompt.trim().is_empty()
+        && (1..=MAX_FILENAME_OUTPUT_TOKENS).contains(&request.max_output_tokens)
+        && request.response_format == AiResponseFormat::JsonObject;
     if valid {
         Ok(())
     } else {

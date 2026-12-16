@@ -8,11 +8,10 @@ function readSource(relativePath) {
 }
 
 const buttonSource = readSource('src/components/ui/FocusSafeButton.tsx');
-const backdropSource = readSource('src/components/ui/FocusSafeBackdrop.tsx');
+const dialogSource = readSource('src/components/ui/dialog.tsx');
+const menuSource = readSource('src/components/ui/dropdown-menu.tsx');
 const menuItemSource = readSource('src/components/ui/FocusSafeMenuItem.tsx');
 const navigationItemSource = readSource('src/components/ui/FocusSafeNavigationItem.tsx');
-const temporaryFocusSource = readSource('src/hooks/useTemporaryFocus.ts');
-const temporaryFocusKeydownSource = readSource('src/utils/temporaryFocusKeydown.ts');
 const temporarySurfaceSources = {
   NewFileDialog: readSource('src/components/NewFileDialog.tsx'),
   SaveChangesDialog: readSource('src/components/SaveChangesDialog.tsx'),
@@ -21,11 +20,10 @@ const temporarySurfaceSources = {
   DeletePathDialog: readSource('src/components/DeletePathDialog.tsx'),
   Settings: readSource('src/components/Settings.tsx'),
   GlobalSearch: readSource('src/components/GlobalSearch.tsx'),
-  CustomSelect: readSource('src/components/ui/CustomSelect.tsx'),
+  AiVaultDialog: readSource('src/components/AiVaultDialog.tsx'),
   StatusBar: readSource('src/components/StatusBar.tsx'),
 };
 const contextMenuSource = readSource('src/components/ContextMenu.tsx');
-const focusCoordinatorSource = readSource('src/utils/focusCoordinator.ts');
 const remainingActionSources = {
   WelcomeScreen: readSource('src/components/WelcomeScreen.tsx'),
   Editor: readSource('src/components/Editor.tsx'),
@@ -37,8 +35,6 @@ const remainingActionSources = {
   JsonToolbar: readSource('src/components/JsonToolbar.tsx'),
   MarkdownToolbar: readSource('src/components/MarkdownToolbar.tsx'),
   StatusBar: readSource('src/components/StatusBar.tsx'),
-  CommonToolsPage: readSource('src/components/CommonToolsPage.tsx'),
-  CommonToolsToolbar: readSource('src/components/CommonToolsToolbar.tsx'),
 };
 
 test('focus-safe button activates primary pointer down once and preserves keyboard clicks', () => {
@@ -51,73 +47,56 @@ test('focus-safe button activates primary pointer down once and preserves keyboa
   assert.match(buttonSource, /restoreEditorFocus\(\)/);
 });
 
-test('focus-safe backdrop dismisses only primary presses on the backdrop itself', () => {
-  assert.match(backdropSource, /if \(event\.button !== 0 \|\| event\.target !== event\.currentTarget\) return;/);
-  assert.match(backdropSource, /onDismiss\(\);/);
-  assert.match(backdropSource, /onPointerDown=\{handlePointerDown\}/);
+test('Base UI owns the modal portal, backdrop, and focus scope', () => {
+  assert.match(dialogSource, /from '@base-ui\/react\/dialog'/);
+  assert.match(dialogSource, /DialogPrimitive\.Portal>[\s\S]*?<DialogPrimitive\.Backdrop[\s\S]*?<DialogPrimitive\.Popup/);
+  assert.match(dialogSource, /aria-modal="true"/);
+  assert.doesNotMatch(dialogSource, /finalFocus=\{false\}|useTemporaryFocus/);
 });
 
-test('semantic focus-safe primitives declare their focus ownership', () => {
-  assert.match(menuItemSource, /FocusSafeButton/);
+test('semantic buttons compose Base UI while keeping navigation ownership', () => {
+  assert.match(buttonSource, /<Button\s/);
+  assert.match(readSource('src/components/ui/button.tsx'), /from '@base-ui\/react\/button'/);
+  assert.match(menuItemSource, /<ContextMenu\.Item[\s\S]*?nativeButton[\s\S]*?render=\{<FocusSafeButton/);
   assert.match(navigationItemSource, /data-focus-navigation-owner/);
 });
 
-test('temporary focus pushes, traps, escapes, and restores its focus layer', () => {
-  assert.match(temporaryFocusSource, /pushFocusLayer/);
-  assert.match(temporaryFocusSource, /restoreFocusLayer/);
-  assert.match(temporaryFocusSource, /handleTemporaryFocusKeyDown/);
-  assert.match(temporaryFocusKeydownSource, /Tab/);
-  assert.match(temporaryFocusKeydownSource, /Escape/);
-});
-
-test('temporary surfaces use the shared focus lifecycle without fixed-delay initial focus', () => {
+test('dialogs expose a name and an explicit initial focus without a second focus trap', () => {
   for (const [name, source] of Object.entries(temporarySurfaceSources)) {
-    assert.match(source, /useTemporaryFocus/, `${name} should use useTemporaryFocus`);
-    assert.match(source, /containerRef:/, `${name} should provide a focus container`);
-    assert.doesNotMatch(source, /setTimeout\(\(\) => [^\n]*\.focus\(/, `${name} should not delay focus with setTimeout`);
-  }
-  for (const name of ['NewFileDialog', 'SaveChangesDialog', 'DefaultFolderDialog', 'RenamePathDialog', 'DeletePathDialog', 'Settings', 'GlobalSearch', 'StatusBar']) {
-    const source = temporarySurfaceSources[name];
-    assert.match(source, /role="dialog"/, `${name} should expose a dialog role`);
-    assert.match(source, /aria-modal="true"/, `${name} should expose modal semantics`);
+    assert.match(source, /<Dialog open onOpenChange=/, name);
+    assert.match(source, /<DialogContent[^>]*initialFocus=\{\w+\}/, name);
+    assert.match(source, /<DialogTitle\b/, name);
+    assert.doesNotMatch(source, /useTemporaryFocus|FocusSafeBackdrop|setTimeout\(\(\) => [^\n]*\.focus\(/, name);
   }
 });
 
-test('settings opens with neutral focus unless an explicit setting target is requested', () => {
-  const settings = temporarySurfaceSources.Settings;
-  assert.match(
-    settings,
-    /useTemporaryFocus\(\{[\s\S]*?initialFocusRef: initialTarget === 'max-tool-tabs' \? maxToolTabsInputRef : dialogRef,[\s\S]*?onEscape: closeSettings/,
-  );
-  assert.match(settings, /<div ref=\{dialogRef\}[^>]*tabIndex=\{-1\}[^>]*role="dialog"/);
-  assert.doesNotMatch(settings, /closeButtonRef/);
+test('settings and save confirmation use neutral focus, deletion starts on Cancel', () => {
+  const { Settings, SaveChangesDialog, DeletePathDialog } = temporarySurfaceSources;
+  for (const source of [Settings, SaveChangesDialog]) {
+    assert.match(source, /<DialogContent\s+ref=\{dialogRef\}\s+initialFocus=\{dialogRef\}/);
+  }
+  assert.match(SaveChangesDialog, /<form onSubmit=\{handleSubmit\}>/);
+  assert.match(DeletePathDialog, /initialFocus=\{cancelRef\}/);
+  assert.match(DeletePathDialog, /ref=\{cancelRef\}[\s\S]*?onClick=\{onCancel\}/);
 });
 
-test('save changes dialog opens with neutral form focus instead of selecting cancel', () => {
-  const dialog = temporarySurfaceSources.SaveChangesDialog;
-  assert.match(
-    dialog,
-    /useTemporaryFocus\(\{[\s\S]*?containerRef: dialogRef,[\s\S]*?initialFocusRef: dialogRef,[\s\S]*?onEscape:/,
-  );
-  assert.match(dialog, /<form[\s\S]*?ref=\{dialogRef\}[\s\S]*?tabIndex=\{-1\}[\s\S]*?role="dialog"/);
-  assert.match(dialog, /outline-none/);
-  assert.doesNotMatch(dialog, /cancelRef/);
+test('selectors open on the initial press and contain Escape inside the popup', () => {
+  const source = readSource('src/components/ui/CustomSelect.tsx');
+  assert.match(source, /if \(event\.button !== 0 \|\| disabled \|\| event\.defaultPrevented\) return;/);
+  assert.match(source, /event\.preventDefault\(\);[\s\S]*?setOpen\(\(current\) => !current\)/);
+  for (const kind of ['Select', 'Combobox']) {
+    assert.match(source, new RegExp('<' + kind + 'Trigger [^>]*onPointerDown=\\{toggleOnPress\\}'));
+    const primitive = readSource('src/components/ui/' + kind.toLowerCase() + '.tsx');
+    assert.match(primitive, /<Primitive\.Popup[\s\S]*?event\.key === 'Escape'\) event\.stopPropagation\(\)/);
+  }
 });
 
-test('context menus use semantic focus-safe items and a temporary focus layer', () => {
-  assert.match(contextMenuSource, /useTemporaryFocus/);
-  assert.match(contextMenuSource, /role="menu"/);
-  assert.match(contextMenuSource, /FocusSafeMenuItem/);
-});
-
-test('context menus open with neutral container focus instead of selecting an action', () => {
-  assert.match(
-    contextMenuSource,
-    /useTemporaryFocus\(\{ active: true, containerRef: menuRef, initialFocusRef: menuRef, onEscape: onClose \}\)/,
-  );
-  assert.match(contextMenuSource, /<div[\s\S]*?ref=\{menuRef\}[\s\S]*?tabIndex=\{-1\}[\s\S]*?role="menu"/);
-  assert.match(contextMenuSource, /outline-none/);
-  assert.doesNotMatch(contextMenuSource, /firstItemRef/);
+test('context menus start with neutral popup focus and let Base UI restore it', () => {
+  assert.match(contextMenuSource, /<ContextMenuRoot open onOpenChange=/);
+  assert.match(contextMenuSource, /<ContextMenuContent[\s\S]*?tabIndex=\{-1\}/);
+  assert.match(contextMenuSource, /<FocusSafeMenuItem/);
+  assert.match(menuSource, /<ContextMenu\.Popup/);
+  assert.doesNotMatch(contextMenuSource, /firstItemRef|useTemporaryFocus|finalFocus=\{false\}/);
 });
 
 test('dialog Enter behavior uses native button and form semantics exactly once', () => {
@@ -133,16 +112,6 @@ test('dialog Enter behavior uses native button and form semantics exactly once',
   assert.doesNotMatch(deleteDialog, /type="submit"[\s\S]*?onClick=\{onConfirm\}/);
   assert.doesNotMatch(deleteDialog, /type="submit"[\s\S]*?onPointerDown=/);
   assert.match(deleteDialog, /if \(deleting\) return;/);
-});
-
-test('shared focus hook is the sole Global Search Escape owner', () => {
-  assert.doesNotMatch(temporarySurfaceSources.GlobalSearch, /onKeyDown=\{\(e\) => \{ if \(e\.key === 'Escape'\)/);
-});
-
-test('focus coordinator supports the current TypeScript target', () => {
-  assert.doesNotMatch(focusCoordinatorSource, /layers\.at\(-1\)/);
-  assert.match(focusCoordinatorSource, /layers\.findIndex/);
-  assert.match(focusCoordinatorSource, /layers\.splice/);
 });
 
 test('remaining ordinary action surfaces use focus-safe buttons', () => {

@@ -1,8 +1,7 @@
 import { useRef } from 'react';
 import { FolderOpen } from 'lucide-react';
-import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import FocusSafeButton from './ui/FocusSafeButton';
-import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 interface DefaultFolderDialogProps {
   /** 用户点击“选择文件夹”时触发（在父组件里弹出系统选择器并保存/打开）。 */
@@ -16,28 +15,23 @@ interface DefaultFolderDialogProps {
  * 使用应用统一的圆角、边框、遮罩与按钮视觉风格。
  */
 function DefaultFolderDialog({ onSelectFolder, onSkip }: DefaultFolderDialogProps) {
-  const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: cancelRef, onEscape: onSkip });
 
   return (
-    <FocusSafeBackdrop
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/50 animate-fade-in"
-      onDismiss={onSkip}
-    >
-      <div ref={dialogRef} role="dialog" aria-modal="true" className="w-[420px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c] overflow-hidden">
+    <Dialog open onOpenChange={(open) => { if (!open) onSkip(); }}>
+      <DialogContent initialFocus={cancelRef} className="w-[420px]">
         {/* 图标 + 标题 */}
         <div className="flex flex-col items-center px-6 pt-7 pb-2 text-center">
-          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-brand/5 dark:bg-brand/15 mb-3">
-            <FolderOpen className="w-6 h-6 text-brand dark:text-violet-300" />
+          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 mb-3">
+            <FolderOpen className="w-6 h-6 text-primary" />
           </div>
-          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-200">
+          <DialogTitle className="text-base font-semibold">
             设置默认工作目录
-          </h2>
-          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+          </DialogTitle>
+          <DialogDescription className="mt-2 text-sm text-muted-foreground leading-relaxed">
             你还没有设置默认工作目录。设置后，每次启动 BinBot Editor
             会自动为你打开这个文件夹，省去反复手动打开的步骤。
-          </p>
+          </DialogDescription>
         </div>
 
         {/* 操作按钮 */}
@@ -45,13 +39,15 @@ function DefaultFolderDialog({ onSelectFolder, onSkip }: DefaultFolderDialogProp
           <FocusSafeButton
             ref={cancelRef}
             onClick={onSkip}
-            className="px-4 py-1.5 text-sm rounded-md text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#2d2d2d] transition-colors"
+            variant="ghost"
+            size="default"
           >
             暂不设置
           </FocusSafeButton>
           <FocusSafeButton
             onClick={onSelectFolder}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-sm rounded-md bg-brand hover:bg-brand-strong text-white font-medium transition-colors"
+            variant="default"
+            size="default"
           >
             <FolderOpen className="w-4 h-4" />
             选择文件夹
@@ -59,11 +55,11 @@ function DefaultFolderDialog({ onSelectFolder, onSkip }: DefaultFolderDialogProp
         </div>
 
         {/* 提示：稍后可在设置中修改 */}
-        <div className="px-6 pb-4 -mt-1 text-center text-xs text-gray-400 dark:text-gray-500">
+        <div className="px-6 pb-4 -mt-1 text-center text-xs text-muted-foreground">
           稍后也可在「设置 · 文件」中随时修改
         </div>
-      </div>
-    </FocusSafeBackdrop>
+      </DialogContent>
+    </Dialog>
   );
 }
 

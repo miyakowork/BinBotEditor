@@ -9,7 +9,7 @@ const source = readFileSync(
 
 test('language option icons and labels share a left-aligned content row', () => {
   const option = source.match(
-    /<FocusSafeButton\s+onClick=\{\(\) => handleSelect\(lang\.id\)\}[\s\S]*?<\/FocusSafeButton>/,
+    /<FocusSafeButton\b[^>]*onClick=\{\(\) => handleSelect\(lang\.id\)\}[\s\S]*?<\/FocusSafeButton>/,
   )?.[0] ?? '';
 
   assert.match(option, /className=\{`[^`]*\btext-left\b[^`]*`\}/);

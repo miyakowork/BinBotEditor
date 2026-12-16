@@ -1,11 +1,14 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { createPortal } from 'react-dom';
-import { ChevronDown, Search } from 'lucide-react';
-import FocusSafeButton from './FocusSafeButton';
-import { useTemporaryFocus } from '../../hooks/useTemporaryFocus';
+import { useState, type PointerEvent } from 'react';
+import {
+  Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput,
+  ComboboxItem, ComboboxList, ComboboxTrigger, ComboboxValue,
+} from './combobox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
+
+type Option = { value: string; label: string };
 
 interface CustomSelectProps {
-  options: { value: string; label: string }[];
+  options: Option[];
   value: string;
   onChange: (value: string) => void;
   ariaLabel?: string;
@@ -14,10 +17,10 @@ interface CustomSelectProps {
   searchable?: boolean;
 }
 
-/** Fuzzy match: chars of query appear in order within target (case-insensitive) */
-function fuzzyMatch(query: string, target: string): boolean {
+/** Match the query's characters in order, including non-adjacent characters. */
+function fuzzyMatch(option: Option, query: string): boolean {
   const q = query.toLowerCase();
-  const t = target.toLowerCase();
+  const t = option.label.toLowerCase();
   let qi = 0;
   for (let ti = 0; ti < t.length && qi < q.length; ti++) {
     if (t[ti] === q[qi]) qi++;
@@ -31,250 +34,77 @@ export default function CustomSelect({
   onChange,
   ariaLabel,
   disabled = false,
-  placeholder,
+  placeholder = '请选择',
   searchable = false,
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const [triggerWidth, setTriggerWidth] = useState(0);
-  const [panelPosition, setPanelPosition] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const firstOptionRef = useRef<HTMLButtonElement>(null);
-  const initialFocusRef = searchable ? inputRef : firstOptionRef;
+  const selected = options.find((option) => option.value === value);
 
-  // Filtered options based on fuzzy search
-  const filtered = useMemo(() => {
-    if (!query) return options;
-    return options.filter((o) => fuzzyMatch(query, o.label));
-  }, [options, query]);
+  // Open synchronously, before WKWebView can consume the click on blur or
+  // an immediate Escape reaches the settings dialog during the next frame.
+  function toggleOnPress(event: PointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0 || disabled || event.defaultPrevented) return;
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    setOpen((current) => !current);
+  }
 
-  // Reset active index when filtered list changes
-  useEffect(() => {
-    setActiveIndex(filtered.length > 0 ? 0 : -1);
-  }, [filtered]);
+  function choose(next: string | null) {
+    if (!disabled && next !== null && next !== value) onChange(next);
+  }
 
-  useTemporaryFocus({ active: open, containerRef: dropdownRef, initialFocusRef, onEscape: () => { setOpen(false); setQuery(''); } });
-
-  // Compute fixed position for dropdown panel based on trigger button
-  const computePosition = useCallback((): { top: number; left: number } => {
-    if (!triggerRef.current) return { top: 0, left: 0 };
-    const rect = triggerRef.current.getBoundingClientRect();
-    setTriggerWidth(rect.width);
-
-    const gap = 4;
-    const maxPanelHeight = 240;
-    let top = rect.bottom + gap;
-    // If panel would overflow viewport bottom, show above trigger
-    if (top + maxPanelHeight > window.innerHeight) {
-      top = rect.top - maxPanelHeight - gap;
-    }
-    // Horizontal: prefer left-aligned, but clamp to viewport
-    let left = rect.left;
-    const estimatedWidth = Math.max(rect.width, dropdownRef.current?.scrollWidth ?? 0);
-    if (left + estimatedWidth > window.innerWidth - 20) {
-      left = window.innerWidth - estimatedWidth - 20;
-    }
-    if (left < 20) left = 20;
-
-    return { top, left };
-  }, []);
-
-  const openPanel = useCallback(() => {
-    setPanelPosition(computePosition());
-    setOpen(true);
-  }, [computePosition]);
-
-  const closePanel = useCallback(() => {
-    setOpen(false);
-    setQuery('');
-  }, []);
-
-  const selectOption = useCallback(
-    (optValue: string) => {
-      onChange(optValue);
-      closePanel();
-    },
-    [onChange, closePanel],
-  );
-
-  // Close on scroll/resize/outside-click; re-measure position after render
-  useEffect(() => {
-    if (!open) return;
-    // Re-measure after render so we can account for dropdown content width
-    requestAnimationFrame(() => setPanelPosition(computePosition()));
-    const handleClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node) &&
-          dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setQuery('');
-      }
-    };
-    const handleScroll = (e: Event) => {
-      // 忽略下拉面板内部列表的滚动，只在页面/容器滚动时关闭
-      if (dropdownRef.current && dropdownRef.current.contains(e.target as Node)) {
-        return;
-      }
-      setOpen(false);
-      setQuery('');
-    };
-    const handleResize = () => { setOpen(false); setQuery(''); };
-    document.addEventListener('mousedown', handleClick);
-    window.addEventListener('scroll', handleScroll, true);
-    window.addEventListener('resize', handleResize);
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      window.removeEventListener('scroll', handleScroll, true);
-      window.removeEventListener('resize', handleResize);
-    };
-  }, [open, computePosition]);
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (!open) {
-        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
-          e.preventDefault();
-          openPanel();
-        }
-        return;
-      }
-
-      switch (e.key) {
-        case 'Escape':
-          e.preventDefault();
-          closePanel();
-          break;
-        case 'ArrowDown':
-          e.preventDefault();
-          setActiveIndex((prev) => (prev < filtered.length - 1 ? prev + 1 : prev));
-          break;
-        case 'ArrowUp':
-          e.preventDefault();
-          setActiveIndex((prev) => (prev > 0 ? prev - 1 : 0));
-          break;
-        case 'Enter':
-          e.preventDefault();
-          if (activeIndex >= 0 && activeIndex < filtered.length) {
-            selectOption(filtered[activeIndex].value);
-          }
-          break;
-      }
-    },
-    [open, filtered, activeIndex, closePanel, selectOption, openPanel],
-  );
-
-  // Scroll active item into view
-  useEffect(() => {
-    if (!open || activeIndex < 0) return;
-    const list = dropdownRef.current?.querySelector('ul');
-    if (!list) return;
-    const item = list.children[activeIndex] as HTMLElement | undefined;
-    item?.scrollIntoView({ block: 'nearest' });
-  }, [activeIndex, open]);
-
-  const selected = options.find((o) => o.value === value);
-  const displayLabel = selected?.label ?? placeholder ?? '请选择';
+  if (searchable) {
+    const searchLabel = ariaLabel ? `搜索${ariaLabel}` : '搜索选项';
+    return (
+      <Combobox<Option>
+        items={options}
+        value={selected ?? null}
+        disabled={disabled}
+        open={open}
+        onOpenChange={setOpen}
+        autoHighlight
+        filter={fuzzyMatch}
+        isItemEqualToValue={(option, current) => option.value === current.value}
+        onValueChange={(option) => choose(option?.value ?? null)}
+      >
+        <ComboboxTrigger aria-label={ariaLabel} onPointerDown={toggleOnPress}>
+          <ComboboxValue placeholder={placeholder} />
+        </ComboboxTrigger>
+        <ComboboxContent aria-label={searchLabel}>
+          <ComboboxInput aria-label={searchLabel} placeholder="搜索…" />
+          <ComboboxEmpty className="text-center text-muted-foreground">
+            <div className="px-3 py-2">无匹配结果</div>
+          </ComboboxEmpty>
+          <ComboboxList>
+            {(option: Option) => (
+              <ComboboxItem key={option.value} value={option}>{option.label}</ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+    );
+  }
 
   return (
-    <div ref={containerRef} className="relative inline-block min-w-[160px] max-w-full">
-      {/* Trigger */}
-      <FocusSafeButton
-        ref={triggerRef}
-        type="button"
-        aria-label={ariaLabel}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => {
-          if (open) {
-            closePanel();
-          } else {
-            openPanel();
-          }
-        }}
-        onKeyDown={handleKeyDown}
-        className={`flex items-center justify-between w-full text-xs rounded border px-2.5 py-1.5 transition-colors duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
-          open
-            ? 'border-brand dark:border-brand ring-1 ring-brand/30 dark:ring-brand/30'
-            : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
-        } bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200`}
-      >
-        <span className={`whitespace-nowrap overflow-hidden text-ellipsis ${!selected ? 'text-gray-400 dark:text-gray-500' : ''}`}>
-          {displayLabel}
-        </span>
-        <ChevronDown
-          className={`w-3.5 h-3.5 ml-1.5 shrink-0 text-gray-400 dark:text-gray-500 transition-transform duration-200 ${
-            open ? 'rotate-180' : ''
-          }`}
-        />
-      </FocusSafeButton>
-
-      {/* Dropdown panel – portal to body to avoid transform ancestor issues */}
-      {open && createPortal(
-        <div
-          ref={dropdownRef}
-          className="fixed z-[9999] rounded border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 shadow-lg overflow-hidden"
-          style={{
-            top: panelPosition.top,
-            left: panelPosition.left,
-            maxHeight: 240,
-            minWidth: triggerWidth || '100%',
-            maxWidth: 'calc(100vw - 40px)',
-            overflowX: 'hidden',
-          }}
-          onKeyDown={handleKeyDown}
-        >
-        {/* Search input */}
-        {searchable && (
-          <div className="flex items-center gap-1.5 px-2 py-1.5 border-b border-gray-200 dark:border-gray-600">
-            <Search className="w-3.5 h-3.5 shrink-0 text-gray-400 dark:text-gray-500" />
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索..."
-              className="flex-1 min-w-0 text-xs bg-transparent outline-none text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500"
-            />
-          </div>
+    <Select<string>
+      items={options}
+      value={selected?.value ?? null}
+      disabled={disabled}
+      open={open}
+      onOpenChange={setOpen}
+      onValueChange={choose}
+    >
+      <SelectTrigger aria-label={ariaLabel} onPointerDown={toggleOnPress}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.length === 0 && (
+          <div className="px-3 py-2 text-center text-muted-foreground">无匹配结果</div>
         )}
-
-        <ul className="overflow-y-auto py-1 max-h-[240px]">
-          {filtered.length === 0 ? (
-            <li className="px-3 py-2 text-xs text-gray-400 dark:text-gray-500 text-center select-none">
-              无匹配结果
-            </li>
-          ) : (
-            filtered.map((o, idx) => {
-              const isActive = o.value === value;
-              const isHighlighted = idx === activeIndex;
-              return (
-                <li key={o.value}>
-                <FocusSafeButton
-                  ref={idx === 0 ? firstOptionRef : undefined}
-                  onClick={() => selectOption(o.value)}
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  className={`w-full px-3 py-1.5 text-left text-xs cursor-pointer transition-colors duration-100 whitespace-nowrap ${
-                    isActive
-                      ? 'bg-brand/10 text-brand dark:text-violet-300 font-medium'
-                      : isHighlighted
-                        ? 'bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-200'
-                        : 'text-gray-700 dark:text-gray-200'
-                  }`}
-                >
-                  {o.label}
-                </FocusSafeButton>
-                </li>
-              );
-            })
-          )}
-        </ul>
-      </div>,
-        document.body
-      )}
-    </div>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

@@ -39,11 +39,19 @@ test('floating panel anchors right and focuses its query after React mounts', ()
 });
 
 test('search panel matches the selected width and brand-violet match treatment', () => {
-  assert.match(panelSource, /w-\[min\(640px,calc\(100vw-64px\)\)\]/);
+  assert.match(stylesSource, /width: min\(640px, calc\(100% - 24px\)\)/);
+  assert.match(stylesSource, /@container \(max-width: 400px\)/);
+  assert.doesNotMatch(panelSource, /100vw/);
   assert.match(stylesSource, /\.cm-searchMatch \{[\s\S]*?rgba\(112, 71, 232,/);
   assert.match(stylesSource, /\.cm-searchMatch-selected \{[\s\S]*?#7047e8/i);
 });
 
 test('CodeMirror panel destruction defers React root cleanup outside the current event', () => {
   assert.match(panelSource, /destroy\(\) \{[\s\S]*?queueMicrotask\(\(\) => this\.root\.unmount\(\)\)/);
+});
+
+test('live search restores the typed selection after CodeMirror selects the whole field', () => {
+  assert.match(panelSource, /input\?\.selectionStart[\s\S]*?input\?\.selectionEnd[\s\S]*?findNext\(view\);[\s\S]*?input\.setSelectionRange\(start, end\)/);
+  assert.match(panelSource, /onCompositionEnd=\{\(event\) => updateQuery/);
+  assert.match(panelSource, /event\.nativeEvent\.isComposing \|\| event\.nativeEvent\.keyCode === 229/);
 });

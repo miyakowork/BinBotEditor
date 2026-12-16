@@ -3,19 +3,17 @@ import { FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { getLanguageName, languages } from '../utils/languages';
 import { getLanguageIcon } from '../utils/fileIcons';
-import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Input } from './ui/input';
 import FocusSafeButton from './ui/FocusSafeButton';
-import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 function StatusBar() {
-  const activeTab = useEditorStore((s) => s.getActiveFileTab());
+  const activeTab = useEditorStore((s) => s.getActiveTab());
   const setLanguage = useEditorStore((s) => s.setLanguage);
   const [langDialogOpen, setLangDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
   const closeLanguageDialog = () => { setLangDialogOpen(false); setSearchTerm(''); };
-  useTemporaryFocus({ active: langDialogOpen, containerRef: dialogRef, initialFocusRef: inputRef, onEscape: closeLanguageDialog });
 
   const filteredLanguages = useMemo(() => {
     if (!searchTerm) return languages;
@@ -35,13 +33,13 @@ function StatusBar() {
 
   if (!activeTab) {
     return (
-      <div className="flex items-center justify-between h-6 px-3 text-xs bg-gray-100 dark:bg-[#007acc] dark:bg-opacity-0 text-gray-500 dark:text-gray-400 border-t border-gray-200 dark:border-[#2d2d2d] transition-colors duration-200" />
+      <div className="flex items-center justify-between h-6 px-3 text-xs bg-sidebar text-muted-foreground border-t border-border transition-colors duration-200" />
     );
   }
 
   return (
     <>
-      <div className="flex items-center justify-between h-6 px-3 text-xs bg-gray-100 dark:bg-[#252526] text-gray-600 dark:text-gray-400 border-t border-gray-200 dark:border-[#2d2d2d] select-none transition-colors duration-200">
+      <div className="flex items-center justify-between h-6 px-3 text-xs bg-sidebar text-muted-foreground border-t border-border select-none transition-colors duration-200">
         {/* Left: 当前文件名 */}
         <div className="flex items-center min-w-0 gap-2">
           {activeTab.isMissing && (
@@ -67,7 +65,9 @@ function StatusBar() {
           <FocusSafeButton
             type="button"
             onClick={() => setLangDialogOpen(true)}
-            className="px-1.5 py-0.5 -mx-1 rounded cursor-pointer transition-all duration-200 animate-fade-in hover:bg-gray-200 dark:hover:bg-[#37373d] hover:text-gray-800 dark:hover:text-gray-200 outline-none"
+            variant="ghost"
+            aria-haspopup="dialog"
+            className="-mx-1 rounded px-1.5 py-0.5"
           >
             {getLanguageName(activeTab.language)}
           </FocusSafeButton>
@@ -76,63 +76,60 @@ function StatusBar() {
 
       {/* 语言选择居中弹窗 */}
       {langDialogOpen && (
-        <FocusSafeBackdrop
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 dark:bg-black/40 animate-fade-in pb-[20vh]"
-          onDismiss={closeLanguageDialog}
-        >
-          <div ref={dialogRef} role="dialog" aria-modal="true" className="w-[380px] max-h-[420px] bg-white dark:bg-[#252526] rounded-lg shadow-2xl border border-gray-200 dark:border-[#3c3c3c] flex flex-col overflow-hidden">
-            {/* 标题 */}
-            <div className="shrink-0 px-4 pt-4 pb-2">
-              <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-200">Language</h2>
-            </div>
+        <Dialog open onOpenChange={(open) => { if (!open) closeLanguageDialog(); }}>
+          <DialogContent initialFocus={inputRef} className="flex max-h-[min(420px,80vh)] w-[380px] flex-col overflow-hidden">
+            <DialogTitle className="shrink-0 px-4 pb-3 pt-4 text-sm font-semibold">选择语言</DialogTitle>
 
             {/* 搜索框 */}
             <div className="shrink-0 px-4 pb-2">
-              <input
+              <Input
                 ref={inputRef}
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && filteredLanguages.length > 0) {
+                  if (!e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && e.key === 'Enter' && filteredLanguages.length > 0) {
                     handleSelect(filteredLanguages[0].id);
                   }
                 }}
-                placeholder="Select language"
-                className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-md outline-none text-gray-800 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand dark:focus:border-brand transition-colors"
+                aria-label="搜索语言"
+                placeholder="搜索语言…"
+                className="w-full"
               />
             </div>
 
             {/* 语言列表 */}
             <ul className="flex-1 overflow-y-auto px-1 pb-2">
               {filteredLanguages.length === 0 ? (
-                <li className="px-3 py-2 text-sm text-gray-400 dark:text-gray-500 italic">无匹配语言</li>
+                <li className="px-3 py-2 text-sm text-muted-foreground italic">无匹配语言</li>
               ) : (
                 filteredLanguages.map((lang) => {
                   const { Icon, color } = getLanguageIcon(lang.id);
                   return (
-                  <li key={lang.id}>
-                  <FocusSafeButton
-                    onClick={() => handleSelect(lang.id)}
-                    className={`flex w-[calc(100%-0.5rem)] items-center justify-start gap-2 mx-1 px-3 py-1.5 text-left text-sm rounded cursor-pointer transition-colors duration-100 ${
-                      lang.id === activeTab.language
-                        ? 'bg-brand/5 dark:bg-brand/25 text-brand dark:text-violet-300 font-medium'
-                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2a2d2e]'
-                    }`}
-                  >
-                    <Icon size={16} className={`shrink-0 ${color}`} />
-                    <span className="min-w-0 flex-1 text-left">{lang.name}</span>
-                    {lang.id === activeTab.language && (
-                      <span className="text-brand dark:text-violet-300">✓</span>
-                    )}
-                  </FocusSafeButton>
-                  </li>
+                    <li key={lang.id}>
+                      <FocusSafeButton
+                        variant="ghost"
+                        aria-current={lang.id === activeTab.language}
+                        onClick={() => handleSelect(lang.id)}
+                        className={`flex w-[calc(100%-0.5rem)] items-center justify-start gap-2 mx-1 px-3 py-1.5 text-left text-sm rounded cursor-pointer transition-colors duration-100 ${
+                          lang.id === activeTab.language
+                            ? 'bg-accent text-accent-foreground font-medium'
+                            : 'text-foreground hover:bg-secondary'
+                        }`}
+                      >
+                        <Icon size={16} className={`shrink-0 ${color}`} />
+                        <span className="min-w-0 flex-1 text-left">{lang.name}</span>
+                        {lang.id === activeTab.language && (
+                          <span className="text-primary">✓</span>
+                        )}
+                      </FocusSafeButton>
+                    </li>
                   );
                 })
               )}
             </ul>
-          </div>
-        </FocusSafeBackdrop>
+          </DialogContent>
+        </Dialog>
       )}
     </>
   );

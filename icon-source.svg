@@ -1,75 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="BinBot Editor">
   <defs>
-    <!-- 背景主渐变：深蓝紫 -> 近黑，135° 斜向 -->
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2a2a42"/>
-      <stop offset="55%" stop-color="#1e1e2e"/>
-      <stop offset="100%" stop-color="#12121c"/>
+    <linearGradient id="tile" x1="0" x2=".75" y1="0" y2="1">
+      <stop stop-color="#b496ff"/>
+      <stop offset=".43" stop-color="#8256fa"/>
+      <stop offset=".78" stop-color="#5d35dc"/>
+      <stop offset="1" stop-color="#4022b0"/>
     </linearGradient>
-
-    <!-- 顶部柔光，营造光源感 -->
-    <radialGradient id="topGlow" cx="50%" cy="20%" r="75%">
-      <stop offset="0%" stop-color="#8b7bff" stop-opacity="0.45"/>
-      <stop offset="45%" stop-color="#6c5ce7" stop-opacity="0.12"/>
-      <stop offset="100%" stop-color="#6c5ce7" stop-opacity="0"/>
-    </radialGradient>
-
-    <!-- 代码符号渐变：蓝 -> 紫 -->
-    <linearGradient id="code" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#89b4fa"/>
-      <stop offset="50%" stop-color="#a99cff"/>
-      <stop offset="100%" stop-color="#cba6f7"/>
+    <linearGradient id="rim" x1="0" x2=".3" y1="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".65"/>
+      <stop offset=".55" stop-color="#ddd6ff" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#2f1981" stop-opacity=".6"/>
     </linearGradient>
-
-    <!-- 玻璃高光渐变（顶部亮、快速衰减） -->
-    <linearGradient id="gloss" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
-      <stop offset="35%" stop-color="#ffffff" stop-opacity="0.04"/>
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    <linearGradient id="paper" x1="0" x2=".58" y1="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".55" stop-color="#fafaff"/>
+      <stop offset="1" stop-color="#e2dfff"/>
     </linearGradient>
-
-    <!-- 外投影，让图标从桌面浮起 -->
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="145%">
-      <feDropShadow dx="0" dy="14" stdDeviation="22" flood-color="#000000" flood-opacity="0.38"/>
+    <linearGradient id="fold" x1="0" x2=".92" y1="1" y2=".08">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#b5abf8"/>
+    </linearGradient>
+    <linearGradient id="paint" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#ffb62b"/>
+      <stop offset=".16" stop-color="#ffe89b"/>
+      <stop offset=".33" stop-color="#ffdb65"/>
+      <stop offset=".36" stop-color="#ffc632"/>
+      <stop offset=".68" stop-color="#ffac0c"/>
+      <stop offset=".71" stop-color="#f98a09"/>
+      <stop offset="1" stop-color="#eb671a"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#ffe9c4"/>
+      <stop offset=".45" stop-color="#ffedcb"/>
+      <stop offset="1" stop-color="#e69965"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#acaed6"/>
+      <stop offset=".23" stop-color="#fff"/>
+      <stop offset=".52" stop-color="#e4e6ff"/>
+      <stop offset=".78" stop-color="#9896be"/>
+      <stop offset="1" stop-color="#64618f"/>
+    </linearGradient>
+    <linearGradient id="eraser" x1="0" x2=".12" y1="0" y2="1">
+      <stop stop-color="#ff7c91"/>
+      <stop offset=".22" stop-color="#ff98a4"/>
+      <stop offset=".63" stop-color="#fc546d"/>
+      <stop offset="1" stop-color="#d63262"/>
+    </linearGradient>
+    <filter id="lift" x="-.4" y="-.4" width="1.8" height="1.8">
+      <feGaussianBlur stdDeviation="17"/>
     </filter>
-
-    <!-- 符号发光 -->
-    <filter id="symGlow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="16" result="b"/>
-      <feMerge>
-        <feMergeNode in="b"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
+    <filter id="contact" x="-.4" y="-.4" width="1.8" height="1.8">
+      <feGaussianBlur stdDeviation="6"/>
     </filter>
-
-    <!-- 圆角裁切，供高光/描边使用 -->
-    <clipPath id="squircle">
-      <rect x="100" y="100" width="824" height="824" rx="190" ry="190"/>
-    </clipPath>
+    <path id="base" d="M389 100H635C729 100 776 100 826 127C863 147 877 161 897 198C924 248 924 295 924 389V635C924 729 924 776 897 826C877 863 863 877 826 897C776 924 729 924 635 924H389C295 924 248 924 198 897C161 877 147 863 127 826C100 776 100 729 100 635V389C100 295 100 248 127 198C147 161 161 147 198 127C248 100 295 100 389 100Z"/>
+    <path id="sheet" d="M344 215H549Q583 215 606 238L700 332Q723 355 723 389V732Q723 810 645 810H344Q266 810 266 732V293Q266 215 344 215Z"/>
+    <path id="stylus" d="M0 0Q0-8 16-15L130-69H483Q531-69 531-21V21Q531 69 483 69H130L16 15Q0 8 0 0Z"/>
   </defs>
-
-  <!-- macOS 标准图标：居中 824x824，四周 100px 透明边距 -->
-  <!-- 底座 -->
-  <rect x="100" y="100" width="824" height="824" rx="190" ry="190" fill="url(#bg)" filter="url(#shadow)"/>
-
-  <g clip-path="url(#squircle)">
-    <!-- 顶部柔光 -->
-    <rect x="100" y="100" width="824" height="824" fill="url(#topGlow)"/>
-    <!-- 玻璃高光（上半部弧形反光） -->
-    <ellipse cx="512" cy="150" rx="620" ry="360" fill="url(#gloss)"/>
+  <use href="#base" transform="translate(0 14)" filter="url(#lift)" fill="#1c123a" opacity=".3"/>
+  <use href="#base" fill="url(#tile)"/>
+  <use href="#base" transform="translate(3 3) scale(.99414)" fill="none" stroke="url(#rim)" stroke-width="5"/>
+  <g transform="rotate(-6 495 512)">
+    <use href="#sheet" transform="translate(0 23)" filter="url(#lift)" fill="#251279" opacity=".55"/>
+    <use href="#sheet" transform="translate(0 8)" fill="#b8acef"/>
+    <use href="#sheet" fill="url(#paper)"/>
+    <path d="M566 221V313Q566 374 627 374H719Z" transform="translate(-3 7)" fill="#483697" opacity=".25" filter="url(#contact)"/>
+    <path d="M562 217V304Q562 369 627 369H720Q716 348 700 332L606 238Q588 220 562 217Z" fill="url(#fold)"/>
+    <path d="M353 388H471M353 487H553M353 586H454" fill="none" stroke="#8770eb" stroke-width="43" stroke-linecap="round"/>
   </g>
-
-  <!-- 内描边，勾出边缘质感 -->
-  <rect x="100.5" y="100.5" width="823" height="823" rx="189.5" ry="189.5"
-        fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="1.5"/>
-
-  <!-- </> 代码符号：先发光底，再叠清晰层 -->
-  <g filter="url(#symGlow)">
-    <!-- 左尖括号 < -->
-    <path d="M 388 336 L 250 512 L 388 688" stroke="url(#code)" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <!-- 右尖括号 > -->
-    <path d="M 636 336 L 774 512 L 636 688" stroke="url(#code)" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <!-- 斜杠 / -->
-    <path d="M 558 292 L 466 732" stroke="url(#code)" stroke-width="48" stroke-linecap="round" fill="none"/>
+  <use href="#stylus" transform="translate(465 798) rotate(-48)" fill="#2b1276" opacity=".44" filter="url(#lift)"/>
+  <use href="#stylus" transform="translate(463 785) rotate(-48)" fill="#331076" opacity=".3" filter="url(#contact)"/>
+  <g transform="translate(461 773) rotate(-48)">
+    <path fill="url(#wood)" d="M0 0Q0-8 16-15L130-69H176V69H130L16 15Q0 8 0 0Z"/>
+    <path fill="#322856" d="M0 0Q0-8 16-15L53-33Q72 0 53 33L16 15Q0 8 0 0Z"/>
+    <path fill="url(#paint)" d="M130-69H415V69H130Q156 50 130 28Q159 0 130-20Q156-48 130-69Z"/>
+    <path fill="url(#eraser)" d="M449-69H483Q531-69 531-21V21Q531 69 483 69H449Z"/>
+    <rect x="406" y="-70" width="52" height="140" rx="6" fill="url(#metal)"/>
   </g>
 </svg>

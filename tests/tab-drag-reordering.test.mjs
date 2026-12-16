@@ -19,7 +19,7 @@ const appSource = readFileSync(
   'utf8',
 );
 
-test('editor store reorders tabs within one workspace without changing the active tab', () => {
+test('editor store reorders open files without changing the active tab', () => {
   assert.match(storeSource, /import \{ reorderTabItems \} from '\.\.\/utils\/tabOrder\.ts';/);
   assert.match(storeSource, /import type \{ TabDropPlacement \} from '\.\.\/utils\/tabOrder\.ts';/);
   assert.match(
@@ -31,12 +31,9 @@ test('editor store reorders tabs within one workspace without changing the activ
     /reorderTab: \(draggedId, targetId, placement\) => \{[\s\S]*?\n  \},\n\n  closeTab:/,
   )?.[0] ?? '';
 
-  assert.match(action, /const \{ tabs \} = get\(\);/);
-  assert.match(action, /draggedTab\.kind !== targetTab\.kind/);
-  assert.match(action, /const workspaceTabs = tabs\.filter/);
-  assert.match(action, /const reorderedWorkspaceTabs = reorderTabItems\(workspaceTabs, draggedId, targetId, placement\);/);
-  assert.match(action, /if \(reorderedWorkspaceTabs === workspaceTabs\) return;/);
-  assert.match(action, /set\(\{ tabs: reorderedTabs \}\);/);
+  assert.match(action, /reorderTabItems\(tabs, draggedId, targetId, placement\)/);
+  assert.match(action, /if \(\w+ === tabs\) return;/);
+  assert.match(action, /set\(\{ tabs: \w+ \}\);/);
   assert.match(action, /saveSession\(get\(\)\);/);
   assert.doesNotMatch(action, /activeTabId/);
 });
@@ -100,7 +97,7 @@ test('TabBar uses captured pointer dragging and never activates after a reorder'
   assert.doesNotMatch(tabBarSource, /onDragStart|onDragOver|onDragLeave|onDragEnd|dataTransfer/);
   assert.match(tabBarSource, /dropTarget\?\.tabId === tab\.id/);
   assert.match(tabBarSource, /dropTarget\.placement === 'before' \? 'left-0' : 'right-0'/);
-  assert.match(tabBarSource, /bg-brand/);
+  assert.match(tabBarSource, /bg-primary/);
 });
 
 test('global file-drop handlers leave internal tab drags untouched', () => {

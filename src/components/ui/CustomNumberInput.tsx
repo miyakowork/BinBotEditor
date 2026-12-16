@@ -1,4 +1,5 @@
-import { useEffect, useState, type Ref } from 'react';
+import { useEffect, useState } from 'react';
+import { Input } from './input';
 
 interface NumberInputProps {
   value: number;
@@ -9,7 +10,7 @@ interface NumberInputProps {
   unit?: string;
   inputId?: string;
   ariaLabel?: string;
-  inputRef?: Ref<HTMLInputElement>;
+  disabled?: boolean;
 }
 
 export default function CustomNumberInput({
@@ -21,7 +22,7 @@ export default function CustomNumberInput({
   unit,
   inputId,
   ariaLabel,
-  inputRef,
+  disabled,
 }: NumberInputProps) {
   const [draft, setDraft] = useState(String(value));
 
@@ -43,10 +44,10 @@ export default function CustomNumberInput({
 
   return (
     <div className="flex items-center gap-1">
-      <input
-        ref={inputRef}
+      <Input
         id={inputId}
         aria-label={ariaLabel}
+        disabled={disabled}
         type="number"
         value={draft}
         min={min}
@@ -62,11 +63,12 @@ export default function CustomNumberInput({
         }}
         onBlur={commitDraft}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
           if (e.key === 'Enter') e.currentTarget.blur();
         }}
-        className="w-16 px-2 py-1 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 focus:border-brand dark:focus:border-brand focus:outline-none transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        className="h-8 w-16 px-2 text-sm tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
       />
-      {unit && <span className="text-xs text-gray-500 dark:text-gray-400">{unit}</span>}
+      {unit && <span className="text-xs text-muted-foreground">{unit}</span>}
     </div>
   );
 }

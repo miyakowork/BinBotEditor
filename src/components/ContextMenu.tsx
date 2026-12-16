@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useMemo } from 'react';
 import FocusSafeMenuItem from './ui/FocusSafeMenuItem';
-import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
+import { ContextMenuContent, ContextMenuRoot, ContextMenuSeparator } from './ui/dropdown-menu';
 
 export interface MenuItem {
   label: string;
@@ -9,7 +8,7 @@ export interface MenuItem {
   onClick?: () => void;
   disabled?: boolean;
   danger?: boolean;
-  separator?: boolean; // 如果 true，渲染一条分隔线
+  separator?: boolean;
 }
 
 interface ContextMenuProps {
@@ -20,93 +19,38 @@ interface ContextMenuProps {
 }
 
 function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ x, y });
-  useTemporaryFocus({ active: true, containerRef: menuRef, initialFocusRef: menuRef, onEscape: onClose });
+  // 编辑器会先按右键位置更新选区，用同一视口坐标定位菜单。
+  const anchor = useMemo(() => ({
+    getBoundingClientRect: () => new DOMRect(x, y, 0, 0),
+  }), [x, y]);
 
-  // 根据菜单实际尺寸调整位置，避免超出窗口边界
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) return;
-    const { offsetWidth: w, offsetHeight: h } = el;
-    const margin = 8;
-    let nx = x;
-    let ny = y;
-    if (x + w > window.innerWidth - margin) {
-      nx = Math.max(margin, window.innerWidth - w - margin);
-    }
-    if (y + h > window.innerHeight - margin) {
-      ny = Math.max(margin, window.innerHeight - h - margin);
-    }
-    setPos({ x: nx, y: ny });
-  }, [x, y]);
-
-  // 点击外部关闭 + Escape 关闭
-  useEffect(() => {
-    const handlePointerDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    // 使用 capture 阶段，确保外部点击优先被捕获
-    window.addEventListener('mousedown', handlePointerDown, true);
-    window.addEventListener('contextmenu', handlePointerDown, true);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown, true);
-      window.removeEventListener('contextmenu', handlePointerDown, true);
-    };
-  }, [onClose]);
-
-  return createPortal(
-    <div
-      ref={menuRef}
-      tabIndex={-1}
-      role="menu"
-      className="fixed z-[9999] min-w-[200px] py-1 rounded-md shadow-lg select-none outline-none bg-white dark:bg-[#2a2a2b] border border-gray-200 dark:border-[#3a3a3a] text-gray-800 dark:text-gray-200"
-      style={{ left: pos.x, top: pos.y }}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {items.map((item, idx) => {
-        if (item.separator) {
-          return (
-            <div
-              key={`sep-${idx}`}
-              className="my-1 border-t border-gray-200 dark:border-[#3a3a3a]"
-            />
-          );
-        }
-        return (
+  return (
+    <ContextMenuRoot open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <ContextMenuContent
+        anchor={anchor}
+        onOutsidePress={onClose}
+        tabIndex={-1}
+        aria-label="操作菜单"
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        {items.map((item, index) => item.separator ? (
+          <ContextMenuSeparator key={index} />
+        ) : (
           <FocusSafeMenuItem
-            key={`${item.label}-${idx}`}
+            key={item.label}
+            label={item.label}
             disabled={item.disabled}
-            onClick={() => {
-              if (item.disabled) return;
-              item.onClick?.();
-              onClose();
-            }}
-            className={`w-full flex items-center justify-between gap-6 py-1.5 px-3 text-xs text-left transition-colors duration-100 ${
-              item.disabled
-                ? 'text-gray-400 dark:text-gray-600 cursor-default'
-                : item.danger
-                  ? 'text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white cursor-pointer'
-                : 'hover:bg-brand hover:text-white cursor-pointer'
-            }`}
+            variant={item.danger ? 'destructive' : 'default'}
+            onClick={item.onClick}
           >
             <span className="truncate">{item.label}</span>
             {item.shortcut && (
-              <span
-                className={`shrink-0 text-[11px] ${
-                  item.disabled ? 'text-gray-400 dark:text-gray-600' : 'text-gray-400'
-                }`}
-              >
-                {item.shortcut}
-              </span>
+              <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{item.shortcut}</span>
             )}
           </FocusSafeMenuItem>
-        );
-      })}
-    </div>,
-    document.body,
+        ))}
+      </ContextMenuContent>
+    </ContextMenuRoot>
   );
 }
 

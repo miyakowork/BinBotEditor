@@ -39,10 +39,9 @@ test('AI generation visibly locks the filename and prevents creation until it se
   assert.match(dialogSource, /正在生成…/);
   assert.match(dialogSource, /disabled=\{submitting \|\| isGenerating\}/);
   assert.match(dialogSource, /if \(submitting \|\| isGenerating\) return/);
-  assert.match(
-    dialogSource,
-    /if \(e\.key === 'Enter' && e\.target === nameInputRef\.current\)/,
-  );
+  assert.match(dialogSource, /<form\s+onSubmit=[\s\S]*?event\.preventDefault\(\);\s*void handleSubmit\(\);/);
+  assert.match(dialogSource, /disabled=\{submitting \|\| isGenerating\}\s+type="submit"/);
+  assert.doesNotMatch(dialogSource, /onKeyDown=|onClick=\{[^}]*handleSubmit/);
 });
 
 test('language changes invalidate in-flight AI filename results', () => {

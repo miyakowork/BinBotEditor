@@ -7,44 +7,42 @@ const source = readFileSync(
   'utf8',
 );
 
-test('language dropdown opens on pointer down before the filename input blur consumes the click', () => {
-  const languageSection = source.match(
-    /\{\/\* 语言类型 \*\/\}[\s\S]*?<FocusSafeButton[\s\S]*?<\/FocusSafeButton>/,
-  )?.[0] ?? '';
+const sharedDialog = readFileSync(
+  new URL('../src/components/ui/dialog.tsx', import.meta.url),
+  'utf8',
+);
 
-  assert.match(
-    languageSection,
-    /onClick=\{\(\) => setLangDropdownOpen\(\(v\) => !v\)\}/,
-  );
-  assert.match(source, /import FocusSafeButton from '\.\/ui\/FocusSafeButton';/);
+test('language dropdown opens on pointer down before the filename input blur consumes the click', () => {
+  const trigger = source.match(/<ComboboxTrigger[\s\S]*?<\/ComboboxTrigger>/)?.[0] ?? '';
+  assert.match(trigger, /onPointerDown=[\s\S]*?event\.button !== 0 \|\| event\.defaultPrevented/);
+  assert.match(trigger, /event\.preventDefault\(\);\s*setLangDropdownOpen\(\(open\) => !open\)/);
+  assert.doesNotMatch(trigger, /onClick=/);
+  assert.match(source, /open=\{langDropdownOpen\}\s*onOpenChange=\{setLangDropdownOpen\}/);
+});
+
+test('language search matches names and ids and highlights the first match for Enter', () => {
+  assert.match(source, /<Combobox<LanguageConfig>[\s\S]*?items=\{languages\}/);
+  assert.match(source, /language\.name\.toLowerCase\(\)\.includes\(term\) \|\| language\.id\.toLowerCase\(\)\.includes\(term\)/);
+  assert.match(source, /autoHighlight/);
+  assert.match(source, /<ComboboxInput aria-label="搜索语言"/);
+  assert.match(source, /onValueChange=[^\n]*?handleSelectLang\(language\.id\)/);
 });
 
 test('language options keep each icon next to its left-aligned label', () => {
-  const option = source.match(
-    /<FocusSafeButton\s+onClick=\{\(\) => handleSelectLang\(lang\.id\)\}[\s\S]*?<\/FocusSafeButton>/,
-  )?.[0] ?? '';
-
-  assert.match(option, /className=\{`[^`]*\bjustify-start\b[^`]*\btext-left\b[^`]*`\}/);
+  const option = source.match(/<ComboboxItem[\s\S]*?<\/ComboboxItem>/)?.[0] ?? '';
+  assert.match(option, /className="[^"]*\bjustify-start\b[^"]*\btext-left\b[^"]*"/);
   assert.match(option, /<Icon size=\{16\} className=\{`shrink-0/);
-  assert.match(option, /<span className="min-w-0 flex-1 text-left">\{lang\.name\}<\/span>/);
+  assert.match(option, /<span className="truncate">\{lang\.name\}<\/span>/);
 });
 
 test('new-file backdrop closes safely without interrupting an in-flight create', () => {
-  assert.match(
-    source,
-    /const handleCancel = \(\) => \{\s*if \(!submitting\) onCancel\(\);\s*\};/,
-  );
-  assert.match(
-    source,
-    /<FocusSafeBackdrop\s+className="fixed inset-0[^\"]*"\s+onDismiss=\{handleCancel\}/,
-  );
+  assert.match(source, /const handleCancel = \(\) => \{\s*if \(!submitting\) onCancel\(\);\s*\};/);
+  assert.match(source, /<Dialog open onOpenChange=[^\n]*if \(!open\) handleCancel\(\)/);
+  assert.match(source, /<DialogContent initialFocus=\{nameInputRef\}/);
 });
 
 test('new-file backdrop applies the shared gaussian blur treatment', () => {
-  assert.match(
-    source,
-    /className="fixed inset-0[^\"]*\bbackdrop-blur-sm\b[^\"]*"/,
-  );
+  assert.match(sharedDialog, /<DialogPrimitive\.Backdrop[\s\S]*?className="fixed inset-0[^"]*\bbackdrop-blur-sm\b[^"]*"/);
 });
 
 test('new-file dialog accepts initial filename and language while preserving defaults', () => {

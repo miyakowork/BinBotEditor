@@ -25,9 +25,10 @@ import CustomNumberInput from './ui/CustomNumberInput';
 import CustomToggle from './ui/CustomToggle';
 import Tooltip from './ui/Tooltip';
 import ShortcutRecorder from './ui/ShortcutRecorder';
-import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { RadioGroup, RadioGroupItem } from './ui/radio-group';
+import { Input } from './ui/input';
 import FocusSafeButton from './ui/FocusSafeButton';
-import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 import {
   deleteProviderSecret,
   validateAndSetProviderSecret,
@@ -47,7 +48,6 @@ import {
   formatAccel,
   syncMenuShortcuts,
 } from '../utils/shortcuts';
-import { MAX_TOOL_TABS, MIN_TOOL_TABS } from '../utils/toolTabLimit';
 
 type Category = 'editor' | 'sidebar' | 'ui' | 'appearance' | 'files' | 'ai' | 'shortcuts' | 'about';
 type CredentialStatus = 'unknown' | 'configured' | 'unconfigured';
@@ -133,11 +133,11 @@ function SettingRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-3 border-b border-gray-100 dark:border-[#2a2a2a]">
+    <div className="flex items-start justify-between gap-4 py-2.5 border-b border-border">
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium text-gray-800 dark:text-gray-200">{label}</div>
+        <div className="text-sm font-medium text-foreground">{label}</div>
         {description && (
-          <div className="text-xs text-gray-500 dark:text-gray-500 mt-1 leading-relaxed break-words">{description}</div>
+          <div className="text-xs text-muted-foreground mt-1 leading-relaxed break-words">{description}</div>
         )}
       </div>
       <div className="shrink-0 flex items-center pt-0.5">{children}</div>
@@ -145,27 +145,14 @@ function SettingRow({
   );
 }
 
-/** 下拉选择（字符串值，使用自定义组件） */
-function Select({
-  value,
-  options,
-  onChange,
-  searchable,
-}: {
-  value: string;
-  options: { label: string; value: string }[];
-  onChange: (v: string) => void;
-  searchable?: boolean;
-}) {
-  return <CustomSelect value={value} options={options} onChange={onChange} searchable={searchable} />;
-}
-
 /** 下拉选择（数字值，内部做字符串转换） */
 function NumberSelect({
+  ariaLabel,
   value,
   options,
   onChange,
 }: {
+  ariaLabel: string;
   value: number;
   options: { label: string; value: number }[];
   onChange: (v: number) => void;
@@ -173,6 +160,7 @@ function NumberSelect({
   const stringOptions = options.map((o) => ({ label: o.label, value: String(o.value) }));
   return (
     <CustomSelect
+      ariaLabel={ariaLabel}
       value={String(value)}
       options={stringOptions}
       onChange={(v) => {
@@ -183,40 +171,11 @@ function NumberSelect({
   );
 }
 
-/** 单选组 */
-function RadioGroup<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T;
-  options: { label: string; value: T }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div className="inline-flex rounded border border-gray-300 dark:border-[#3a3a3a] overflow-hidden">
-      {options.map((o) => (
-        <FocusSafeButton
-          key={o.value}
-          onClick={() => onChange(o.value)}
-          className={`text-xs px-3 py-1 transition-colors duration-100 ${
-            value === o.value
-              ? 'bg-brand text-white'
-              : 'bg-white dark:bg-[#2a2a2a] text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333]'
-          }`}
-        >
-          {o.label}
-        </FocusSafeButton>
-      ))}
-    </div>
-  );
-}
-
 /** 分组标题 */
 function SectionTitle({ title }: { title: string }) {
   return (
     <div className="pt-5 pb-1.5 first:pt-1">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
         {title}
       </h3>
     </div>
@@ -232,8 +191,8 @@ function SettingField({
 }) {
   return (
     <div className="min-w-0">
-      <div className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-300">{label}</div>
-      <div className="[&>div]:w-full">{children}</div>
+      <div className="mb-2 text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="[&>button]:w-full">{children}</div>
     </div>
   );
 }
@@ -248,7 +207,6 @@ function Settings() {
   const setAiModel = useSettingsStore((s) => s.setAiModel);
   const closeSettings = useSettingsStore((s) => s.closeSettings);
   const initialCategory = useSettingsStore((s) => s.initialCategory);
-  const initialTarget = useSettingsStore((s) => s.initialTarget);
   const theme = useEditorStore((s) => s.theme);
   const toggleTheme = useEditorStore((s) => s.toggleTheme);
   const openFolder = useEditorStore((s) => s.openFolder);
@@ -278,19 +236,6 @@ function Settings() {
   const credentialOperationRef = useRef(0);
   const credentialBusyRef = useRef<CredentialBusy>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const maxToolTabsInputRef = useRef<HTMLInputElement>(null);
-  useTemporaryFocus({
-    active: true,
-    containerRef: dialogRef,
-    initialFocusRef: initialTarget === 'max-tool-tabs' ? maxToolTabsInputRef : dialogRef,
-    onEscape: closeSettings,
-  });
-
-  useEffect(() => {
-    if (category === 'ui' && initialTarget === 'max-tool-tabs') {
-      maxToolTabsInputRef.current?.scrollIntoView({ block: 'center' });
-    }
-  }, [category, initialTarget]);
 
   useEffect(() => {
     let cancelled = false;
@@ -501,25 +446,24 @@ function Settings() {
   };
 
   return (
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-6 outline-none">
-      {/* 背景遮罩：模糊 + 点击关闭 */}
-      <FocusSafeBackdrop
-        className="absolute inset-0 bg-black/30 dark:bg-black/50 backdrop-blur-sm animate-backdrop-in"
-        onDismiss={closeSettings}
-      />
-
-      {/* 对话框主体 */}
-      <div className="relative flex flex-col w-[780px] max-w-[92vw] h-[600px] max-h-[86vh] rounded-xl overflow-hidden bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#333] shadow-2xl animate-scale-in">
+    <Dialog open onOpenChange={(open) => { if (!open) closeSettings(); }}>
+      <DialogContent
+        ref={dialogRef}
+        initialFocus={dialogRef}
+        className="flex h-[600px] max-h-[86vh] w-[780px] max-w-[92vw] flex-col overflow-hidden"
+      >
         {/* 顶部标题栏 */}
-        <div className="flex items-center justify-between h-12 shrink-0 px-5 border-b border-gray-200 dark:border-[#2d2d2d]">
+        <div className="flex items-center justify-between h-12 shrink-0 px-5 border-b border-border">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-brand" />
-            <span className="text-[15px] font-semibold text-gray-800 dark:text-gray-100">设置</span>
+            <SlidersHorizontal className="w-4 h-4 text-primary" />
+            <DialogTitle className="text-[15px] font-semibold">设置</DialogTitle>
           </div>
           <Tooltip content="关闭 (Esc)">
             <FocusSafeButton
+              aria-label="关闭设置"
+              variant="ghost"
+              size="icon"
               onClick={closeSettings}
-              className="flex items-center justify-center w-7 h-7 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#333] hover:text-gray-700 dark:hover:text-gray-200 transition-colors duration-100"
             >
               <X className="w-4 h-4" />
             </FocusSafeButton>
@@ -528,21 +472,19 @@ function Settings() {
 
         <div className="flex-1 min-h-0 flex">
           {/* 左侧分类导航 */}
-          <div className="shrink-0 w-44 border-r border-gray-200 dark:border-[#2d2d2d] py-3 px-2 bg-gray-50/70 dark:bg-[#252526]/50">
+          <div className="shrink-0 w-40 overflow-y-auto border-r border-border bg-sidebar py-3 px-2">
             {CATEGORIES.map((c) => (
               <FocusSafeButton
                 key={c.id}
+                variant="ghost"
+                aria-current={category === c.id ? 'page' : undefined}
                 onClick={() => {
                   setCategory(c.id);
                   setAiView('main');
                 }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 mb-0.5 rounded-lg text-sm transition-all duration-150 ${
-                  category === c.id
-                    ? 'bg-brand/10 text-brand dark:text-violet-300 font-medium'
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-200/70 dark:hover:bg-[#2f2f2f]'
-                }`}
+                className="mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-sidebar-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"
               >
-                <span className={category === c.id ? 'text-brand dark:text-violet-300' : ''}>{c.icon}</span>
+                {c.icon}
                 <span>{c.label}</span>
               </FocusSafeButton>
             ))}
@@ -557,8 +499,9 @@ function Settings() {
 
               <SettingRow label="编辑器字体" description={fontsLoading ? '正在加载系统字体…' : `共 ${systemFonts.length} 个系统字体`}>
                 <div className="flex items-center gap-1.5">
-                  {fontsLoading && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
-                  <Select
+                  {fontsLoading && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                  <CustomSelect
+                    ariaLabel="编辑器字体"
                     value={settings.fontFamily}
                     options={editorFontOptions}
                     onChange={(v) => set('fontFamily', v)}
@@ -569,6 +512,7 @@ function Settings() {
 
               <SettingRow label="编辑器字号" description={`当前 ${settings.fontSize}px（12–24）`}>
                 <CustomNumberInput
+                  ariaLabel="编辑器字号"
                   min={12}
                   max={24}
                   step={1}
@@ -580,6 +524,7 @@ function Settings() {
 
               <SettingRow label="编辑器行间距" description={`当前 ${settings.editorLineHeight.toFixed(1)}（1.0–2.0）`}>
                 <CustomSlider
+                  label="编辑器行间距"
                   min={1.0}
                   max={2.0}
                   step={0.1}
@@ -592,6 +537,7 @@ function Settings() {
 
               <SettingRow label="Tab 宽度" description="一个制表符对应的空格数">
                 <NumberSelect
+                  ariaLabel="Tab 宽度"
                   value={settings.tabSize}
                   options={[
                     { label: '2', value: 2 },
@@ -603,15 +549,16 @@ function Settings() {
               </SettingRow>
 
               <SettingRow label="自动换行" description="超出宽度时自动折行显示">
-                <CustomToggle checked={settings.wordWrap} onChange={(v) => set('wordWrap', v)} />
+                <CustomToggle accessibleLabel="自动换行" checked={settings.wordWrap} onChange={(v) => set('wordWrap', v)} />
               </SettingRow>
 
               <SettingRow label="行号显示" description="在左侧显示行号">
-                <CustomToggle checked={settings.lineNumbers} onChange={(v) => set('lineNumbers', v)} />
+                <CustomToggle accessibleLabel="行号显示" checked={settings.lineNumbers} onChange={(v) => set('lineNumbers', v)} />
               </SettingRow>
 
               <SettingRow label="括号匹配高亮" description="高亮匹配的括号对">
                 <CustomToggle
+                  accessibleLabel="括号匹配高亮"
                   checked={settings.bracketMatching}
                   onChange={(v) => set('bracketMatching', v)}
                 />
@@ -625,8 +572,9 @@ function Settings() {
 
               <SettingRow label="侧边栏字体" description={fontsLoading ? '正在加载系统字体…' : `共 ${systemFonts.length} 个系统字体`}>
                 <div className="flex items-center gap-1.5">
-                  {fontsLoading && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
-                  <Select
+                  {fontsLoading && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                  <CustomSelect
+                    ariaLabel="侧边栏字体"
                     value={settings.sidebarFontFamily}
                     options={sidebarFontOptions}
                     onChange={(v) => set('sidebarFontFamily', v)}
@@ -637,6 +585,7 @@ function Settings() {
 
               <SettingRow label="侧边栏字号" description={`当前 ${settings.sidebarFontSize}px（10–24）`}>
                 <CustomNumberInput
+                  ariaLabel="侧边栏字号"
                   min={10}
                   max={24}
                   step={1}
@@ -648,6 +597,7 @@ function Settings() {
 
               <SettingRow label="侧边栏行间距" description={`当前 ${settings.sidebarLineHeight.toFixed(1)}（1.0–2.0）`}>
                 <CustomSlider
+                  label="侧边栏行间距"
                   min={1.0}
                   max={2.0}
                   step={0.1}
@@ -660,6 +610,7 @@ function Settings() {
 
               <SettingRow label="缩进像素" description={`每层缩进 ${settings.sidebarIndent}px（8–24）`}>
                 <CustomSlider
+                  label="缩进像素"
                   min={8}
                   max={24}
                   step={1}
@@ -677,8 +628,9 @@ function Settings() {
 
               <SettingRow label="界面字体" description={fontsLoading ? '正在加载系统字体…' : `共 ${systemFonts.length} 个系统字体`}>
                 <div className="flex items-center gap-1.5">
-                  {fontsLoading && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
-                  <Select
+                  {fontsLoading && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                  <CustomSelect
+                    ariaLabel="界面字体"
                     value={settings.uiFontFamily}
                     options={uiFontOptions}
                     onChange={(v) => set('uiFontFamily', v)}
@@ -689,6 +641,7 @@ function Settings() {
 
               <SettingRow label="界面字号" description={`当前 ${settings.uiFontSize}px（10–18）`}>
                 <CustomNumberInput
+                  ariaLabel="界面字号"
                   min={10}
                   max={18}
                   step={1}
@@ -698,50 +651,31 @@ function Settings() {
                 />
               </SettingRow>
 
-              <div className="mt-3 text-xs text-gray-500 dark:text-gray-500 leading-relaxed">
+              <div className="mt-3 text-xs text-muted-foreground leading-relaxed">
                 此设置影响工具栏、标签栏、状态栏、右键菜单、欢迎页等界面组件的字体，不影响编辑器和侧边栏。
               </div>
-
-              <SectionTitle title="标签页" />
-
-              <SettingRow
-                label="工具 Tab 数量上限"
-                description={`当前最多 ${settings.maxToolTabs} 个（${MIN_TOOL_TABS}–${MAX_TOOL_TABS}）`}
-              >
-                <CustomNumberInput
-                  inputRef={maxToolTabsInputRef}
-                  inputId="max-tool-tabs"
-                  ariaLabel="工具 Tab 数量上限"
-                  min={MIN_TOOL_TABS}
-                  max={MAX_TOOL_TABS}
-                  step={1}
-                  value={settings.maxToolTabs}
-                  onChange={(v) => set('maxToolTabs', v)}
-                  unit="个"
-                />
-              </SettingRow>
             </>
           )}
 
           {category === 'appearance' && (
             <SettingRow label="主题" description="界面与编辑器的整体配色">
-              <RadioGroup<'dark' | 'light'>
+              <RadioGroup
+                aria-label="主题"
                 value={theme}
-                options={[
-                  { label: '深色', value: 'dark' },
-                  { label: '浅色', value: 'light' },
-                ]}
-                onChange={(v) => {
-                  if (v !== theme) toggleTheme();
-                }}
-              />
+                onValueChange={(value) => { if (value !== theme) toggleTheme(); }}
+                className="inline-flex rounded-lg bg-muted p-1"
+              >
+                <RadioGroupItem value="light">浅色</RadioGroupItem>
+                <RadioGroupItem value="dark">深色</RadioGroupItem>
+              </RadioGroup>
             </SettingRow>
           )}
 
           {category === 'files' && (
             <>
               <SettingRow label="自动保存" description="编辑后自动写入磁盘的时机">
-                <Select
+                <CustomSelect
+                  ariaLabel="自动保存"
                   value={settings.autoSave}
                   options={[
                     { label: '关闭', value: 'off' },
@@ -763,7 +697,7 @@ function Settings() {
                 <div className="flex items-center gap-1.5">
                   <FocusSafeButton
                     onClick={handlePickDefaultFolder}
-                    className="flex items-center gap-1.5 px-3 py-1 text-xs rounded bg-brand hover:bg-brand-strong text-white font-medium transition-colors"
+                    variant="default" size="sm"
                   >
                     <FolderOpen className="w-3.5 h-3.5" />
                     {settings.defaultFolder ? '更改' : '选择'}
@@ -771,7 +705,7 @@ function Settings() {
                   {settings.defaultFolder && (
                     <FocusSafeButton
                       onClick={() => set('defaultFolder', null)}
-                      className="px-3 py-1 text-xs rounded border border-gray-300 dark:border-[#3a3a3a] text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors"
+                      variant="outline" size="sm"
                     >
                       清除
                     </FocusSafeButton>
@@ -786,13 +720,13 @@ function Settings() {
               <>
                 <FocusSafeButton
                   onClick={() => setAiView('main')}
-                  className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-brand hover:text-brand-strong dark:text-violet-300"
+                  variant="link" className="mb-4 inline-flex items-center gap-1 text-xs font-medium"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   返回 AI 设置
                 </FocusSafeButton>
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">AI 保险库</h2>
-                <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                <h2 className="text-lg font-semibold text-foreground">AI 保险库</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   管理本机加密保险库。API Key 不会在设置页中回显。
                 </p>
                 <div className="mt-4">
@@ -800,7 +734,7 @@ function Settings() {
                     <FocusSafeButton
                       onClick={() => void handleVaultAction()}
                       disabled={vaultBusy || vaultStatus === 'unknown'}
-                      className="rounded border border-gray-300 px-3 py-1.5 text-xs text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-300 dark:hover:bg-[#333]"
+                      variant="outline" size="sm"
                     >
                       {vaultStatus === 'unlocked'
                         ? '锁定保险库'
@@ -812,7 +746,7 @@ function Settings() {
                   {vaultStatus === 'unlocked' && (
                     <SettingRow label="修改保险库密码" description="修改后会立即重新加密所有服务商的 API Key">
                       <div className="flex items-center gap-1.5">
-                        <input
+                        <Input
                           aria-label="新保险库密码"
                           type="password"
                           autoComplete="new-password"
@@ -820,9 +754,9 @@ function Settings() {
                           disabled={vaultBusy}
                           placeholder="新密码"
                           onChange={(event) => setVaultPasswordInput(event.target.value)}
-                          className="w-28 rounded border border-gray-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-brand dark:border-[#3a3a3a] dark:bg-[#2a2a2a]"
+                          className="h-8 w-28 px-2 text-xs"
                         />
-                        <input
+                        <Input
                           aria-label="确认新保险库密码"
                           type="password"
                           autoComplete="new-password"
@@ -830,12 +764,12 @@ function Settings() {
                           disabled={vaultBusy}
                           placeholder="确认密码"
                           onChange={(event) => setVaultPasswordConfirmation(event.target.value)}
-                          className="w-28 rounded border border-gray-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-brand dark:border-[#3a3a3a] dark:bg-[#2a2a2a]"
+                          className="h-8 w-28 px-2 text-xs"
                         />
                         <FocusSafeButton
                           onClick={() => void handleVaultPasswordChange()}
                           disabled={vaultBusy || !vaultPasswordInput || !vaultPasswordConfirmation}
-                          className="rounded bg-brand px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                          variant="default" size="sm"
                         >
                           修改
                         </FocusSafeButton>
@@ -847,14 +781,14 @@ function Settings() {
                       <FocusSafeButton
                         onClick={() => void handleVaultReset()}
                         disabled={vaultBusy}
-                        className="rounded border border-red-300 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
+                        variant="destructive" size="sm"
                       >
                         {vaultResetArmed ? '确认重置' : '重置保险库'}
                       </FocusSafeButton>
                     </SettingRow>
                   )}
                   {(vaultMessage || vaultError) && (
-                    <p role="status" className="py-3 text-xs text-gray-500 dark:text-gray-400">
+                    <p role="status" className="py-3 text-xs text-muted-foreground">
                       {vaultMessage || vaultError}
                     </p>
                   )}
@@ -862,18 +796,18 @@ function Settings() {
               </>
             ) : (
               <>
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">AI</h2>
+                <h2 className="text-lg font-semibold text-foreground">AI</h2>
                 {(catalogStatus === 'error' || catalogStatus === 'loading') && (
-                  <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 dark:bg-[#252526]">
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2">
                     {catalogStatus === 'error' ? (
-                      <p role="alert" className="text-xs text-red-600 dark:text-red-400">AI 服务商目录暂时不可用</p>
+                      <p role="alert" className="text-xs text-destructive">AI 服务商目录暂时不可用</p>
                     ) : (
-                      <p role="status" className="text-xs text-gray-500">AI 服务商目录加载中…</p>
+                      <p role="status" className="text-xs text-muted-foreground">AI 服务商目录加载中…</p>
                     )}
                     <FocusSafeButton
                       onClick={() => void loadAiCatalog()}
                       disabled={catalogStatus === 'loading'}
-                      className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-600 hover:bg-white disabled:opacity-50 dark:border-[#3a3a3a] dark:text-gray-300 dark:hover:bg-[#333]"
+                      variant="outline" size="sm"
                     >
                       {catalogStatus === 'loading' ? '重试中…' : '重试'}
                     </FocusSafeButton>
@@ -881,8 +815,8 @@ function Settings() {
                 )}
 
                 <fieldset disabled={aiControlsDisabled} className={aiControlsDisabled ? 'opacity-60' : ''}>
-                  <div className="border-b border-gray-200 pb-5 dark:border-[#333]">
-                    <h3 className="mb-4 mt-5 text-sm font-semibold text-gray-800 dark:text-gray-200">服务商与模型</h3>
+                  <div className="border-b border-border pb-5">
+                    <h3 className="mb-4 mt-5 text-sm font-semibold text-foreground">服务商与模型</h3>
                     <div className="grid grid-cols-2 gap-6">
                       <SettingField label="AI 服务商">
                         <CustomSelect
@@ -920,16 +854,16 @@ function Settings() {
                   </div>
 
                   {currentProvider && (
-                    <div className="border-b border-gray-200 pb-5 dark:border-[#333]">
-                      <h3 className="mb-4 mt-5 text-sm font-semibold text-gray-800 dark:text-gray-200">凭据</h3>
+                    <div className="border-b border-border pb-5">
+                      <h3 className="mb-4 mt-5 text-sm font-semibold text-foreground">凭据</h3>
                       <label
                         htmlFor={`ai-provider-${currentProvider.id}-api-key`}
-                        className="text-xs font-medium text-gray-600 dark:text-gray-300"
+                        className="text-xs font-medium text-muted-foreground"
                       >
                         API Key
                       </label>
                       <div className="mt-2 flex items-center gap-3">
-                        <input
+                        <Input
                           id={`ai-provider-${currentProvider.id}-api-key`}
                           aria-label={`${currentProvider.name} API Key`}
                           type="password"
@@ -943,26 +877,25 @@ function Settings() {
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') void handleSecretSaveAndValidate();
                           }}
-                          className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a3a] dark:bg-[#252526] dark:text-gray-200"
+                          className="flex-1"
                         />
                         <FocusSafeButton
                           onClick={() => void handleSecretSaveAndValidate()}
                           disabled={aiControlsDisabled || credentialBusy !== null || !secretInput.trim()}
-                          className="inline-flex min-w-[112px] items-center justify-center gap-1.5 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50"
+                          variant="default" size="default" className="min-w-[112px]"
                         >
                           {credentialBusy === 'saving-and-validating' && <Loader2 className="h-4 w-4 animate-spin" />}
                           {credentialBusy === 'saving-and-validating' ? '正在验证…' : '保存并验证'}
                         </FocusSafeButton>
                       </div>
-                      <p className="mt-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-                        首次保存或保险库被锁定时，将请求保险库密码；验证通过后自动加密保存，
-                        可用于 AI 翻译和 AI 命名。
+                      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                        首次保存或保险库被锁定时，将请求保险库密码。验证通过后，API Key 会加密保存在本机，供 AI 文件命名使用。
                       </p>
                       <div className="mt-2 flex min-h-5 items-center justify-between gap-3">
                         {credentialMessage && (
                           <p role="status" className={credentialMessageTone === 'success'
                             ? 'text-xs text-emerald-600 dark:text-emerald-400'
-                            : 'text-xs text-red-600 dark:text-red-400'}>
+                            : 'text-xs text-destructive'}>
                             {credentialMessage}
                           </p>
                         )}
@@ -970,7 +903,7 @@ function Settings() {
                           <FocusSafeButton
                             onClick={() => void handleSecretDelete()}
                             disabled={credentialBusy !== null}
-                            className="ml-auto text-xs text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
+                            variant="destructive" size="sm" className="ml-auto"
                           >
                             {credentialBusy === 'deleting' ? '删除中…' : '删除已保存的 Key'}
                           </FocusSafeButton>
@@ -979,10 +912,11 @@ function Settings() {
                     </div>
                   )}
 
-                  <div className="border-b border-gray-200 pb-2 dark:border-[#333]">
-                    <h3 className="mb-1 mt-5 text-sm font-semibold text-gray-800 dark:text-gray-200">自动命名</h3>
+                  <div className="border-b border-border pb-2">
+                    <h3 className="mb-1 mt-5 text-sm font-semibold text-foreground">自动命名</h3>
                     <SettingRow label="保存“未命名”文件时自动生成文件名" description="仅发送文件开头的内容；保险库未解锁时会跳过自动命名">
                       <CustomToggle
+                        disabled={aiControlsDisabled}
                         checked={settings.aiAutoFilename}
                         onChange={(value) => set('aiAutoFilename', value)}
                         accessibleLabel="保存“未命名”文件时自动生成文件名"
@@ -1005,23 +939,23 @@ function Settings() {
                 <FocusSafeButton
                   onClick={() => setAiView('security')}
                   disabled={credentialBusy !== null}
-                  className="mt-4 flex w-full items-center justify-between rounded-lg px-1 py-2 text-left transition-colors hover:bg-gray-50 disabled:opacity-50 dark:hover:bg-[#252526]"
+                  className="mt-4 flex w-full items-center justify-between rounded-lg px-1 py-2 text-left transition-colors hover:bg-muted disabled:opacity-50"
                 >
                   <span className="flex min-w-0 items-center gap-3">
-                    <LockKeyhole className="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400" />
+                    <LockKeyhole className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <span>
-                      <span className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                      <span className="flex items-center gap-2 text-sm font-medium text-foreground">
                         保险库状态
                         <span className={`rounded px-2 py-0.5 text-[11px] ${vaultStatus === 'unlocked'
                           ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                          : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
+                          : 'bg-muted text-muted-foreground'}`}>
                           {vaultStatusLabel}
                         </span>
                       </span>
-                      <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">{vaultStatusDescription}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{vaultStatusDescription}</span>
                     </span>
                   </span>
-                  <span className="flex items-center gap-1 text-xs font-medium text-brand dark:text-violet-300">
+                  <span className="flex items-center gap-1 text-xs font-medium text-primary">
                     管理安全设置
                     <ChevronRight className="h-4 w-4" />
                   </span>
@@ -1033,12 +967,12 @@ function Settings() {
           {category === 'shortcuts' && (
             <>
               <div className="flex items-start justify-between gap-3 pt-1 pb-1">
-                <p className="text-xs text-gray-500 dark:text-gray-500 leading-relaxed flex-1">
+                <p className="text-xs text-muted-foreground leading-relaxed flex-1">
                   点击快捷键进行录制，直接按下新组合键；Esc 取消，删除键清除绑定。
                 </p>
                 <FocusSafeButton
                   onClick={handleShortcutResetAll}
-                  className="shrink-0 px-3 py-1 text-xs rounded border border-gray-300 dark:border-[#3a3a3a] text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors"
+                  variant="outline" size="sm" className="shrink-0"
                 >
                   全部恢复默认
                 </FocusSafeButton>
@@ -1052,9 +986,9 @@ function Settings() {
                     return (
                       <div
                         key={d.id}
-                        className="flex items-center justify-between gap-4 py-2 border-b border-gray-100 dark:border-[#2d2d2d]"
+                        className="flex items-center justify-between gap-4 py-2 border-b border-border"
                       >
-                        <span className="text-sm text-gray-700 dark:text-gray-300">{d.label}</span>
+                        <span className="text-sm text-foreground">{d.label}</span>
                         <ShortcutRecorder
                           value={current}
                           isModified={current !== d.defaultAccel}
@@ -1071,10 +1005,10 @@ function Settings() {
               {EDITOR_BUILTIN_SHORTCUTS.map((item) => (
                 <div
                   key={item.label}
-                  className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-[#2d2d2d]"
+                  className="flex items-center justify-between py-2 border-b border-border"
                 >
-                  <span className="text-sm text-gray-700 dark:text-gray-300">{item.label}</span>
-                  <kbd className="px-2 py-0.5 text-xs font-mono bg-gray-100 dark:bg-[#2a2a2a] border border-gray-200 dark:border-[#3a3a3a] rounded text-gray-600 dark:text-gray-400">
+                  <span className="text-sm text-foreground">{item.label}</span>
+                  <kbd className="px-2 py-0.5 text-xs font-mono bg-secondary border border-border rounded text-muted-foreground">
                     {formatAccel(item.accel)}
                   </kbd>
                 </div>
@@ -1089,7 +1023,7 @@ function Settings() {
             >
               <div className="relative mb-5">
                 <div
-                  className="absolute inset-3 rounded-[22px] bg-violet-500/20 blur-2xl dark:bg-violet-400/15"
+                  className="absolute inset-3 rounded-[22px] bg-primary/20 blur-2xl"
                   aria-hidden="true"
                 />
                 <img
@@ -1101,24 +1035,24 @@ function Settings() {
 
               <h2
                 id="about-title"
-                className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100"
+                className="text-xl font-semibold tracking-tight text-foreground"
               >BinBot Editor</h2>
-              <p className="mt-1.5 text-xs font-medium tracking-wide text-brand dark:text-violet-300">版本 0.10.6</p>
-              <p className="mt-5 max-w-sm text-sm leading-6 text-gray-500 dark:text-gray-400">
+              <p className="mt-1.5 text-xs font-medium tracking-wide text-primary">版本 0.10.6</p>
+              <p className="mt-5 max-w-sm text-sm leading-6 text-muted-foreground">
                 一款支持语法高亮与多标签页的现代代码编辑器
               </p>
 
-              <div className="mt-8 flex w-full max-w-xs items-center justify-between border-t border-gray-200/80 px-1 pt-4 text-xs dark:border-white/10">
-                <span className="text-gray-400 dark:text-gray-500">作者</span>
-                <span className="font-medium text-gray-700 dark:text-gray-300">BinBot</span>
+              <div className="mt-8 flex w-full max-w-xs items-center justify-between border-t border-border px-1 pt-4 text-xs">
+                <span className="text-muted-foreground">作者</span>
+                <span className="font-medium text-foreground">BinBot</span>
               </div>
             </section>
           )}
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

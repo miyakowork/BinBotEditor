@@ -15,9 +15,9 @@ test('official website violet is the shared interaction palette', () => {
 });
 
 test('tabs and file tree use violet active and dirty states', () => {
-  assert.match(tabSource, /after:bg-brand/);
-  assert.match(tabSource, /bg-brand[^\n]*animate-pulse-dot/);
-  assert.match(fileTreeSource, /isActive[\s\S]*?'bg-brand\/10 dark:bg-brand\/20/);
+  assert.match(tabSource, /after:bg-primary/);
+  assert.match(tabSource, /bg-primary[^\n]*animate-pulse-dot/);
+  assert.match(fileTreeSource, /isActive[\s\S]*?'bg-accent text-accent-foreground/);
 });
 
 test('CodeMirror active line has explicit light and dark violet tints', () => {
@@ -30,32 +30,35 @@ test('CodeMirror active line has explicit light and dark violet tints', () => {
 });
 
 test('Markdown toolbar uses brand violet instead of its old sky palette', () => {
-  assert.match(markdownToolbarSource, /bg-brand/);
+  assert.match(markdownToolbarSource, /bg-primary/);
   assert.doesNotMatch(markdownToolbarSource, /(?:sky|blue)-/);
 });
 
-test('application interaction surfaces consume the shared brand palette', () => {
-  const interactionFiles = [
-    'src/App.tsx',
-    'src/components/ContextMenu.tsx',
-    'src/components/DefaultFolderDialog.tsx',
-    'src/components/GlobalSearch.tsx',
-    'src/components/NewFileDialog.tsx',
-    'src/components/RenamePathDialog.tsx',
-    'src/components/SaveChangesDialog.tsx',
-    'src/components/Settings.tsx',
-    'src/components/StatusBar.tsx',
-    'src/components/WelcomeScreen.tsx',
-    'src/components/ui/CustomNumberInput.tsx',
-    'src/components/ui/CustomSelect.tsx',
-    'src/components/ui/CustomSlider.tsx',
-    'src/components/ui/CustomToggle.tsx',
-    'src/components/ui/ShortcutRecorder.tsx',
-  ];
-
-  for (const path of interactionFiles) {
+test('Base UI controls and editor surfaces use the shared violet tokens', () => {
+  const css = read('src/index.css');
+  assert.match(css, /:root\s*\{[^}]*--primary: 112 71 232;/);
+  assert.match(css, /\.dark\s*\{[^}]*--primary: 167 144 255;/);
+  const surfaces = {
+    'src/App.tsx': /hover:bg-primary/,
+    'src/components/WelcomeScreen.tsx': /text-primary/,
+    'src/components/Settings.tsx': /bg-accent/,
+    'src/components/GlobalSearch.tsx': /border-ring/,
+    'src/components/StatusBar.tsx': /text-accent-foreground/,
+    'src/components/ui/ShortcutRecorder.tsx': /border-ring/,
+    'src/components/ui/FocusSafeMenuItem.tsx': /bg-accent/,
+    'src/components/ui/button.tsx': /bg-primary text-primary-foreground/,
+    'src/components/ui/input.tsx': /focus-visible:border-ring/,
+    'src/components/ui/select.tsx': /bg-accent/,
+    'src/components/ui/switch.tsx': /bg-primary/,
+    'src/components/ui/slider.tsx': /bg-primary/,
+    'src/components/ui/radio-group.tsx': /text-primary/,
+  };
+  for (const [path, expected] of Object.entries(surfaces)) {
     const source = read(path);
-    assert.match(source, /brand(?:-|\/|\b)/, `${path} should use the shared brand palette`);
-    assert.doesNotMatch(source, /sky-/, `${path} should not retain the old sky interaction palette`);
+    assert.match(source, expected, path);
+    assert.doesNotMatch(source, /sky-/, path);
+  }
+  for (const name of ['DefaultFolder', 'NewFile', 'RenamePath', 'SaveChanges']) {
+    assert.match(read(`src/components/${name}Dialog.tsx`), /variant="default"/, name);
   }
 });

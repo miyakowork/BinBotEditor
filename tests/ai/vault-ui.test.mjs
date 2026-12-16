@@ -39,12 +39,24 @@ test('one global vault dialog initializes or unlocks and is mounted by App', () 
   assert.match(dialogSource, /解锁 AI 保险库/);
   assert.match(dialogSource, /确认密码/);
   assert.match(dialogSource, /至少 8 个字符/);
+  assert.match(dialogSource, /<DialogContent initialFocus=\{passwordRef\}/);
+  assert.match(dialogSource, /<form onSubmit=\{handleSubmit\}/);
+  assert.match(dialogSource, /type="submit"/);
+  assert.match(dialogSource, /if \(!open && !busy\) resolveUnlockPrompt\(false\)/);
+  assert.doesNotMatch(dialogSource, /onKeyDown=|onClick=\{[^}]*handleSubmit/);
   assert.match(appSource, /<AiVaultDialog\s*\/>/);
 });
 
 test('manual filename entry points unlock before sending AI requests', () => {
   assert.match(newFileSource, /ensureAiVaultUnlocked\(\)[\s\S]*?generateFilenameSuggestion/);
   assert.match(editorSource, /ensureAiVaultUnlocked\(\)[\s\S]*?generateFilenameSuggestion/);
+});
+
+test('closing a nested vault can restore a temporarily disabled filename field without stealing focus', () => {
+  const sharedDialog = source('../../src/components/ui/dialog.tsx');
+  assert.match(sharedDialog, /const \[previous\] = useState\([\s\S]*?document\.activeElement/);
+  assert.match(sharedDialog, /props\.finalFocus === undefined/);
+  assert.match(sharedDialog, /requestAnimationFrame\(\(\) => restoreDialogFocus\(previous, document\)\)/);
 });
 
 test('automatic naming skips a locked vault with a specific notice', () => {

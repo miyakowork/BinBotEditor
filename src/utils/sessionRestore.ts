@@ -72,7 +72,7 @@ export async function restoreCriticalSession(): Promise<CriticalSessionRestore> 
   return {
     session,
     activeLanguage: activeRestored
-      ? useEditorStore.getState().getActiveFileTab()?.language ?? null
+      ? useEditorStore.getState().getActiveTab()?.language ?? null
       : null,
     activeRestored,
     folderPath: session.folderPath,

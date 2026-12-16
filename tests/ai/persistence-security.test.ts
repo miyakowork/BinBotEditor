@@ -125,3 +125,20 @@ test('real editor saveSession persists only the session projection without secre
   assert.doesNotMatch(serialized, /apiKey|api_key/);
   assert.doesNotMatch(serialized, new RegExp(sentinel));
 });
+
+test('loading older preferences drops the tool tab limit and preserves editor preferences', async () => {
+  storage.clear();
+  storage.set('editorSettings', JSON.stringify({
+    aiProviderId: 'deepseek',
+    aiModelByProvider: { deepseek: 'deepseek-v4-flash', qwen: 'qwen3.6-flash' },
+    aiAutoFilename: true,
+    fontSize: 19,
+    maxToolTabs: 6,
+  }));
+  const { useSettingsStore } = await loadIsolatedSettingsStore('without-tool-tabs');
+  for (const settings of [useSettingsStore.getState().settings, JSON.parse(storage.get('editorSettings')!)]) {
+    assert.equal('maxToolTabs' in settings, false);
+    assert.equal(settings.fontSize, 19);
+    assert.equal(settings.aiAutoFilename, true);
+  }
+});

@@ -12,7 +12,7 @@ test('file workspace shows the sidebar for Markdown Outline or a non-empty opene
   assert.match(appSource, /const folderTree = useEditorStore\(\(s\) => s\.folderTree\)/);
   assert.match(
     appSource,
-    /const shouldShowSidebar = Boolean\([\s\S]*?activeWorkspace === 'files'[\s\S]*?&& sidebarVisible[\s\S]*?&& \(activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)\)/,
+    /const shouldShowSidebar = sidebarVisible && \(activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)\)/,
   );
   assert.match(appSource, /\{shouldShowSidebar && \([\s\S]*?<MarkdownOutline[\s\S]*?<FileTree[\s\S]*?cursor-col-resize/);
 });

@@ -1,4 +1,4 @@
-import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { FilePenLine, Loader2, Sparkles } from 'lucide-react';
 import { generateFilenameSuggestion } from '../ai/generateFilename';
 import { useAiCatalogStore } from '../ai/catalogStore';
@@ -6,9 +6,9 @@ import { ensureAiVaultUnlocked } from '../ai/vaultStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { aiFilenameErrorMessage } from '../editor/contextMenuActions';
 import { validatePathName } from '../utils/pathRename';
-import FocusSafeBackdrop from './ui/FocusSafeBackdrop';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
+import { Input } from './ui/input';
 import FocusSafeButton from './ui/FocusSafeButton';
-import { useTemporaryFocus } from '../hooks/useTemporaryFocus';
 
 export interface RenamePathAiSource {
   load: () => Promise<{ content: string; language: string }>;
@@ -44,15 +44,10 @@ function RenamePathDialog({
     configure?: boolean;
   } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLFormElement>(null);
+  const selectOnFirstFocus = useRef(true);
   const aiRequestId = useRef(0);
   const catalogStatus = useAiCatalogStore((state) => state.status);
   const openSettings = useSettingsStore((state) => state.openSettings);
-  useTemporaryFocus({ active: true, containerRef: dialogRef, initialFocusRef: inputRef, onEscape: () => { if (!renaming) onCancel(); } });
-
-  useEffect(() => {
-    inputRef.current?.select();
-  }, []);
 
   useEffect(() => () => {
     aiRequestId.current += 1;
@@ -116,111 +111,102 @@ function RenamePathDialog({
     submit();
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      submit();
-    } else if (event.key === 'Escape' && !renaming) {
-      event.preventDefault();
-      onCancel();
-    }
-  };
-
   const visibleError = validationError || error;
 
   return (
-    <FocusSafeBackdrop
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/45 p-6"
-      onDismiss={() => { if (!renaming) onCancel(); }}
-    >
-      <form
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="rename-path-title"
-        onSubmit={handleSubmit}
-        className="w-[460px] max-w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-2xl dark:border-[#3c3c3c] dark:bg-[#252526]"
-      >
-        <div className="flex items-center gap-3 px-5 pt-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand/5 dark:bg-brand/15">
-            <FilePenLine className="h-5 w-5 text-brand dark:text-violet-300" />
-          </div>
-          <div>
-            <h2 id="rename-path-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">重命名</h2>
-            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{parentPath}</p>
-          </div>
-        </div>
-
-        <div className="px-5 pt-4">
-          <label htmlFor="rename-path-input" className="mb-1.5 block text-xs font-medium text-gray-600 dark:text-gray-300">
-            新名称
-          </label>
-          <input
-            ref={inputRef}
-            id="rename-path-input"
-            autoFocus
-            value={name}
-            disabled={busy}
-            onChange={(event) => {
-              setName(event.target.value);
-              setValidationError(null);
-            }}
-            onKeyDown={handleKeyDown}
-            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:opacity-60 dark:border-[#4b4b4b] dark:bg-[#1e1e1e] dark:text-gray-100"
-          />
-          {visibleError && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{visibleError}</p>}
-          {aiMessage && (
-            <div
-              role={aiMessage.tone === 'error' ? 'alert' : 'status'}
-              className={`mt-2 flex items-center justify-between gap-3 text-xs ${
-                aiMessage.tone === 'error'
-                  ? 'text-red-600 dark:text-red-400'
-                  : aiMessage.tone === 'success'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-gray-500 dark:text-gray-400'
-              }`}
-            >
-              <span>{aiMessage.text}</span>
-              {aiMessage.configure && (
-                <FocusSafeButton
-                  onClick={() => openSettings('ai')}
-                  className="shrink-0 font-medium text-brand hover:underline dark:text-violet-300"
-                >
-                  前往 AI 设置
-                </FocusSafeButton>
-              )}
+    <Dialog open onOpenChange={(open) => { if (!open && !renaming) onCancel(); }}>
+      <DialogContent initialFocus={inputRef} className="w-[460px]">
+        <form onSubmit={handleSubmit}>
+          <div className="flex items-center gap-3 px-5 pt-5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
+              <FilePenLine className="h-5 w-5 text-primary" />
             </div>
-          )}
-        </div>
+            <div className="min-w-0">
+              <DialogTitle className="text-base font-semibold">重命名</DialogTitle>
+              <DialogDescription className="mt-0.5 truncate text-xs text-muted-foreground" title={parentPath}>{parentPath}</DialogDescription>
+            </div>
+          </div>
 
-        <div className="mt-5 flex items-center gap-2 border-t border-gray-200 px-5 py-4 dark:border-[#3c3c3c]">
-          {aiSource && (
+          <div className="px-5 pt-4">
+            <label htmlFor="rename-path-input" className="mb-1.5 block text-xs font-medium text-muted-foreground">
+              新名称
+            </label>
+            <Input
+              className="w-full"
+              ref={inputRef}
+              id="rename-path-input"
+              onFocus={(event) => {
+                if (!selectOnFirstFocus.current) return;
+                selectOnFirstFocus.current = false;
+                event.currentTarget.select();
+              }}
+              value={name}
+              disabled={busy}
+              onChange={(event) => {
+                setName(event.target.value);
+                setValidationError(null);
+              }}
+            />
+            {visibleError && <p role="alert" className="mt-2 text-xs text-destructive">{visibleError}</p>}
+            {aiMessage && (
+              <div
+                role={aiMessage.tone === 'error' ? 'alert' : 'status'}
+                className={`mt-2 flex items-center justify-between gap-3 text-xs ${
+                  aiMessage.tone === 'error'
+                    ? 'text-destructive'
+                    : aiMessage.tone === 'success'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-muted-foreground'
+                }`}
+              >
+                <span>{aiMessage.text}</span>
+                {aiMessage.configure && (
+                  <FocusSafeButton
+                    onClick={() => openSettings('ai')}
+                    variant="link"
+                    size="plain"
+                    className="shrink-0"
+                  >
+                    前往 AI 设置
+                  </FocusSafeButton>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 flex items-center justify-end gap-2 border-t border-border px-5 py-4">
+            {aiSource && (
+              <FocusSafeButton
+                disabled={busy || catalogStatus !== 'ready'}
+                onClick={() => void handleGenerateAiTitle()}
+                variant="outline"
+                size="default"
+                className="mr-auto"
+              >
+                {isGeneratingAi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                <span>AI 标题</span>
+              </FocusSafeButton>
+            )}
             <FocusSafeButton
-              disabled={busy || catalogStatus !== 'ready'}
-              onClick={() => void handleGenerateAiTitle()}
-              className="mr-auto inline-flex items-center gap-1.5 rounded-md border border-brand/25 px-3 py-1.5 text-sm font-medium text-brand transition-colors hover:bg-brand/5 disabled:cursor-not-allowed disabled:opacity-50 dark:border-violet-400/30 dark:text-violet-300 dark:hover:bg-violet-400/10"
+              disabled={renaming}
+              onClick={onCancel}
+              variant="ghost"
+              size="default"
             >
-              {isGeneratingAi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              <span>AI 标题</span>
+              取消
             </FocusSafeButton>
-          )}
-          <FocusSafeButton
-            disabled={renaming}
-            onClick={onCancel}
-            className="rounded-md px-4 py-1.5 text-sm text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-[#333]"
-          >
-            取消
-          </FocusSafeButton>
-          <FocusSafeButton
-            disabled={busy}
-            onClick={submit}
-            className="rounded-md bg-brand px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-strong disabled:cursor-wait disabled:opacity-60"
-          >
-            {renaming ? '正在重命名…' : isGeneratingAi ? '正在生成…' : '重命名'}
-          </FocusSafeButton>
-        </div>
-      </form>
-    </FocusSafeBackdrop>
+            <FocusSafeButton
+              disabled={busy}
+              type="submit"
+              variant="default"
+              size="default"
+            >
+              {renaming ? '正在重命名…' : isGeneratingAi ? '正在生成…' : '重命名'}
+            </FocusSafeButton>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

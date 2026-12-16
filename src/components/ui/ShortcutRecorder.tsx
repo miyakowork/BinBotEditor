@@ -77,7 +77,7 @@ export default function ShortcutRecorder({
   return (
     <div className="flex items-center gap-1.5">
       {error && (
-        <span className="text-[11px] text-red-500 dark:text-red-400 max-w-[140px] text-right leading-tight">
+        <span className="text-[11px] text-destructive max-w-[140px] text-right leading-tight">
           {error}
         </span>
       )}
@@ -89,10 +89,10 @@ export default function ShortcutRecorder({
         }}
         className={`min-w-[92px] px-2.5 py-1 text-xs font-mono rounded border text-center transition-colors duration-100 ${
           recording
-            ? 'border-brand bg-brand/5 dark:bg-brand/10 text-brand dark:text-violet-300 animate-pulse'
+            ? 'border-ring bg-accent text-primary animate-pulse'
             : value
-              ? 'border-gray-200 dark:border-[#3a3a3a] bg-gray-100 dark:bg-[#2a2a2a] text-gray-700 dark:text-gray-300 hover:border-brand dark:hover:border-brand'
-              : 'border-dashed border-gray-300 dark:border-[#3a3a3a] bg-transparent text-gray-400 dark:text-gray-500 hover:border-brand'
+              ? 'border-border bg-secondary text-foreground hover:border-ring'
+              : 'border-dashed border-input bg-transparent text-muted-foreground hover:border-ring'
         }`}
       >
         {recording ? '按下快捷键…' : formatAccel(value)}
@@ -101,7 +101,7 @@ export default function ShortcutRecorder({
         <FocusSafeButton
           onClick={onReset}
           title="恢复默认"
-          className="flex items-center justify-center w-6 h-6 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors duration-100"
+          variant="ghost" size="icon" className="size-6"
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </FocusSafeButton>
@@ -113,7 +113,7 @@ export default function ShortcutRecorder({
             setError(null);
           }}
           title="取消"
-          className="flex items-center justify-center w-6 h-6 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors duration-100"
+          variant="ghost" size="icon" className="size-6"
         >
           <X className="w-3.5 h-3.5" />
         </FocusSafeButton>

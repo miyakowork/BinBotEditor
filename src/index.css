@@ -3,18 +3,58 @@
 @tailwind utilities;
 
 :root {
+  --radius: 9px;
+  --background: 255 255 255;
+  --foreground: 37 36 52;
+  --card: 255 255 255;
+  --card-foreground: 37 36 52;
+  --popover: 255 255 255;
+  --popover-foreground: 37 36 52;
+  --primary: 112 71 232;
+  --primary-foreground: 255 255 255;
+  --secondary: 238 237 244;
+  --secondary-foreground: 55 53 72;
+  --muted: 245 245 248;
+  --muted-foreground: 104 103 121;
+  --accent: 239 234 251;
+  --accent-foreground: 97 57 206;
+  --destructive: 196 44 60;
+  --border: 228 227 235;
+  --input: 216 215 225;
+  --ring: 112 71 232;
+  --sidebar: 248 248 251;
+  --sidebar-foreground: 69 68 86;
   --ui-font-size: 16px;
   --ui-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-family: var(--ui-font-family);
   font-size: var(--ui-font-size);
   line-height: 1.5;
-  color: #1a1a1a;
-  background-color: #ffffff;
+  color: rgb(var(--foreground));
+  background-color: rgb(var(--background));
 }
 
 .dark {
-  color: #e0e0e0;
-  background-color: #1e1e1e;
+  --background: 30 30 30;
+  --foreground: 236 235 242;
+  --card: 37 37 42;
+  --card-foreground: 236 235 242;
+  --popover: 38 38 44;
+  --popover-foreground: 236 235 242;
+  --primary: 167 144 255;
+  --primary-foreground: 26 17 59;
+  --secondary: 54 54 62;
+  --secondary-foreground: 241 240 247;
+  --muted: 44 44 50;
+  --muted-foreground: 171 170 186;
+  --accent: 60 52 86;
+  --accent-foreground: 203 186 255;
+  --destructive: 255 135 147;
+  --border: 57 57 63;
+  --input: 73 73 80;
+  --ring: 173 151 255;
+  --sidebar: 34 34 38;
+  --sidebar-foreground: 216 216 227;
+  color-scheme: dark;
 }
 
 body {
@@ -24,6 +64,7 @@ body {
 }
 
 #root {
+  isolation: isolate;
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -43,17 +84,6 @@ body {
   }
 }
 
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
 @keyframes pulse-dot {
   0%,
   100% {
@@ -63,16 +93,6 @@ body {
   50% {
     opacity: 0.5;
     transform: scale(0.82);
-  }
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
   }
 }
 
@@ -87,37 +107,6 @@ body {
   }
 }
 
-@keyframes tooltipIn {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-@keyframes backdropIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 /* ============================================================
    Animation utility classes
    ============================================================ */
@@ -126,38 +115,13 @@ body {
   will-change: opacity, transform;
 }
 
-.animate-slide-in {
-  animation: slideIn 0.25s ease-out both;
-  will-change: opacity, transform;
-}
-
 .animate-pulse-dot {
   animation: pulse-dot 2s ease-in-out infinite;
-}
-
-.animate-float {
-  animation: float 3s ease-in-out infinite;
-  will-change: transform;
 }
 
 .animate-theme-icon {
   animation: themeIcon 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   will-change: opacity, transform;
-}
-
-.animate-tooltip-in {
-  animation: tooltipIn 0.12s ease-out both;
-  will-change: opacity, transform;
-}
-
-.animate-scale-in {
-  animation: scaleIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: opacity, transform;
-}
-
-.animate-backdrop-in {
-  animation: backdropIn 0.2s ease-out both;
-  will-change: opacity;
 }
 
 /* ============================================================
@@ -199,16 +163,18 @@ body {
 /* 当前文件查找：浮在编辑器右上角，不挤压代码内容。 */
 .cm-editor > .cm-panels-top:has(.binbot-search-panel-host) {
   position: absolute;
-  top: 12px;
+  top: 0;
+  margin-top: 12px;
   right: 12px;
   left: auto;
   z-index: 40;
-  width: auto;
+  width: min(640px, calc(100% - 24px));
   border: 0;
   background: transparent;
 }
 
 .cm-editor .binbot-search-panel-host {
+  container-type: inline-size;
   padding: 0;
   border: 0;
   background: transparent;
@@ -225,14 +191,22 @@ body {
   outline-color: #6038d9;
 }
 
-@media (max-width: 720px) {
-  .cm-editor > .cm-panels-top:has(.binbot-search-panel-host) {
-    right: 8px;
-    left: 8px;
+@container (max-width: 400px) {
+  .binbot-search-panel-host .search-query-row {
+    padding: 8px;
+    gap: 4px;
   }
 
-  .cm-editor .binbot-search-panel-host > div {
-    width: 100%;
+  .binbot-search-panel-host .search-count {
+    max-width: 5rem;
+    padding: 0 4px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .binbot-search-panel-host .search-query-row > div > svg {
+    display: none;
   }
 }
 
@@ -292,11 +266,8 @@ html.theme-fade *::after {
   }
 
   .animate-fade-in,
-  .animate-slide-in,
   .animate-pulse-dot,
-  .animate-float,
-  .animate-scale-in,
-  .animate-backdrop-in {
+  .animate-theme-icon {
     animation: none !important;
   }
 

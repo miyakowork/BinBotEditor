@@ -61,7 +61,7 @@ test('React drains pending paths after listener registration and on later open e
   assert.match(appSource, /getFileInfo\(path\)[\s\S]*?info\.is_dir/);
   assert.match(
     appSource,
-    /openFolder:[\s\S]*?listDirectory\(path,[\s\S]*?openFolder\(path, tree\)[\s\S]*?setActiveWorkspace\('files'\)/,
+    /openFolder:[\s\S]*?listDirectory\(path,[\s\S]*?openFolder\(path, tree\)/,
   );
   assert.match(appSource, /listen\('system-open-files'/);
   assert.match(appSource, /invoke<string\[\]>\('take_pending_open_files'\)/);

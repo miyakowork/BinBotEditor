@@ -54,7 +54,7 @@ test('the editor text surface is not composited through an opacity transition', 
 test('the CodeMirror workspace has no transformed entrance-animation ancestor', () => {
   assert.match(
     appSource,
-    /className=\{`flex-1 min-h-0 flex flex-col \$\{\s*activeWorkspace === 'files' && activeFileTab \? '' : 'animate-fade-in'\s*\}`\}/,
+    /<div className="flex-1 min-h-0 flex flex-col">\s*\{activeTab \? \(\s*<Editor/,
   );
   assert.doesNotMatch(
     appSource,
