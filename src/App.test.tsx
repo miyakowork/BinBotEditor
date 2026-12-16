@@ -17,7 +17,7 @@ describe('App', () => {
   it('presents the complete local-first macOS story', () => {
     render(<App />)
 
-    expect(screen.getByRole('heading', { level: 1, name: '一台 Mac，就是完整工作台。' })).toBeVisible()
+    expect(screen.getByRole('heading', { level: 1, name: '在 Mac 上，专注编辑文件。' })).toBeVisible()
     const metrics = screen.getByRole('list', { name: '产品能力摘要' })
     expect(within(metrics).getByText('30+')).toBeVisible()
     expect(within(metrics).getByText('14')).toBeVisible()

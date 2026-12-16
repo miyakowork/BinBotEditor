@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { assetUrl } from '../config/assets'
 import { navigationItems } from '../content/site'
 import { ReleaseButton } from './ReleaseButton'
 
@@ -10,7 +11,7 @@ export function Navigation() {
     <header className="site-header">
       <nav className="site-nav" aria-label="主导航">
         <a className="brand" href="#top" aria-label="BinBotEditor 首页">
-          <span className="brand-mark" aria-hidden="true">&lt;/&gt;</span>
+          <img className="brand-mark" src={assetUrl('binbot-editor.svg')} alt="" />
           <span>BinBotEditor</span>
         </a>
         <button

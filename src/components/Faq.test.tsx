@@ -16,7 +16,7 @@ describe('Faq', () => {
     await user.click(question)
 
     expect(question).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('v0.10.6 适用于搭载 Apple Silicon 的 Mac；AI 翻译需要用户自行配置受支持服务商的 API Key。')).toBeVisible()
+    expect(screen.getByText('v0.10.6 适用于搭载 Apple Silicon 的 Mac。')).toBeVisible()
 
     const localFilesQuestion = screen.getByRole('button', {
       name: '代码会上传到云端吗？',
@@ -26,7 +26,7 @@ describe('Faq', () => {
 
     expect(
       screen.getByText(
-        '核心编辑、格式化、时间、cURL 解析、编码与加密工具无需云端；HTTP 请求与 AI 翻译只会在用户主动发送时联网。',
+        '文件编辑、搜索和格式化都在本机完成。使用 AI 命名时，应用会将文件开头的内容发送给你选择的服务商，默认最多 1,024 个字符。自动命名默认关闭。开启后，手动保存或自动保存“未命名”文件都可能触发 AI 命名。',
       ),
     ).toBeVisible()
   })

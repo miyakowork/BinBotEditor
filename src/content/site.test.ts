@@ -36,15 +36,8 @@ describe('site content contract', () => {
       'formatters',
       'markdown',
       'json',
-      'tools',
     ])
     expect(workflowItems).toHaveLength(3)
-    const tools = capabilityChapters.find(({ id }) => id === 'tools')
-    expect(tools?.description).toContain('AI 翻译')
-    expect(tools?.description).toContain('API Key')
-    expect(tools?.description).toContain('加密保险库')
-    expect(tools?.description).toContain('HTTP 请求')
-    expect(tools?.description).toContain('AES-GCM')
   })
 
   it('keeps release history newest first and highlights the current release', () => {

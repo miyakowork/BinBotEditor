@@ -7,7 +7,7 @@ describe('index.html metadata', () => {
       '<title>BinBotEditor — 本地优先的 macOS 编辑器</title>',
     )
     expect(indexHtml).toContain(
-      '<meta name="description" content="BinBotEditor 是一款面向 macOS 的本地优先编辑器，支持 30+ 种语言、14 种离线格式化、HTTP 请求、编码与加密、全局搜索、Markdown 实时预览与 JSON 工具。" />',
+      '<meta name="description" content="BinBotEditor 是一款面向 macOS 的本地文件编辑器，支持 30+ 种语言、14 种离线格式化、跨文件搜索、Markdown 实时预览与 JSON 编辑。" />',
     )
   })
 

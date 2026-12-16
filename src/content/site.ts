@@ -1,5 +1,5 @@
 export interface CapabilityChapter {
-  id: 'languages' | 'formatters' | 'markdown' | 'json' | 'tools'
+  id: 'languages' | 'formatters' | 'markdown' | 'json'
   index: string
   eyebrow: string
   title: string
@@ -69,16 +69,10 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
     metric: 'MD',
   },
   {
-    id: 'json', index: '04', eyebrow: 'JSON 工具箱',
+    id: 'json', index: '04', eyebrow: 'JSON 编辑',
     title: 'JSON 不只是纯文本。',
     description: '格式化、深度解析、折叠与展开、转义与反转义、压缩复制集中完成。',
     metric: '{}',
-  },
-  {
-    id: 'tools', index: '05', eyebrow: '本地常用工具',
-    title: '编辑之外，也是一张工具台。',
-    description: '时间、cURL 解析、编码与 AES-GCM 加密都在本地完成；HTTP 请求可直接导入 cURL，但仅在你明确发送后联网。AI 翻译复用当前服务商与模型，API Key 仍由本机加密保险库管理。',
-    metric: '05',
   },
 ]
 
@@ -253,16 +247,16 @@ export const releaseHistory: readonly ReleaseEntry[] = [
 ]
 
 export const workflowItems: readonly WorkflowItem[] = [
-  { id: 'search', index: '01', title: '跨项目搜索', description: '按文件分组结果，并可区分大小写，快速回到需要修改的位置。' },
+  { id: 'search', index: '01', title: '跨文件搜索', description: '搜索当前文件夹或已打开的文件，按文件查看结果，点击即可定位到对应行。' },
   { id: 'tabs', index: '02', title: '文件树与多标签', description: '路径、打开状态与编辑上下文始终保持清楚。' },
-  { id: 'session', index: '03', title: '自动保存与会话恢复', description: '离开后再次打开，优先恢复当前文件，其余标签按需加载。' },
+  { id: 'session', index: '03', title: '自动保存与会话恢复', description: '可设置自动保存间隔。重新打开时，先恢复当前文件，再加载其余标签。' },
 ]
 
 export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.10.6 适用于搭载 Apple Silicon 的 Mac；AI 翻译需要用户自行配置受支持服务商的 API Key。',
+    answer: 'v0.10.6 适用于搭载 Apple Silicon 的 Mac。',
   },
   {
     id: 'release-date',
@@ -272,7 +266,7 @@ export const faqItems = [
   {
     id: 'local-files',
     question: '代码会上传到云端吗？',
-    answer: '核心编辑、格式化、时间、cURL 解析、编码与加密工具无需云端；HTTP 请求与 AI 翻译只会在用户主动发送时联网。',
+    answer: '文件编辑、搜索和格式化都在本机完成。使用 AI 命名时，应用会将文件开头的内容发送给你选择的服务商，默认最多 1,024 个字符。自动命名默认关闭。开启后，手动保存或自动保存“未命名”文件都可能触发 AI 命名。',
   },
   {
     id: 'formatting',

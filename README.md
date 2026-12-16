@@ -1,6 +1,6 @@
 # BinBotEditor 官方网站
 
-BinBotEditor 的中文产品官网。当前提供面向 macOS Apple Silicon 的 `v0.10.4` 正式版。
+BinBotEditor 的中文产品官网。当前提供面向 macOS Apple Silicon 的 `v0.10.6` 正式版。
 
 在线访问：[https://miyakowork.github.io/BinBotEditorOfficialPage/](https://miyakowork.github.io/BinBotEditorOfficialPage/)
 
@@ -29,13 +29,9 @@ npm run build
 - 31 种语法语言
 - 14 种离线格式化
 - Markdown 实时预览
-- JSON 工具
-- 使用自备 API Key 的 AI 翻译
-- 导入 cURL 与显式发送的 HTTP 请求
-- 本地编码、SHA-2 摘要与 AES-GCM 加解密
-- 文件与工具独立工作区
-- 时间边界快捷操作
-- 全局搜索与会话恢复
+- JSON 编辑、折叠、转义与压缩复制
+- 文件树、多标签编辑、跨文件搜索与会话恢复
+- 可选的 AI 文件命名，使用自备 API Key
 - 统一的 macOS 正式版下载入口
 - 桌面、平板和手机响应式布局
 
