@@ -292,10 +292,9 @@ fn build_menu<R: Runtime, M: Manager<R>>(
     )?;
 
     // View submenu
-    let toggle_theme = MenuItem::with_id(m, "toggle-theme", "切换主题", true, resolve_accel(accels, "toggle-theme", "CmdOrCtrl+Shift+T").as_deref())?;
     let minimize = PredefinedMenuItem::minimize(m, Some("最小化"))?;
     let fullscreen = PredefinedMenuItem::fullscreen(m, Some("全屏"))?;
-    let view_menu = Submenu::with_items(m, "视图", true, &[&toggle_theme, &minimize, &fullscreen])?;
+    let view_menu = Submenu::with_items(m, "视图", true, &[&minimize, &fullscreen])?;
 
     Menu::with_items(m, &[&app_menu, &file_menu, &edit_menu, &view_menu])
 }
@@ -343,9 +342,6 @@ fn setup_menu(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
         "find-in-files" => {
             app_handle.emit("menu-find-in-files", ()).ok();
-        }
-        "toggle-theme" => {
-            app_handle.emit("menu-toggle-theme", ()).ok();
         }
         "settings" => {
             app_handle.emit("menu-settings", ()).ok();

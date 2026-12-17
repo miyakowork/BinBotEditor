@@ -15,8 +15,8 @@ export function FocusSafeMenuItem({ className, variant = 'default', ...props }: 
       data-slot="context-menu-item"
       data-variant={variant}
       className={cn(
-        'flex w-full cursor-default items-center gap-6 rounded-md px-2 py-1.5 text-left text-xs outline-none',
-        'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'flex w-full cursor-default items-center gap-6 rounded px-2 py-1.5 text-left text-[13px] outline-none',
+        'data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
         variant === 'destructive'
           ? 'text-destructive data-[highlighted]:bg-destructive/10'
           : 'data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground',

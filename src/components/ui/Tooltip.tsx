@@ -23,7 +23,7 @@ export default function Tooltip({ content, children, side = 'bottom', delay = 40
           <TooltipPrimitive.Popup
             data-slot="tooltip-content"
             role="tooltip"
-            className="max-w-[min(22rem,calc(100vw-16px))] break-words rounded-md bg-foreground px-2.5 py-1 text-xs text-background shadow-md"
+            className="max-w-[min(22rem,calc(100vw-16px))] break-words rounded border border-input bg-secondary px-2 py-1 text-[11px] text-foreground shadow-[0_8px_20px_rgba(0,0,0,0.45)] animate-fade-in"
           >
             {content}
           </TooltipPrimitive.Popup>

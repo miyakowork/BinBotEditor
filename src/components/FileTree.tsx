@@ -240,37 +240,37 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
           fontFamily: style.fontFamily,
           lineHeight: style.lineHeight,
         }}
-        className={`group flex min-h-7 w-full min-w-0 items-center gap-1.5 py-1.5 pr-2 text-left cursor-pointer select-none transition-colors duration-150 ${
+        className={`group relative flex min-h-7 w-full min-w-0 items-center gap-1.5 rounded py-1.5 pr-2 text-left cursor-pointer select-none transition-colors duration-[var(--motion-base)] ease-[var(--ease-in-out)] ${
           isActive
-            ? 'bg-accent text-accent-foreground'
+            ? 'bg-accent text-accent-foreground before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded before:bg-primary'
             : isHidden
-              ? 'text-muted-foreground hover:bg-secondary'
-              : 'text-muted-foreground hover:bg-secondary'
+              ? 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
         }`}
       >
         {/* 展开/折叠箭头（仅目录） */}
         <span className="shrink-0 w-4 h-4 flex items-center justify-center">
           {entry.is_dir ? (
             expanded ? (
-              <ChevronDown className="w-3.5 h-3.5 transition-transform duration-150" />
+              <ChevronDown className="w-3.5 h-3.5 transition-transform duration-[var(--motion-base)] ease-[var(--ease-out)]" />
             ) : (
-              <ChevronRight className="w-3.5 h-3.5 transition-transform duration-150" />
+              <ChevronRight className="w-3.5 h-3.5 transition-transform duration-[var(--motion-base)] ease-[var(--ease-out)]" />
             )
           ) : null}
         </span>
 
-        {/* 图标：目录用文件夹图标，文件按类型显示彩色图标 */}
+        {/* 图标：界面保持灰阶；活动行由父级颜色把图标提到 readout */}
         <span className="shrink-0 flex items-center justify-center">
           {entry.is_dir ? (
             expanded ? (
-              <FolderOpen className={`w-4 h-4 ${isHidden ? 'text-muted-foreground' : 'text-blue-500 dark:text-blue-400'}`} />
+              <FolderOpen className="w-4 h-4" />
             ) : (
-              <Folder className={`w-4 h-4 ${isHidden ? 'text-muted-foreground' : 'text-blue-500 dark:text-blue-400'}`} />
+              <Folder className="w-4 h-4" />
             )
           ) : (
             (() => {
               const { Icon, color } = getFileIcon(entry.name);
-              return <Icon className={`w-4 h-4 ${color}`} />;
+              return <Icon className={`w-4 h-4 ${isActive ? 'text-foreground' : color}`} />;
             })()
           )}
         </span>
@@ -290,7 +290,13 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
             displayName
           )}
         </span>
-        {loading && <span className="text-xs text-muted-foreground animate-pulse">…</span>}
+        {loading && (
+          <span
+            role="status"
+            aria-label="正在加载"
+            className="inline-block h-3 w-3 shrink-0 animate-spin rounded-full border-[1.5px] border-muted-foreground/30 border-t-muted-foreground"
+          />
+        )}
       </FocusSafeNavigationItem>
 
       {/* 子项：条件渲染 */}
@@ -412,16 +418,14 @@ function FileTree({ width }: FileTreeProps) {
 
   return (
     <div
-      style={{ width: width ?? 240 }}
-      className="shrink-0 h-full flex flex-col bg-sidebar select-none transition-colors duration-200"
+      style={{ width: width ?? 256 }}
+      className="shrink-0 h-full flex flex-col overflow-hidden bg-card border-r border-border select-none"
     >
-      {/* 标题栏 */}
-      <div
-        className="flex items-center justify-between h-9 px-3 shrink-0 border-b border-border"
-      >
+      {/* 标题 = 文件夹名 */}
+      <div className="flex items-center justify-between h-11 px-4 shrink-0">
         <span
           title={folderPath || '文件树'}
-          className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+          className="truncate text-[13px] font-semibold tracking-[-0.1px] text-foreground"
         >
           {folderName}
         </span>
@@ -435,7 +439,7 @@ function FileTree({ width }: FileTreeProps) {
                   onClick={handleToggleHidden}
                   variant="ghost"
                   size="icon"
-                  className="size-5 aria-pressed:text-primary"
+                  className="size-6 aria-pressed:text-foreground"
                 >
                   {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                 </FocusSafeButton>
@@ -446,7 +450,7 @@ function FileTree({ width }: FileTreeProps) {
                   onClick={closeFolder}
                   variant="ghost"
                   size="icon"
-                  className="size-5"
+                  className="size-6"
                 >
                   <X className="w-3.5 h-3.5" />
                 </FocusSafeButton>
@@ -457,7 +461,7 @@ function FileTree({ width }: FileTreeProps) {
       </div>
 
       {/* 文件树（纵向滚动） */}
-      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin py-1">
+      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin py-1 px-1.5">
         {!folderPath || !folderTree ? (
           <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
             未打开文件夹

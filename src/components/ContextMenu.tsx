@@ -44,9 +44,6 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
             onClick={item.onClick}
           >
             <span className="truncate">{item.label}</span>
-            {item.shortcut && (
-              <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{item.shortcut}</span>
-            )}
           </FocusSafeMenuItem>
         ))}
       </ContextMenuContent>

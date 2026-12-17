@@ -34,7 +34,7 @@ test('JSON toolbar keeps hover feedback while moving directly between action but
   assert.match(toolbarSource, /onPointerLeave=\{\(\) => setHoveredAction\(null\)\}/);
   assert.match(toolbarSource, /closest<HTMLButtonElement>\('\[data-json-action\]'\)/);
   assert.match(toolbarSource, /hoveredAction === action/);
-  assert.match(toolbarSource, /bg-amber-100 text-amber-900 dark:bg-amber-400\/15 dark:text-amber-200/);
+  assert.match(toolbarSource, /const hoveredButtonClass = 'bg-secondary text-foreground';/);
 });
 
 test('JSON toolbar actions run on primary pointer down without losing keyboard activation', () => {

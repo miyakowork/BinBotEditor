@@ -19,7 +19,6 @@ export interface FileInfo {
   is_dir: boolean;
 }
 
-export type ThemeMode = 'light' | 'dark';
 
 export interface DirEntry {
   name: string;

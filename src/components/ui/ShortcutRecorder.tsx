@@ -87,12 +87,12 @@ export default function ShortcutRecorder({
           setRecording(false);
           setError(null);
         }}
-        className={`min-w-[92px] px-2.5 py-1 text-xs font-mono rounded border text-center transition-colors duration-100 ${
+        className={`press-key min-w-[92px] px-2.5 py-1 text-xs font-mono rounded border text-center ${
           recording
-            ? 'border-ring bg-accent text-primary animate-pulse'
+            ? 'border-primary text-primary ring-2 ring-primary/25'
             : value
-              ? 'border-border bg-secondary text-foreground hover:border-ring'
-              : 'border-dashed border-input bg-transparent text-muted-foreground hover:border-ring'
+              ? 'border-input text-foreground hover:border-muted-foreground/60'
+              : 'border-dashed border-input bg-transparent text-dim hover:border-muted-foreground/60'
         }`}
       >
         {recording ? '按下快捷键…' : formatAccel(value)}

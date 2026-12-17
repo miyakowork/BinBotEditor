@@ -38,12 +38,12 @@ test('floating panel anchors right and focuses its query after React mounts', ()
   assert.match(panelSource, /ref=\{searchInputRef\}/);
 });
 
-test('search panel matches the selected width and brand-violet match treatment', () => {
-  assert.match(stylesSource, /width: min\(640px, calc\(100% - 24px\)\)/);
+test('search panel matches the selected width and focus-blue match treatment', () => {
+  assert.match(stylesSource, /width: min\(432px, calc\(100% - 24px\)\)/);
   assert.match(stylesSource, /@container \(max-width: 400px\)/);
   assert.doesNotMatch(panelSource, /100vw/);
-  assert.match(stylesSource, /\.cm-searchMatch \{[\s\S]*?rgba\(112, 71, 232,/);
-  assert.match(stylesSource, /\.cm-searchMatch-selected \{[\s\S]*?#7047e8/i);
+  assert.match(stylesSource, /\.cm-searchMatch \{[\s\S]*?rgb\(var\(--ring\) \/ 0\.22\)/);
+  assert.match(stylesSource, /\.cm-searchMatch-selected \{[\s\S]*?rgb\(var\(--ring\)\)/);
 });
 
 test('CodeMirror panel destruction defers React root cleanup outside the current event', () => {

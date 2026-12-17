@@ -15,19 +15,19 @@ test('welcome shortcuts store combinations as individual keys', () => {
   assert.doesNotMatch(welcomeSource, /keys:\s*'⇧⌘ O'/);
 });
 
-test('shortcut rows reserve three equal-width key slots', () => {
-  assert.match(welcomeSource, /function ShortcutKeys\(\{ keys, slots = keys\.length \}/);
-  assert.match(welcomeSource, /Array\.from\(\{ length: slots - keys\.length \}/);
-  assert.match(welcomeSource, /<ShortcutKeys keys=\{shortcut\.keys\} slots=\{3\}/);
-  assert.match(welcomeSource, /h-6 w-6/);
+test('welcome keycaps render as compact monospace keys', () => {
+  assert.match(welcomeSource, /function ShortcutKeys\(\{ keys \}: \{ keys: readonly string\[\] \}\)/);
+  assert.match(welcomeSource, /h-\[22px\] min-w-\[22px\]/);
+  assert.match(welcomeSource, /<ShortcutKeys keys=\{action\.keys\} \/>/);
+  assert.doesNotMatch(welcomeSource, /slots/);
 });
 
 test('available rows use existing App actions and unavailable rows are disabled', () => {
   assert.match(welcomeSource, /onClick: onOpenFile/);
   assert.match(welcomeSource, /onClick: onOpenFolder/);
   assert.match(welcomeSource, /onClick: onNewFile/);
-  assert.match(welcomeSource, /onClick=\{shortcut\.onClick\}/);
-  assert.match(welcomeSource, /disabled=\{!shortcut\.onClick\}/);
+  assert.match(welcomeSource, /onClick=\{action\.onClick\}/);
+  assert.match(welcomeSource, /disabled=\{!action\.onClick\}/);
   assert.match(welcomeSource, /disabled:pointer-events-none/);
 });
 

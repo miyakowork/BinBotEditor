@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { getLanguageName, languages } from '../utils/languages';
@@ -7,13 +7,37 @@ import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import FocusSafeButton from './ui/FocusSafeButton';
 
+function formatSavedTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
 function StatusBar() {
   const activeTab = useEditorStore((s) => s.getActiveTab());
   const setLanguage = useEditorStore((s) => s.setLanguage);
   const [langDialogOpen, setLangDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const wasDirty = useRef(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const closeLanguageDialog = () => { setLangDialogOpen(false); setSearchTerm(''); };
+
+  // 未保存 → 已保存：状态栏显示「已保存 HH:MM」2 秒（绿点脉冲 1 次）。
+  useEffect(() => {
+    const dirty = Boolean(activeTab?.isDirty);
+    if (wasDirty.current && !dirty && activeTab) {
+      const now = Date.now();
+      setSavedAt(now);
+      if (savedTimer.current) clearTimeout(savedTimer.current);
+      savedTimer.current = setTimeout(() => setSavedAt(null), 2000);
+    }
+    wasDirty.current = dirty;
+  }, [activeTab?.id, activeTab?.isDirty]);
+
+  useEffect(() => () => {
+    if (savedTimer.current) clearTimeout(savedTimer.current);
+  }, []);
 
   const filteredLanguages = useMemo(() => {
     if (!searchTerm) return languages;
@@ -33,41 +57,51 @@ function StatusBar() {
 
   if (!activeTab) {
     return (
-      <div className="flex items-center justify-between h-6 px-3 text-xs bg-sidebar text-muted-foreground border-t border-border transition-colors duration-200" />
+      <div className="flex items-center justify-between h-7 px-3 text-[11.5px] bg-card text-muted-foreground border-t border-border select-none" />
     );
   }
 
+  const stateNode = activeTab.isMissing ? (
+    <span className="inline-flex items-center gap-1.5 text-destructive">
+      <FileWarning className="w-3.5 h-3.5" />
+      文件已删除
+    </span>
+  ) : savedAt ? (
+    <span className="inline-flex items-center gap-1.5 text-foreground">
+      <i className="h-[7px] w-[7px] rounded-full bg-primary shadow-[var(--glow)] animate-save-pulse" />
+      已保存 {formatSavedTime(savedAt)}
+    </span>
+  ) : activeTab.isDirty ? (
+    <span className="inline-flex items-center gap-1.5 text-foreground">
+      <i className="h-[7px] w-[7px] rounded-full border-[1.5px] border-current" />
+      未保存
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1.5 text-foreground">
+      <i className="h-[7px] w-[7px] rounded-full bg-primary shadow-[var(--glow)]" />
+      就绪
+    </span>
+  );
+
   return (
     <>
-      <div className="flex items-center justify-between h-6 px-3 text-xs bg-sidebar text-muted-foreground border-t border-border select-none transition-colors duration-200">
-        {/* Left: 当前文件名 */}
-        <div className="flex items-center min-w-0 gap-2">
-          {activeTab.isMissing && (
-            <span
-              className="shrink-0 flex items-center gap-1 text-amber-600 dark:text-amber-400"
-              title={activeTab.path || activeTab.name}
-            >
-              <FileWarning className="w-3.5 h-3.5" />
-              文件已删除
-            </span>
-          )}
-          <span className="truncate" title={activeTab.path || activeTab.name}>
-            {activeTab.name}
-          </span>
+      <div className="flex items-center justify-between h-7 px-3 text-[11.5px] bg-card text-muted-foreground border-t border-border select-none">
+        {/* Left: 状态读数（三项之一） */}
+        <div className="flex items-center min-w-0 gap-2" title={activeTab.path || activeTab.name}>
+          {stateNode}
         </div>
 
-        {/* Right: 行:列 · 编码 · 语言 */}
+        {/* Right: 行:列 · 语言 */}
         <div className="flex items-center gap-3 shrink-0">
-          <span className="tabular-nums transition-all duration-200">
-            Ln {activeTab.cursorLine}, Col {activeTab.cursorCol}
+          <span className="tabular-nums text-muted-foreground">
+            行 {activeTab.cursorLine}，列 {activeTab.cursorCol}
           </span>
-          <span>UTF-8</span>
           <FocusSafeButton
             type="button"
             onClick={() => setLangDialogOpen(true)}
             variant="ghost"
             aria-haspopup="dialog"
-            className="-mx-1 rounded px-1.5 py-0.5"
+            className="-mx-1 h-5 rounded px-1.5 py-0 text-[11.5px] text-foreground hover:bg-muted hover:text-foreground"
           >
             {getLanguageName(activeTab.language)}
           </FocusSafeButton>
@@ -77,8 +111,8 @@ function StatusBar() {
       {/* 语言选择居中弹窗 */}
       {langDialogOpen && (
         <Dialog open onOpenChange={(open) => { if (!open) closeLanguageDialog(); }}>
-          <DialogContent initialFocus={inputRef} className="flex max-h-[min(420px,80vh)] w-[380px] flex-col overflow-hidden">
-            <DialogTitle className="shrink-0 px-4 pb-3 pt-4 text-sm font-semibold">选择语言</DialogTitle>
+          <DialogContent initialFocus={inputRef} className="flex max-h-[min(420px,80vh)] w-[380px] flex-col overflow-hidden p-0">
+            <DialogTitle className="shrink-0 px-4 pb-3 pt-4 text-[15px] font-semibold">选择语言</DialogTitle>
 
             {/* 搜索框 */}
             <div className="shrink-0 px-4 pb-2">
@@ -99,7 +133,7 @@ function StatusBar() {
             </div>
 
             {/* 语言列表 */}
-            <ul className="flex-1 overflow-y-auto px-1 pb-2">
+            <ul className="flex-1 overflow-y-auto px-1.5 pb-2">
               {filteredLanguages.length === 0 ? (
                 <li className="px-3 py-2 text-sm text-muted-foreground italic">无匹配语言</li>
               ) : (
@@ -111,10 +145,10 @@ function StatusBar() {
                         variant="ghost"
                         aria-current={lang.id === activeTab.language}
                         onClick={() => handleSelect(lang.id)}
-                        className={`flex w-[calc(100%-0.5rem)] items-center justify-start gap-2 mx-1 px-3 py-1.5 text-left text-sm rounded cursor-pointer transition-colors duration-100 ${
+                        className={`flex w-full items-center justify-start gap-2 px-2.5 py-1.5 text-left text-[13px] rounded cursor-pointer transition-colors duration-[var(--motion-base)] ease-[var(--ease-in-out)] ${
                           lang.id === activeTab.language
-                            ? 'bg-accent text-accent-foreground font-medium'
-                            : 'text-foreground hover:bg-secondary'
+                            ? 'bg-secondary text-foreground font-medium'
+                            : 'text-foreground hover:bg-muted'
                         }`}
                       >
                         <Icon size={16} className={`shrink-0 ${color}`} />

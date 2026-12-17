@@ -218,31 +218,31 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
     : '';
 
   return (
-    <div className="flex items-stretch h-9 bg-sidebar border-b border-border select-none transition-colors duration-200">
-      {/* Tabs (horizontally scrollable, shrink-wrap to content) */}
+    <div className="flex items-end h-10 bg-card border-b border-border select-none px-2">
+      {/* 标签：直边；当前 = 与画布同底 + 顶部 2px 绿线 */}
       <div
         role="tablist"
         aria-label="打开的文件标签"
-        className="flex items-stretch overflow-x-auto scrollbar-none"
+        className="flex items-end h-full overflow-x-auto scrollbar-none"
       >
         {tabs.map((tab) => {
           const isActive = tab.id === activeTabId;
-          const { Icon: FileIcon, color: fileIconColor } = getFileIcon(tab.name);
+          const { Icon: FileIcon } = getFileIcon(tab.name);
           return (
             <div
               key={tab.id}
               data-tab-id={tab.id}
               onContextMenu={(e) => handleContextMenu(e, tab.id)}
-              className={`group relative flex items-center h-full min-w-[100px] max-w-[200px] cursor-pointer border-r border-border text-xs transition-colors duration-150 ease-out after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:pointer-events-none after:bg-primary after:transition-all after:duration-200 ${
+              className={`group relative flex items-center h-[34px] min-w-[100px] max-w-[200px] cursor-pointer text-xs transition-colors duration-[var(--motion-base)] ease-[var(--ease-in-out)] ${
                 isActive
-                  ? 'bg-background text-foreground after:opacity-100 after:scale-x-100'
-                  : 'bg-sidebar text-muted-foreground hover:bg-secondary after:opacity-0 after:scale-x-0'
+                  ? 'bg-background text-foreground shadow-[inset_0_2px_0_rgb(var(--primary))]'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               {dropTarget?.tabId === tab.id && (
                 <span
                   aria-hidden="true"
-                  className={`pointer-events-none absolute inset-y-1 z-20 w-0.5 rounded-full bg-primary ${
+                  className={`pointer-events-none absolute inset-y-1.5 z-20 w-0.5 rounded-full bg-primary shadow-[var(--glow)] ${
                     dropTarget.placement === 'before' ? 'left-0' : 'right-0'
                   }`}
                 />
@@ -274,19 +274,18 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                 }}
                 className="flex h-full min-w-0 flex-1 items-center gap-1.5 bg-transparent pl-3 pr-1.5 text-left"
               >
-                {/* 文件类型彩色图标 */}
                 {tab.isMissing ? (
-                  <FileWarning className="shrink-0 w-3.5 h-3.5 text-amber-500" />
+                  <FileWarning className="shrink-0 w-3.5 h-3.5 text-destructive" />
                 ) : (
-                  <FileIcon className={`shrink-0 w-3.5 h-3.5 ${fileIconColor}`} />
+                  <FileIcon className={`shrink-0 w-3.5 h-3.5 ${isActive ? 'text-foreground' : 'text-muted-foreground'}`} />
                 )}
 
-                <span className={`truncate flex-1 ${tab.isMissing ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                <span className={`truncate flex-1 ${tab.isMissing ? 'text-destructive' : ''}`}>
                   {tab.name}
                 </span>
               </FocusSafeNavigationItem>
 
-              {/* Close button / dirty dot */}
+              {/* 关闭键：只在当前 / 悬停出现；未保存 = 7px 空心点 */}
               <Tooltip content="关闭标签">
                 <FocusSafeButton
                   aria-label={`关闭 ${tab.name}`}
@@ -294,15 +293,16 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                     e.stopPropagation();
                     onCloseTabs([tab.id]);
                   }}
-                  className="mr-2 shrink-0 flex items-center justify-center w-4 h-4 rounded transition-transform duration-100 hover:scale-110 hover:bg-secondary"
+                  data-active={isActive}
+                  className="mr-1.5 shrink-0 flex items-center justify-center w-4 h-4 rounded-[3px] transition-opacity duration-150 hover:bg-secondary opacity-0 group-hover:opacity-100 data-[active=true]:opacity-100"
                 >
                   {tab.isDirty ? (
                     <>
-                      <span className="w-2 h-2 rounded-full bg-primary animate-pulse-dot group-hover:hidden" />
+                      <span className="w-[7px] h-[7px] rounded-full border-[1.5px] border-current group-hover:hidden" />
                       <X className="hidden group-hover:block w-3 h-3" />
                     </>
                   ) : (
-                    <X className="w-3 h-3 opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+                    <X className="w-3 h-3" />
                   )}
                 </FocusSafeButton>
               </Tooltip>
@@ -311,12 +311,12 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
         })}
       </div>
 
-      <div className="shrink-0 flex items-center">
+      <div className="shrink-0 flex items-center h-full">
         <Tooltip content="新建文件">
           <FocusSafeButton
             aria-label="新建文件"
             onClick={onNewFile}
-            variant="ghost" size="icon" className="h-full w-8 rounded-none"
+            variant="ghost" size="icon" className="h-7 w-7"
           >
             <Plus className="w-4 h-4" />
           </FocusSafeButton>

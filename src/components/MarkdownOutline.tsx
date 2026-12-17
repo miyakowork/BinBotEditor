@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Hash } from 'lucide-react';
+import { ListTree } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { parseMarkdownOutline } from '../utils/markdownOutline';
@@ -20,18 +20,19 @@ function MarkdownOutline({ width, content, documentName }: MarkdownOutlineProps)
   const items = useMemo(() => parseMarkdownOutline(content), [content]);
 
   return (
-    <aside style={{ width: width ?? 240, fontFamily }} className="flex h-full shrink-0 flex-col bg-sidebar transition-colors duration-200">
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-        <span title={documentName} className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Outline · {documentName}
+    <aside style={{ width: width ?? 256, fontFamily }} className="flex h-full shrink-0 flex-col overflow-hidden bg-card border-r border-border">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 px-4">
+        <span title={documentName} className="truncate text-[13px] font-semibold tracking-[-0.1px] text-foreground">
+          {documentName}
         </span>
       </div>
 
-      <nav aria-label="Markdown Outline" className="min-h-0 flex-1 overflow-y-auto py-1 scrollbar-thin">
+      <nav aria-label="Markdown Outline" className="min-h-0 flex-1 overflow-y-auto py-1 px-1.5 scrollbar-thin">
         {items.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-5 text-center text-xs text-muted-foreground">
-            <Hash className="h-5 w-5 opacity-60" />
-            <span>当前文档没有标题</span>
+            <ListTree className="h-5 w-5 text-dim" />
+            <span className="text-[13px] font-semibold text-foreground">当前文档没有标题</span>
+            <span className="text-[11px] text-dim">用 # 写一个标题，大纲会自动出现在这里</span>
           </div>
         ) : (
           items.map((item, index) => (
@@ -40,9 +41,9 @@ function MarkdownOutline({ width, content, documentName }: MarkdownOutlineProps)
               title={item.text}
               onClick={() => setPendingGoToLine(item.line)}
               style={{ paddingLeft: 8 + (item.level - 1) * indent, fontSize: `${fontSize}px`, lineHeight }}
-              className="flex w-full items-center gap-1.5 py-0.5 pr-2 text-left text-sidebar-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              className="flex w-full items-center gap-2 rounded py-0.5 pr-2 text-left text-muted-foreground transition-colors duration-[var(--motion-base)] ease-[var(--ease-in-out)] hover:bg-muted hover:text-foreground"
             >
-              <span className="shrink-0 text-[10px] text-muted-foreground">H{item.level}</span>
+              <span className="shrink-0 w-4 font-mono text-[9.5px] text-dim">H{item.level}</span>
               <span className="truncate">{item.text}</span>
             </FocusSafeNavigationItem>
           ))

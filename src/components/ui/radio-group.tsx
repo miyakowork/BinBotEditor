@@ -10,8 +10,8 @@ export function RadioGroupItem({ className, ...props }: Omit<ComponentProps<type
     <Radio.Root
       data-slot="radio-group-item"
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors',
-        'hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[checked]:bg-background data-[checked]:text-primary data-[checked]:shadow-sm',
+        'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded px-2.5 py-1 text-xs text-muted-foreground outline-none transition-colors duration-[var(--motion-base)] ease-[var(--ease-in-out)]',
+        'hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[checked]:font-medium data-[checked]:text-foreground',
         className,
       )}
       {...props}

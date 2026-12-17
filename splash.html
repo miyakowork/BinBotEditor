@@ -5,46 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BinBot Editor</title>
     <link rel="icon" type="image/svg+xml" href="./icon-source.svg" />
-    <script>
-      // Read the persisted theme (shared localStorage with the main window,
-      // same origin) and apply it BEFORE first paint so the splash matches the
-      // user's chosen dark/light theme without any flash. Defaults to dark,
-      // matching editorStore's fallback.
-      (function () {
-        try {
-          if (localStorage.getItem('theme') === 'light') {
-            document.documentElement.classList.add('light');
-          }
-        } catch (e) {
-          /* ignore: fall back to the default dark theme */
-        }
-      })();
-    </script>
     <style>
-      /* Theme tokens: dark by default, overridden by html.light */
+      /* A′ 石墨绿启动页：图标 + 名称 + 2px 信号绿进度条 + 状态文字，角落只有版本号。 */
       :root {
-        --splash-bg-start: #1e1e2e;
-        --splash-bg-end: #14141f;
-        --splash-shadow: rgba(0, 0, 0, 0.5);
-        --splash-border: rgba(255, 255, 255, 0.08);
-        --splash-bar-bg: rgba(255, 255, 255, 0.08);
-        --splash-status: rgba(255, 255, 255, 0.52);
-        --splash-version: rgba(255, 255, 255, 0.28);
-        --splash-glow: rgba(137, 180, 250, 0.35);
-        --splash-halo: rgba(203, 166, 247, 0.28);
-        --splash-sheen: rgba(255, 255, 255, 0.06);
-      }
-      html.light {
-        --splash-bg-start: #ffffff;
-        --splash-bg-end: #eef0f7;
-        --splash-shadow: rgba(60, 66, 120, 0.2);
-        --splash-border: rgba(0, 0, 0, 0.06);
-        --splash-bar-bg: rgba(0, 0, 0, 0.07);
-        --splash-status: rgba(0, 0, 0, 0.5);
-        --splash-version: rgba(0, 0, 0, 0.3);
-        --splash-glow: rgba(137, 180, 250, 0.28);
-        --splash-halo: rgba(203, 166, 247, 0.22);
-        --splash-sheen: rgba(255, 255, 255, 0.6);
+        --bg: #101113;
+        --fg: #F2F3F5;
+        --muted: #9BA1AB;
+        --dim: #6B717B;
+        --track: #1F2125;
+        --hairline: #22252A;
+        --accent: #3DDC84;
+        --glow: 0 0 8px rgba(61, 220, 132, 0.35);
+        --ui-font: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+        --code-font: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
       }
       * {
         margin: 0;
@@ -60,13 +33,11 @@
         overflow: hidden;
         background: transparent;
       }
-      /* Full-window drag layer; generous padding leaves room for the card's
-         soft shadow to fully fade before the transparent window edge, avoiding
-         a hard rectangular shadow ring being clipped at the window bounds. */
+      /* 透明窗口四周留出 22px，给卡片阴影留出渐隐空间。 */
       .stage {
         width: 100vw;
         height: 100vh;
-        padding: 48px;
+        padding: 22px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -80,15 +51,14 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 20px;
-        border-radius: 20px;
-        background: linear-gradient(150deg, var(--splash-bg-start) 0%, var(--splash-bg-end) 100%);
-        box-shadow: 0 14px 36px -8px var(--splash-shadow);
-        border: 1px solid var(--splash-border);
+        border-radius: 12px;
+        background: var(--bg);
+        border: 1px solid var(--hairline);
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
         overflow: hidden;
         opacity: 0;
-        transform: scale(0.98);
-        animation: card-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        transform: scale(0.985);
+        animation: card-in 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
       @keyframes card-in {
         to {
@@ -96,190 +66,85 @@
           transform: scale(1);
         }
       }
-      /* Soft radial accent glows in the corners for depth. */
-      .card::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background:
-          radial-gradient(120% 90% at 15% 0%, var(--splash-glow) 0%, transparent 45%),
-          radial-gradient(120% 90% at 100% 100%, var(--splash-halo) 0%, transparent 45%);
-        opacity: 0.9;
-      }
-      /* Diagonal sheen sweeping once across the card on entry. */
-      .card::after {
-        content: '';
-        position: absolute;
-        top: -60%;
-        left: -60%;
-        width: 60%;
-        height: 220%;
-        pointer-events: none;
-        transform: rotate(18deg);
-        background: linear-gradient(90deg, transparent, var(--splash-sheen), transparent);
-        animation: sheen 1.6s ease-in-out 0.5s;
-      }
-      @keyframes sheen {
-        0% {
-          left: -60%;
-        }
-        100% {
-          left: 160%;
-        }
-      }
-
-      .logo-wrap {
-        position: relative;
-        width: 96px;
-        height: 96px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      /* Breathing halo behind the logo. */
-      .halo {
-        position: absolute;
-        inset: -18px;
-        border-radius: 50%;
-        background: radial-gradient(circle, var(--splash-glow) 0%, transparent 68%);
-        filter: blur(4px);
-        animation: breathe 2.6s ease-in-out infinite;
-      }
-      @keyframes breathe {
-        0%,
-        100% {
-          transform: scale(0.92);
-          opacity: 0.55;
-        }
-        50% {
-          transform: scale(1.08);
-          opacity: 0.95;
-        }
-      }
       .logo {
-        position: relative;
-        width: 96px;
-        height: 96px;
-        opacity: 0;
-        transform: scale(0.6);
-        animation:
-          pop 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.15s forwards,
-          float 3.2s ease-in-out 0.9s infinite;
-      }
-      @keyframes pop {
-        to {
-          transform: scale(1);
-          opacity: 1;
-        }
-      }
-      @keyframes float {
-        0%,
-        100% {
-          transform: translateY(0);
-        }
-        50% {
-          transform: translateY(-4px);
-        }
+        width: 72px;
+        height: 72px;
+        border-radius: 16px;
+        display: block;
       }
       .title {
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-        font-size: 21px;
+        margin-top: 14px;
+        font-family: var(--ui-font);
+        font-size: 18px;
         font-weight: 600;
-        letter-spacing: 0.6px;
-        background: linear-gradient(135deg, #89b4fa 0%, #cba6f7 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        -webkit-text-fill-color: transparent;
-        opacity: 0;
-        animation: fade-up 0.5s ease 0.45s forwards;
+        letter-spacing: -0.3px;
+        color: var(--fg);
       }
-      @keyframes fade-up {
-        from {
-          opacity: 0;
-          transform: translateY(6px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-
       .bar {
-        width: 180px;
-        height: 4px;
-        border-radius: 4px;
-        background: var(--splash-bar-bg);
-        overflow: hidden;
         position: relative;
-        opacity: 0;
-        animation: fade-up 0.5s ease 0.55s forwards;
+        margin-top: 18px;
+        width: 180px;
+        height: 2px;
+        border-radius: 1px;
+        background: var(--track);
+        overflow: hidden;
       }
-      .bar::after {
-        content: '';
+      .bar i {
         position: absolute;
-        left: -45%;
+        left: 0;
         top: 0;
-        height: 100%;
-        width: 45%;
-        border-radius: 4px;
-        background: linear-gradient(90deg, transparent, #89b4fa, #cba6f7, transparent);
-        box-shadow: 0 0 10px var(--splash-glow);
-        animation: slide 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+        bottom: 0;
+        width: 42%;
+        border-radius: 1px;
+        background: var(--accent);
+        box-shadow: var(--glow);
+        animation: slide 1100ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
       }
       @keyframes slide {
-        0% {
-          left: -45%;
+        from {
+          transform: translateX(-110%);
         }
-        100% {
-          left: 100%;
+        to {
+          transform: translateX(270%);
         }
       }
-
       .status {
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-        font-size: 12px;
-        font-weight: 400;
-        letter-spacing: 0.2px;
-        color: var(--splash-status);
-        min-height: 15px;
-        max-width: 88%;
+        margin-top: 9px;
+        font-family: var(--ui-font);
+        font-size: 11.5px;
+        color: var(--muted);
+        min-height: 16px;
+        max-width: 84%;
         text-align: center;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        opacity: 0;
-        animation: fade-up 0.5s ease 0.65s forwards;
-        transition: opacity 0.2s ease;
+        transition: opacity 120ms cubic-bezier(0.16, 1, 0.3, 1);
       }
       .status.swap {
         opacity: 0;
       }
-
       .version {
         position: absolute;
-        bottom: 14px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        left: 16px;
+        bottom: 12px;
+        font-family: var(--code-font);
         font-size: 10px;
-        font-weight: 500;
-        letter-spacing: 0.4px;
-        color: var(--splash-version);
-        opacity: 0;
-        animation: fade-up 0.5s ease 0.8s forwards;
+        color: var(--dim);
       }
-
       @media (prefers-reduced-motion: reduce) {
-        .card,
-        .card::after,
-        .halo,
-        .logo,
-        .title,
-        .bar,
-        .status,
-        .version {
-          animation: none !important;
-          opacity: 1 !important;
-          transform: none !important;
+        .card {
+          animation: none;
+          opacity: 1;
+          transform: none;
+        }
+        .bar i {
+          animation: none;
+          transform: none;
+          width: 58%;
+        }
+        .status {
+          transition: none;
         }
       }
     </style>
@@ -287,14 +152,11 @@
   <body>
     <div class="stage">
       <div class="card">
-        <div class="logo-wrap">
-          <div class="halo"></div>
-          <img class="logo" src="./icon-source.svg" alt="" />
-        </div>
+        <img class="logo" src="./icon-source.svg" alt="" />
         <div class="title">BinBot Editor</div>
-        <div class="bar"></div>
-        <div class="status" id="status">正在启动…</div>
-        <div class="version">v0.10.6</div>
+        <div class="bar" role="progressbar" aria-label="启动进度"><i></i></div>
+        <div class="status" id="status" role="status" aria-live="polite">正在启动…</div>
+        <div class="version">v0.11.0</div>
       </div>
     </div>
 
@@ -303,14 +165,14 @@
       // (see src/utils/splash.ts). Requires app.withGlobalTauri = true.
       (function () {
         var el = document.getElementById('status');
-        // Cross-fade the status text when it changes for a smoother feel.
+        // Cross-fade the status text when it changes (120ms out).
         function setStatus(msg) {
           if (!el || el.textContent === msg) return;
           el.classList.add('swap');
           setTimeout(function () {
             el.textContent = msg;
             el.classList.remove('swap');
-          }, 160);
+          }, 120);
         }
         function bind() {
           var api = window.__TAURI__ && window.__TAURI__.event;

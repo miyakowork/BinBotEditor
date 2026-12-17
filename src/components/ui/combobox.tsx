@@ -44,11 +44,11 @@ export function ComboboxContent({ className, ...props }: Styled<ComponentProps<t
 
 export function ComboboxInput({ className, ...props }: Styled<ComponentProps<typeof Primitive.Input>>) {
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2 border-b border-input px-2.5">
+    <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-2.5">
       <Search size={14} className="shrink-0 text-muted-foreground" aria-hidden />
       <Primitive.Input
         data-slot="combobox-input"
-        className={cn('min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground', className)}
+        className={cn('min-w-0 flex-1 bg-transparent outline-none placeholder:text-dim', className)}
         spellCheck={false}
         onKeyDown={(event) => {
           // Keep candidate navigation and confirmation with the IME, including Safari's final Enter.

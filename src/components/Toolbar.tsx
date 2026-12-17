@@ -1,117 +1,97 @@
-import { Sun, Moon, Settings, PanelLeft, FolderOpen, Search, Plus } from 'lucide-react';
+import { PanelLeft, Search, Settings } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { toggleThemeAnimated } from '../utils/theme';
 import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
 
+const appIcon = new URL('../../icon-source.svg', import.meta.url).href;
+
 interface ToolbarProps {
-  onOpenFolder?: () => void;
-  onNewFile?: () => void;
-  onToggleSidebar?: () => void;
+  onOpenSearch: () => void;
+  onToggleSidebar: () => void;
 }
 
-function Toolbar({ onOpenFolder, onNewFile, onToggleSidebar }: ToolbarProps) {
-  const theme = useEditorStore((s) => s.theme);
-  const hasTabs = useEditorStore((s) => s.tabs.length > 0);
+function Toolbar({ onOpenSearch, onToggleSidebar }: ToolbarProps) {
+  const tabs = useEditorStore((s) => s.tabs);
+  const activeTabId = useEditorStore((s) => s.activeTabId);
+  const folderPath = useEditorStore((s) => s.folderPath);
   const openSettings = useSettingsStore((s) => s.openSettings);
-  const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
-  const toggleSidebar = useEditorStore((s) => s.toggleSidebar);
-  const handleToggleSidebar = onToggleSidebar ?? toggleSidebar;
 
-  // 从按钮中心发起圆形扩散的主题切换动效。
-  const handleToggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    toggleThemeAnimated({
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    });
-  };
+  const activeTab = tabs.find((tab) => tab.id === activeTabId);
+  let pathText = activeTab?.name ?? '';
+  if (activeTab?.path && folderPath) {
+    const base = folderPath.replace(/[\\/]$/, '');
+    const relative = activeTab.path.startsWith(`${base}/`)
+      ? activeTab.path.slice(base.length + 1)
+      : activeTab.path;
+    pathText = relative.split('/').join(' / ');
+  }
 
   return (
     <div
       data-tauri-drag-region
-      className="flex items-center h-11 shrink-0 bg-sidebar border-b border-border select-none transition-colors duration-200"
+      className="flex items-center h-11 shrink-0 bg-card border-b border-border select-none"
     >
       {/* macOS traffic-light spacer */}
       <div className="shrink-0 w-[80px] h-full" />
 
-      {/* Left toolbar icons */}
-      <div className="flex items-center gap-0.5">
-        <Tooltip content="切换侧边栏">
-          <FocusSafeButton
-            aria-label="切换侧边栏"
-            onClick={handleToggleSidebar}
-            restoreFocus="editor"
-            variant="ghost" size="icon"
-          >
-            <PanelLeft className="w-4 h-4" />
-          </FocusSafeButton>
-        </Tooltip>
-        {onOpenFolder && (
-          <Tooltip content="打开文件夹">
-            <FocusSafeButton
-              aria-label="打开文件夹"
-              onClick={onOpenFolder}
-              variant="ghost" size="icon"
-            >
-              <FolderOpen className="w-4 h-4" />
-            </FocusSafeButton>
-          </Tooltip>
-        )}
-        {/* 没有打开任何文件时，新建文件按钮跟在“打开文件夹”后面 */}
-        {onNewFile && !hasTabs && (
-          <Tooltip content="新建文件">
-            <FocusSafeButton
-              aria-label="新建文件"
-              onClick={onNewFile}
-              variant="ghost" size="icon"
-            >
-              <Plus className="w-4 h-4" />
-            </FocusSafeButton>
-          </Tooltip>
-        )}
-      </div>
-
-      {/* Center drag region */}
-      <div data-tauri-drag-region className="flex-1 h-full flex items-center justify-center" />
-
-      {/* Right toolbar icons */}
-      <div className="flex items-center gap-0.5 pr-3">
-        <Tooltip content="在文件中查找 (Cmd+Shift+F)">
-          <FocusSafeButton
-            aria-label="在文件中查找"
-            onClick={openGlobalSearch}
-            variant="ghost" size="icon"
-          >
-            <Search className="w-3.5 h-3.5" />
-          </FocusSafeButton>
-        </Tooltip>
-        <Tooltip content="切换主题">
-          <FocusSafeButton
-            aria-label="切换主题"
-            onClick={handleToggleTheme}
-            restoreFocus="editor"
-            variant="ghost" size="icon"
-          >
+      {/* 品牌 + 当前路径 */}
+      <div data-tauri-drag-region className="flex items-center gap-2 min-w-0">
+        <img src={appIcon} alt="" draggable={false} className="w-[18px] h-[18px] rounded shrink-0" />
+        <span className="text-[13px] font-semibold tracking-[-0.1px] whitespace-nowrap">BinBot Editor</span>
+        {pathText && (
+          <>
+            <span className="mx-1 h-3.5 w-px bg-border shrink-0" aria-hidden="true" />
             <span
-              key={theme}
-              className="flex items-center justify-center animate-theme-icon"
+              className="truncate text-xs text-muted-foreground"
+              title={activeTab?.path || activeTab?.name}
             >
-              {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              {pathText}
             </span>
-          </FocusSafeButton>
-        </Tooltip>
-        <Tooltip content="设置">
-          <FocusSafeButton
-            aria-label="设置"
-            onClick={() => openSettings()}
-            variant="ghost" size="icon"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </FocusSafeButton>
-        </Tooltip>
+          </>
+        )}
       </div>
+
+      {/* 弹性拖拽区 */}
+      <div data-tauri-drag-region className="flex-1 h-full min-w-2" />
+
+      {/* 命令槽 → 命令面板 ⌘K */}
+      <Tooltip content="搜索文件或命令 (⌘K)">
+        <FocusSafeButton
+          aria-label="在文件中查找"
+          onClick={onOpenSearch}
+          restoreFocus="editor"
+          variant="plain"
+          className="press-key flex h-[26px] w-[220px] shrink items-center gap-2 rounded border border-input px-2 text-xs text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground"
+        >
+          <Search className="w-3.5 h-3.5" />
+          <span className="flex-1 text-left">搜索</span>
+          <kbd className="rounded-[3px] border border-input px-1 font-mono text-[9px] leading-4 text-muted-foreground">⌘K</kbd>
+        </FocusSafeButton>
+      </Tooltip>
+
+      <div className="w-2 h-full shrink-0" />
+
+      <Tooltip content="切换侧边栏">
+        <FocusSafeButton
+          aria-label="切换侧边栏"
+          onClick={onToggleSidebar}
+          restoreFocus="editor"
+          variant="ghost" size="icon"
+        >
+          <PanelLeft className="w-4 h-4" />
+        </FocusSafeButton>
+      </Tooltip>
+      <Tooltip content="设置">
+        <FocusSafeButton
+          aria-label="设置"
+          onClick={() => openSettings()}
+          variant="ghost" size="icon"
+        >
+          <Settings className="w-4 h-4" />
+        </FocusSafeButton>
+      </Tooltip>
+      <span className="w-2 shrink-0" />
     </div>
   );
 }

@@ -1,35 +1,19 @@
 import { FolderOpen, FilePlus, FileText, Save, SquareX, PanelsTopLeft } from 'lucide-react';
 import FocusSafeButton from './ui/FocusSafeButton';
 
-const appIcon = new URL('../../icon-source.svg', import.meta.url).href;
-
 interface WelcomeScreenProps {
   onOpenFile: () => void;
   onOpenFolder: () => void;
   onNewFile: () => void;
 }
 
-interface ShortcutKeysProps {
-  keys: readonly string[];
-  slots?: number;
-}
-
-function ShortcutKeys({ keys, slots = keys.length }: ShortcutKeysProps) {
-  const emptySlots = Array.from({ length: slots - keys.length });
-
+function ShortcutKeys({ keys }: { keys: readonly string[] }) {
   return (
-    <span
-      className="inline-grid shrink-0 grid-flow-col gap-1"
-      style={{ gridTemplateColumns: `repeat(${slots}, 1.5rem)` }}
-      aria-label={keys.join(' + ')}
-    >
-      {emptySlots.map((_, index) => (
-        <span key={`empty-${index}`} className="h-6 w-6" aria-hidden="true" />
-      ))}
+    <span className="flex shrink-0 items-center gap-1" aria-label={keys.join(' + ')}>
       {keys.map((key, index) => (
         <kbd
           key={`${key}-${index}`}
-          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border bg-background font-mono text-[11px] font-medium leading-none text-muted-foreground shadow-sm"
+          className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-[3px] border border-input bg-transparent px-1 font-mono text-[11px] leading-none text-muted-foreground"
         >
           {key}
         </kbd>
@@ -39,7 +23,7 @@ function ShortcutKeys({ keys, slots = keys.length }: ShortcutKeysProps) {
 }
 
 function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenProps) {
-  const shortcuts = [
+  const actions = [
     { keys: ['⌘', 'O'], label: '打开文件', icon: FileText, onClick: onOpenFile },
     { keys: ['⇧', '⌘', 'O'], label: '打开文件夹', icon: FolderOpen, onClick: onOpenFolder },
     { keys: ['⌘', 'N'], label: '新建文件', icon: FilePlus, onClick: onNewFile },
@@ -49,28 +33,36 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenPro
   ] as const;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto bg-background py-6 text-foreground select-none animate-fade-in">
-      <div className="my-auto flex w-80 max-w-full flex-col items-center px-3">
-        <img src={appIcon} alt="" draggable={false} className="mb-2 size-20" />
-        <h1 className="text-2xl font-semibold tracking-tight">BinBot Editor</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">将文件拖到窗口即可打开</p>
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-background text-foreground select-none animate-fade-in">
+      <div className="flex min-h-0 flex-1 flex-col justify-center px-6 py-10 sm:px-12 lg:px-[150px]">
+        <h1 className="text-[34px] lg:text-[44px] font-semibold tracking-[-1.1px] leading-[1.08]">
+          BinBot Editor
+        </h1>
+        <p className="mt-2.5 text-sm text-muted-foreground">把文件拖到窗口即可打开</p>
 
-        <div className="mt-6 w-full space-y-1">
-          {shortcuts.map((shortcut) => (
+        <div className="mt-8 lg:mt-11 w-full max-w-[340px] border-t border-border">
+          {actions.map((action) => (
             <FocusSafeButton
-              key={shortcut.label}
-              variant="ghost"
-              size="default"
-              onClick={shortcut.onClick}
-              disabled={!shortcut.onClick}
-              className="flex h-10 w-full justify-start gap-2.5 text-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-70"
+              key={action.label}
+              variant="plain"
+              size="plain"
+              onClick={action.onClick}
+              disabled={!action.onClick}
+              className="press-key flex h-[38px] lg:h-[42px] w-full items-center justify-between gap-3 border-b border-border text-left text-sm text-foreground hover:text-primary disabled:pointer-events-none disabled:text-dim"
             >
-              <shortcut.icon className={shortcut.onClick ? 'size-4 text-primary' : 'size-4'} />
-              <span className="flex-1 text-left">{shortcut.label}</span>
-              <ShortcutKeys keys={shortcut.keys} slots={3} />
+              <span className="flex items-center gap-2.5">
+                <action.icon className="size-[15px]" />
+                {action.label}
+              </span>
+              <ShortcutKeys keys={action.keys} />
             </FocusSafeButton>
           ))}
         </div>
+      </div>
+
+      <div className="flex shrink-0 items-center justify-between px-6 pb-6 sm:px-12 lg:px-[150px] font-mono text-[10.5px] text-dim">
+        <span>v0.11.0</span>
+        <span>深色 · OLED</span>
       </div>
     </div>
   );

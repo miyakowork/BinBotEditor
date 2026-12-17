@@ -41,8 +41,9 @@ test('new-file backdrop closes safely without interrupting an in-flight create',
   assert.match(source, /<DialogContent initialFocus=\{nameInputRef\}/);
 });
 
-test('new-file backdrop applies the shared gaussian blur treatment', () => {
-  assert.match(sharedDialog, /<DialogPrimitive\.Backdrop[\s\S]*?className="fixed inset-0[^"]*\bbackdrop-blur-sm\b[^"]*"/);
+test('dialogs share a flat dim backdrop without blur', () => {
+  assert.match(sharedDialog, /<DialogPrimitive\.Backdrop[\s\S]*?className="fixed inset-0[^"]*\bbg-\[var\(--scrim\)\][^"]*"/);
+  assert.doesNotMatch(sharedDialog, /backdrop-blur/);
 });
 
 test('new-file dialog accepts initial filename and language while preserving defaults', () => {

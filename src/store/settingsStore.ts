@@ -58,11 +58,22 @@ interface SettingsState {
   closeSettings: () => void;
 }
 
+const UI_FONT_STACK = 'Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+const CODE_FONT_STACK = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace';
+const LEGACY_UI_FONT_STACK = '-apple-system, BlinkMacSystemFont, sans-serif';
+const LEGACY_CODE_FONT_STACK = 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace';
+
+/** 旧版默认字体字符串迁移到 A′ 默认字体；缺失或自定义字体回退到默认值 / 保持不变。 */
+function migrateFontValue(value: unknown, legacy: string, next: string): string {
+  if (typeof value !== 'string' || value.length === 0) return next;
+  return value === legacy ? next : value;
+}
+
 const STORAGE_KEY = 'editorSettings';
 
 const DEFAULT_SETTINGS: EditorSettings = {
   fontSize: 16,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
+  fontFamily: CODE_FONT_STACK,
   editorLineHeight: 1.5,
   tabSize: 4,
   wordWrap: false,
@@ -75,11 +86,11 @@ const DEFAULT_SETTINGS: EditorSettings = {
   aiProviderId: DEFAULT_AI_PROVIDER_ID,
   aiModelByProvider: { ...BOOTSTRAP_AI_MODEL_BY_PROVIDER },
   sidebarFontSize: 16,
-  sidebarFontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
+  sidebarFontFamily: UI_FONT_STACK,
   sidebarLineHeight: 1.4,
   sidebarIndent: 12,
   uiFontSize: 16,
-  uiFontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
+  uiFontFamily: UI_FONT_STACK,
   showHidden: false,
   defaultFolder: null,
   shortcuts: defaultShortcuts(),
@@ -115,6 +126,9 @@ function loadSettings(): EditorSettings {
     const settings = {
       ...DEFAULT_SETTINGS,
       ...safeParsed,
+      fontFamily: migrateFontValue(safeParsed.fontFamily, LEGACY_CODE_FONT_STACK, CODE_FONT_STACK),
+      sidebarFontFamily: migrateFontValue(safeParsed.sidebarFontFamily, LEGACY_UI_FONT_STACK, UI_FONT_STACK),
+      uiFontFamily: migrateFontValue(safeParsed.uiFontFamily, LEGACY_UI_FONT_STACK, UI_FONT_STACK),
       aiFilenameMaxChars: clampFilenameMaxChars(parsed.aiFilenameMaxChars),
       aiAutoFilename: parsed.aiAutoFilename === true,
       aiProviderId: typeof parsed.aiProviderId === 'string'
@@ -127,11 +141,15 @@ function loadSettings(): EditorSettings {
       // 快捷键需要深合并，避免旧数据缺少新增命令的默认绑定。
       shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...(parsed.shortcuts ?? {}) },
     };
+    const fontsMigrated = safeParsed.fontFamily === LEGACY_CODE_FONT_STACK
+      || safeParsed.sidebarFontFamily === LEGACY_UI_FONT_STACK
+      || safeParsed.uiFontFamily === LEGACY_UI_FONT_STACK;
     if (
       Object.keys(safeParsed).length !== Object.keys(parsed).length
       || parsed.aiAutoFilename !== settings.aiAutoFilename
       || parsed.aiProviderId !== settings.aiProviderId
       || !stringRecordEquals(parsed.aiModelByProvider, settings.aiModelByProvider)
+      || fontsMigrated
     ) {
       persistSettings(settings);
     }

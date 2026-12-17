@@ -8,8 +8,8 @@ interface FormatterStatusProps {
 }
 
 const toneClass = {
-  progress: 'text-accent-foreground',
-  success: 'text-emerald-700 dark:text-emerald-400',
+  progress: 'text-muted-foreground',
+  success: 'text-foreground',
   info: 'text-muted-foreground',
   error: 'text-destructive',
 };
@@ -21,7 +21,7 @@ function FormatterStatus({ status }: FormatterStatusProps) {
     <div
       role="status"
       aria-live="polite"
-      className={`shrink-0 border-b border-primary/20 bg-primary/5 px-3 py-1.5 text-[11px] ${toneClass[status.tone]}`}
+      className={`shrink-0 border-b border-border bg-card px-3 py-1.5 font-mono text-[10.5px] ${toneClass[status.tone]}`}
     >
       {status.message}
     </div>

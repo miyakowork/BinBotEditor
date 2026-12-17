@@ -93,7 +93,7 @@ test('tab switch action owns all tab spacing outside the close button', () => {
   );
   assert.match(
     tabBarSource,
-    /aria-label=\{`关闭 \$\{tab\.name\}`\}[\s\S]*?className="mr-2 shrink-0 flex items-center/,
+    /aria-label=\{`关闭 \$\{tab\.name\}`\}[\s\S]*?className="mr-1\.5 shrink-0 flex items-center/,
   );
 });
 

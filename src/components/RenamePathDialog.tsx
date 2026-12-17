@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { FilePenLine, Loader2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { generateFilenameSuggestion } from '../ai/generateFilename';
 import { useAiCatalogStore } from '../ai/catalogStore';
 import { ensureAiVaultUnlocked } from '../ai/vaultStore';
@@ -117,18 +117,13 @@ function RenamePathDialog({
     <Dialog open onOpenChange={(open) => { if (!open && !renaming) onCancel(); }}>
       <DialogContent initialFocus={inputRef} className="w-[460px]">
         <form onSubmit={handleSubmit}>
-          <div className="flex items-center gap-3 px-5 pt-5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
-              <FilePenLine className="h-5 w-5 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <DialogTitle className="text-base font-semibold">重命名</DialogTitle>
-              <DialogDescription className="mt-0.5 truncate text-xs text-muted-foreground" title={parentPath}>{parentPath}</DialogDescription>
-            </div>
+          <div className="px-5 pt-5">
+            <DialogTitle className="text-[15px] font-semibold">重命名</DialogTitle>
+            <DialogDescription className="mt-1 truncate font-mono text-[11.5px] text-muted-foreground" title={parentPath}>{parentPath}</DialogDescription>
           </div>
 
           <div className="px-5 pt-4">
-            <label htmlFor="rename-path-input" className="mb-1.5 block text-xs font-medium text-muted-foreground">
+            <label htmlFor="rename-path-input" className="mb-1.5 block text-xs text-muted-foreground">
               新名称
             </label>
             <Input
@@ -155,7 +150,7 @@ function RenamePathDialog({
                   aiMessage.tone === 'error'
                     ? 'text-destructive'
                     : aiMessage.tone === 'success'
-                      ? 'text-emerald-600 dark:text-emerald-400'
+                      ? 'text-foreground'
                       : 'text-muted-foreground'
                 }`}
               >
@@ -174,7 +169,7 @@ function RenamePathDialog({
             )}
           </div>
 
-          <div className="mt-5 flex items-center justify-end gap-2 border-t border-border px-5 py-4">
+          <div className="mt-5 flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
             {aiSource && (
               <FocusSafeButton
                 disabled={busy || catalogStatus !== 'ready'}
@@ -183,7 +178,7 @@ function RenamePathDialog({
                 size="default"
                 className="mr-auto"
               >
-                {isGeneratingAi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {isGeneratingAi && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>AI 标题</span>
               </FocusSafeButton>
             )}

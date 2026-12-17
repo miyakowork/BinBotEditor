@@ -18,8 +18,8 @@ interface JsonToolbarProps {
   onCompactCopy: () => void;
 }
 
-const buttonClass = 'text-[11px] hover:bg-amber-100 hover:text-amber-900 focus-visible:ring-amber-500 dark:hover:bg-amber-400/15 dark:hover:text-amber-200';
-const hoveredButtonClass = 'bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200';
+const buttonClass = 'press-key h-7 rounded px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring/60';
+const hoveredButtonClass = 'bg-secondary text-foreground';
 
 function JsonToolbar({
   status,
@@ -47,15 +47,15 @@ function JsonToolbar({
 
   return (
     <div
-      className="flex min-h-9 shrink-0 items-center gap-0.5 border-b border-amber-200/70 bg-amber-50/80 px-2 dark:border-amber-500/20 dark:bg-amber-950/20"
+      className="flex min-h-9 shrink-0 items-center gap-1 border-b border-border bg-card px-3"
       onPointerMove={handlePointerMove}
       onPointerLeave={() => setHoveredAction(null)}
     >
-      <span className="mr-1.5 rounded-sm bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold tracking-[0.14em] text-amber-950">
+      <span className="mr-1 font-mono text-[9.5px] font-medium leading-none tracking-[1.4px] text-dim">
         JSON
       </span>
       <FocusSafeButton
-        variant="ghost" size="sm"
+        variant="plain" size="plain"
         restoreFocus="editor"
         data-json-action="format"
         className={actionClass('format')}
@@ -64,21 +64,21 @@ function JsonToolbar({
       >
         {formatting ? '正在格式化…' : '格式化'}
       </FocusSafeButton>
-      <FocusSafeButton variant="ghost" size="sm" restoreFocus="editor" data-json-action="deep-parse" className={actionClass('deep-parse')} onClick={onDeepParse}>深度解析</FocusSafeButton>
-      <span className="mx-1 h-4 w-px bg-amber-300/70 dark:bg-amber-500/25" aria-hidden="true" />
-      <FocusSafeButton variant="ghost" size="sm" restoreFocus="editor" data-json-action="fold-all" className={actionClass('fold-all')} onClick={onFoldAll}>折叠全部</FocusSafeButton>
-      <FocusSafeButton variant="ghost" size="sm" restoreFocus="editor" data-json-action="unfold-all" className={actionClass('unfold-all')} onClick={onUnfoldAll}>展开全部</FocusSafeButton>
-      <span className="mx-1 h-4 w-px bg-amber-300/70 dark:bg-amber-500/25" aria-hidden="true" />
-      <FocusSafeButton variant="ghost" size="sm" restoreFocus="editor" data-json-action="escape" className={actionClass('escape')} onClick={onEscape}>转义 JSON</FocusSafeButton>
-      <FocusSafeButton variant="ghost" size="sm" restoreFocus="editor" data-json-action="unescape" className={actionClass('unescape')} onClick={onUnescape}>去除转义</FocusSafeButton>
-      <FocusSafeButton variant="ghost" size="sm" restoreFocus="editor" data-json-action="compact-copy" className={actionClass('compact-copy')} onClick={onCompactCopy}>压缩并复制</FocusSafeButton>
+      <FocusSafeButton variant="plain" size="plain" restoreFocus="editor" data-json-action="deep-parse" className={actionClass('deep-parse')} onClick={onDeepParse}>深度解析</FocusSafeButton>
+      <span className="mx-1.5 h-4 w-px bg-border" aria-hidden="true" />
+      <FocusSafeButton variant="plain" size="plain" restoreFocus="editor" data-json-action="fold-all" className={actionClass('fold-all')} onClick={onFoldAll}>折叠全部</FocusSafeButton>
+      <FocusSafeButton variant="plain" size="plain" restoreFocus="editor" data-json-action="unfold-all" className={actionClass('unfold-all')} onClick={onUnfoldAll}>展开全部</FocusSafeButton>
+      <span className="mx-1.5 h-4 w-px bg-border" aria-hidden="true" />
+      <FocusSafeButton variant="plain" size="plain" restoreFocus="editor" data-json-action="escape" className={actionClass('escape')} onClick={onEscape}>转义 JSON</FocusSafeButton>
+      <FocusSafeButton variant="plain" size="plain" restoreFocus="editor" data-json-action="unescape" className={actionClass('unescape')} onClick={onUnescape}>去除转义</FocusSafeButton>
+      <FocusSafeButton variant="plain" size="plain" restoreFocus="editor" data-json-action="compact-copy" className={actionClass('compact-copy')} onClick={onCompactCopy}>压缩并复制</FocusSafeButton>
       <span
         role="status"
         aria-live="polite"
-        className={`ml-auto min-w-0 truncate pl-3 text-[11px] ${
+        className={`ml-auto min-w-0 truncate pl-3 font-mono text-[10.5px] ${
           status?.tone === 'error'
-            ? 'text-red-600 dark:text-red-400'
-            : 'text-emerald-700 dark:text-emerald-400'
+            ? 'text-destructive'
+            : 'text-foreground'
         }`}
       >
         {status?.message ?? ''}

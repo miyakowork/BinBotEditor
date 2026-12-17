@@ -7,7 +7,6 @@ import { useSettingsStore } from './store/settingsStore';
 import { restoreCriticalSession, restoreRemainingSession } from './utils/sessionRestore';
 import { getLanguageName, loadLanguage } from './utils/languages';
 import { setSplashStatus } from './utils/splash';
-import { toggleThemeAnimated } from './utils/theme';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { syncMenuShortcuts } from './utils/shortcuts';
 import { detectLanguage } from './utils/languages';
@@ -40,6 +39,7 @@ import WelcomeScreen from './components/WelcomeScreen';
 import FileTree from './components/FileTree';
 import Settings from './components/Settings';
 import GlobalSearch from './components/GlobalSearch';
+import CommandPalette from './components/CommandPalette';
 import DefaultFolderDialog from './components/DefaultFolderDialog';
 import NewFileDialog from './components/NewFileDialog';
 import SaveChangesDialog from './components/SaveChangesDialog';
@@ -77,7 +77,6 @@ async function prepareDefaultFolder(): Promise<string | null> {
 
 function App() {
   const tabs = useEditorStore((s) => s.tabs);
-  const theme = useEditorStore((s) => s.theme);
   const addTab = useEditorStore((s) => s.addTab);
   const closeTab = useEditorStore((s) => s.closeTab);
   const markSaved = useEditorStore((s) => s.markSaved);
@@ -92,6 +91,7 @@ function App() {
   const activeIsMarkdown = activeTab?.language === 'markdown';
   const globalSearchOpen = useEditorStore((s) => s.globalSearchOpen);
   const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
   const autoSave = useSettingsStore((s) => s.settings.autoSave);
   const uiFontSize = useSettingsStore((s) => s.settings.uiFontSize);
@@ -264,6 +264,24 @@ function App() {
 
   useKeyboardShortcuts();
 
+  // 命令面板：⌘K / Ctrl+K 切换（捕获阶段，先于 CodeMirror 处理）。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey)
+        && !event.shiftKey
+        && !event.altKey
+        && event.key.toLowerCase() === 'k'
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        setCommandPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
   // 启动时将用户自定义的（菜单类）快捷键同步到原生菜单，
   // 覆盖 Rust 启动时构建的默认加速键。
   useEffect(() => {
@@ -423,16 +441,6 @@ function App() {
     root.style.setProperty('--ui-font-size', `${uiFontSize}px`);
     root.style.setProperty('--ui-font-family', uiFontFamily);
   }, [uiFontSize, uiFontFamily]);
-
-  // Sync theme class onto <html>.
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-  }, [theme]);
 
   // 自动保存：内容变更后按设置的延迟去抖写盘（仅对已有路径且未保存的文件生效）。
   useEffect(() => {
@@ -713,7 +721,6 @@ function App() {
         if (activeId) requestCloseTabs([activeId]);
       })),
       listeners.add(listen('menu-find-in-files', () => openGlobalSearch())),
-      listeners.add(listen('menu-toggle-theme', () => toggleThemeAnimated())),
       listeners.add(listen('menu-settings', () => useSettingsStore.getState().openSettings())),
     ]).catch((error) => {
       console.error('Failed to register Tauri menu listeners:', error);
@@ -725,32 +732,21 @@ function App() {
 
   return (
     <div
-      className="h-screen flex flex-col bg-background text-foreground overflow-hidden transition-colors duration-300 relative"
+      className="h-screen flex flex-col bg-background text-foreground overflow-hidden relative"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
-      {/* 拖拽文件覆盖层 */}
+      {/* 拖拽文件覆盖层（A′：1.5px 绿虚线 + 6% 绿底 + 浮层卡片） */}
       {isDragging && (
-        <div
-          className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none"
-          style={{
-            background: 'rgba(59, 130, 246, 0.15)',
-            backdropFilter: 'blur(2px)',
-            border: '2px dashed rgba(59, 130, 246, 0.6)',
-            borderRadius: '8px',
-          }}
-        >
-          <div
-            className="px-6 py-3 rounded-lg text-sm font-medium"
-            style={{
-              background: 'rgba(59, 130, 246, 0.85)',
-              color: '#fff',
-              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
-            }}
-          >
-            松开鼠标以打开文件
+        <div className="absolute inset-2.5 z-50 flex items-center justify-center pointer-events-none rounded-lg border-[1.5px] border-dashed border-primary bg-primary/[0.06] animate-fade-in">
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-input bg-card px-7 py-5 shadow-[var(--floating-shadow)] animate-dialog-in">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary">
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 19h14" /></svg>
+            </span>
+            <span className="text-sm font-semibold">松开鼠标以打开文件</span>
+            <span className="text-[11.5px] text-muted-foreground">支持文本、代码、Markdown 与 JSON</span>
           </div>
         </div>
       )}
@@ -793,10 +789,9 @@ function App() {
         />
       )}
 
-      {/* 顶部工具栏 */}
+      {/* 顶部工具栏（标题栏面板，44px 与 macOS 红绿灯中心线对齐） */}
       <Toolbar
-        onOpenFolder={handleOpenFolder}
-        onNewFile={handleNewFile}
+        onOpenSearch={() => setCommandPaletteOpen(true)}
         onToggleSidebar={handleToggleSidebar}
       />
 
@@ -813,15 +808,15 @@ function App() {
             ) : (
               <FileTree width={sidebarWidth} />
             )}
-            {/* 可拖拽的分隔条 */}
+            {/* 可拖拽的分隔条（1px 发丝线上的隐藏把手） */}
             <div
               onMouseDown={handleResizeStart}
-              className="shrink-0 w-1 h-full cursor-col-resize bg-border hover:bg-primary/70 active:bg-primary transition-colors duration-100"
+              className="shrink-0 w-px h-full cursor-col-resize bg-border hover:bg-primary active:bg-primary transition-colors duration-100"
             />
           </>
         )}
 
-        {/* 主编辑区 */}
+        {/* 主区：标签 + 画布 + 状态栏 */}
         <div className="flex-1 min-w-0 flex flex-col relative">
           {tabs.length > 0 && (
             <TabBar
@@ -856,6 +851,17 @@ function App() {
 
       {/* 全局搜索弹窗（fixed overlay） */}
       {globalSearchOpen && <GlobalSearch />}
+
+      {/* 命令面板 ⌘K */}
+      {commandPaletteOpen && (
+        <CommandPalette
+          onClose={() => setCommandPaletteOpen(false)}
+          onNewFile={handleNewFile}
+          onOpenFile={handleOpenFile}
+          onOpenFolder={handleOpenFolder}
+          onSave={handleSaveFile}
+        />
+      )}
     </div>
   );
 }

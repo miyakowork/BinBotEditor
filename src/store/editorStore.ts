@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { DirEntry, FileTab, ThemeMode } from '../types.ts';
+import type { DirEntry, FileTab } from '../types.ts';
 import { detectLanguage } from '../utils/languages.ts';
 import { migrateRenamedPath } from '../utils/pathRename.ts';
 import { reorderTabItems } from '../utils/tabOrder.ts';
@@ -19,7 +19,6 @@ interface EditorState {
   // State
   tabs: FileTab[];
   activeTabId: string | null;
-  theme: ThemeMode;
   folderPath: string | null;        // 当前打开的文件夹路径
   folderTree: DirEntry[] | null;    // 文件夹树结构
   folderTreeVersion: number;        // 文件夹树刷新版本
@@ -45,9 +44,6 @@ interface EditorState {
   refreshFolderTree: (tree: DirEntry[]) => void;
   closeFolder: () => void;
   toggleSidebar: () => void;
-
-  // Theme
-  toggleTheme: () => void;
 
   // Global Search (在文件中查找)
   globalSearchOpen: boolean;
@@ -97,7 +93,6 @@ export function saveSession(state: EditorState) {
 export const useEditorStore = create<EditorState>((set, get) => ({
   tabs: [],
   activeTabId: null,
-  theme: (localStorage.getItem('theme') as ThemeMode) || 'dark',
   folderPath: null,
   folderTree: null,
   folderTreeVersion: 0,
@@ -273,14 +268,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       )),
     }));
     saveSession(get());
-  },
-
-  toggleTheme: () => {
-    set((state) => {
-      const newTheme = state.theme === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('theme', newTheme);
-      return { theme: newTheme };
-    });
   },
 
   openFolder: (path, tree) => {

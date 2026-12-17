@@ -34,8 +34,8 @@ export const ContextMenuContent = forwardRef<HTMLDivElement, ContextMenuContentP
             ref={ref}
             data-slot="context-menu-content"
             className={cn(
-              'min-w-[min(200px,calc(100vw-16px))] max-w-[calc(100vw-16px)] max-h-[var(--available-height)] overflow-y-auto',
-              'select-none rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg outline-none',
+              'min-w-[min(220px,calc(100vw-16px))] max-w-[calc(100vw-16px)] max-h-[var(--available-height)] overflow-y-auto',
+              'select-none rounded-xl border border-input bg-popover p-1.5 text-popover-foreground shadow-[var(--floating-shadow)] outline-none animate-dialog-in',
               className,
             )}
             {...props}

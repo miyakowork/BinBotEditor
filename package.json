@@ -1,7 +1,7 @@
 {
   "name": "binbot-editor",
   "productName": "BinBot Editor",
-  "version": "0.10.6",
+  "version": "0.11.0",
   "description": "A modern code editor with syntax highlighting and multi-tab support",
   "author": "Binbot",
   "license": "MIT",
@@ -37,6 +37,9 @@
     "@codemirror/lang-yaml": "^6.1.3",
     "@codemirror/legacy-modes": "^6.5.3",
     "@codemirror/theme-one-dark": "^6.0",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@lezer/highlight": "^1.2.0",
     "@lezer/markdown": "^1.6.4",
     "@prettier/plugin-php": "0.25.0",
     "@tauri-apps/api": "^2.11.1",

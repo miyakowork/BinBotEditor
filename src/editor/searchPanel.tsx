@@ -31,6 +31,10 @@ interface EditorSearchPanelProps {
   state: EditorState;
 }
 
+// 纯文字选项开关：当前项 2px 信号绿下划线（scaleX 0→1，120ms out）。
+const optionToggleClass =
+  'press-key relative h-7 rounded-none px-0 text-xs text-muted-foreground hover:text-foreground aria-pressed:text-foreground aria-pressed:font-medium after:absolute after:left-0 after:right-0 after:bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-primary after:transition-transform after:duration-[var(--motion-base)] after:ease-[var(--ease-out)] aria-pressed:after:scale-x-100';
+
 function EditorSearchPanel({ view, state }: EditorSearchPanelProps) {
   const [replaceExpanded, setReplaceExpanded] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -77,7 +81,7 @@ function EditorSearchPanel({ view, state }: EditorSearchPanelProps) {
 
   return (
     <div
-      className="w-full overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
+      className="w-full overflow-hidden rounded-xl border border-input bg-card text-card-foreground shadow-[var(--floating-shadow)] animate-dialog-in"
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         if (event.key === 'Escape') {
@@ -86,9 +90,9 @@ function EditorSearchPanel({ view, state }: EditorSearchPanelProps) {
         }
       }}
     >
-      <div className="search-query-row flex items-center gap-2 p-3 pb-2">
-        <div className="flex min-w-0 flex-1 items-center rounded-lg border border-input bg-background transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
-          <Search className="ml-3 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <div className="search-query-row flex items-center gap-2 p-2 pb-1.5">
+        <div className="flex min-w-0 flex-1 items-center rounded border border-input bg-transparent transition-colors duration-[var(--motion-base)] ease-[var(--ease-in-out)] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25">
+          <Search className="ml-2.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <Input
             ref={searchInputRef}
             {...{ 'main-field': 'true' }}
@@ -102,51 +106,51 @@ function EditorSearchPanel({ view, state }: EditorSearchPanelProps) {
               event.preventDefault();
               (event.shiftKey ? findPrevious : findNext)(view);
             }}
-            className="flex-1 border-0 bg-transparent px-2.5 focus-visible:ring-0"
+            className="h-8 flex-1 rounded-none border-0 bg-transparent px-2.5 text-foreground shadow-none focus-visible:border-transparent focus-visible:ring-0"
           />
           <span
             aria-live="polite"
-            className="search-count shrink-0 border-l border-border px-3 text-xs tabular-nums text-muted-foreground"
+            className="search-count shrink-0 border-l border-border px-3 font-mono text-[11px] tabular-nums text-muted-foreground"
           >
             {visibleActive} / {summary.total}
           </span>
-          <FocusSafeButton aria-label="上一个匹配" title="上一个匹配（Shift+Enter）" onClick={() => findPrevious(view)} variant="ghost" size="icon" className="size-8 rounded-l-none">
+          <FocusSafeButton aria-label="上一个匹配" title="上一个匹配（Shift+Enter）" onClick={() => findPrevious(view)} variant="ghost" size="icon" className="size-8 rounded">
             <ChevronUp className="h-4 w-4" aria-hidden="true" />
           </FocusSafeButton>
-          <FocusSafeButton aria-label="下一个匹配" title="下一个匹配（Enter）" onClick={() => findNext(view)} variant="ghost" size="icon" className="size-8 rounded-l-none">
+          <FocusSafeButton aria-label="下一个匹配" title="下一个匹配（Enter）" onClick={() => findNext(view)} variant="ghost" size="icon" className="size-8 rounded">
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </FocusSafeButton>
         </div>
-        <FocusSafeButton aria-label="关闭查找" title="关闭查找（Esc）" onClick={close} variant="ghost" size="icon" className="size-8">
+        <FocusSafeButton aria-label="关闭查找" title="关闭查找（Esc）" onClick={close} variant="ghost" size="icon" className="size-8 rounded">
           <X className="h-4 w-4" aria-hidden="true" />
         </FocusSafeButton>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1 px-3 pb-3">
+      <div className="flex flex-wrap items-center gap-4 px-3 pb-3">
         <FocusSafeButton
           aria-pressed={query.caseSensitive}
           onClick={() => updateQuery({ caseSensitive: !query.caseSensitive }, true)}
-          variant="ghost"
-          size="sm"
-          className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+          variant="plain"
+          size="plain"
+          className={optionToggleClass}
         >
           区分大小写
         </FocusSafeButton>
         <FocusSafeButton
           aria-pressed={query.wholeWord}
           onClick={() => updateQuery({ wholeWord: !query.wholeWord }, true)}
-          variant="ghost"
-          size="sm"
-          className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+          variant="plain"
+          size="plain"
+          className={optionToggleClass}
         >
           全词匹配
         </FocusSafeButton>
         <FocusSafeButton
           aria-pressed={query.regexp}
           onClick={() => updateQuery({ regexp: !query.regexp }, true)}
-          variant="ghost"
-          size="sm"
-          className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+          variant="plain"
+          size="plain"
+          className={optionToggleClass}
         >
           正则
         </FocusSafeButton>
@@ -156,15 +160,17 @@ function EditorSearchPanel({ view, state }: EditorSearchPanelProps) {
         <FocusSafeButton
           aria-expanded={replaceExpanded}
           onClick={() => setReplaceExpanded((expanded) => !expanded)}
-          className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-muted focus-visible:ring-inset"
+          variant="plain"
+          size="plain"
+          className="flex h-9 w-full items-center gap-1.5 px-3.5 text-left text-xs font-medium text-muted-foreground transition-colors duration-[var(--motion-base)] hover:bg-muted hover:text-foreground focus-visible:ring-inset"
         >
           {replaceExpanded
-            ? <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+            ? <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            : <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
           替换
         </FocusSafeButton>
         {replaceExpanded ? (
-          <div className="flex items-center gap-2 px-3 pb-3">
+          <div className="flex items-center gap-2 px-2.5 pb-2.5">
             <Input
               aria-label="替换为"
               placeholder="替换为"
@@ -177,10 +183,10 @@ function EditorSearchPanel({ view, state }: EditorSearchPanelProps) {
               }}
               className="flex-1"
             />
-            <FocusSafeButton aria-label="替换当前匹配" title="替换当前匹配" onClick={() => replaceNext(view)} variant="ghost" size="icon" className="size-8">
+            <FocusSafeButton aria-label="替换当前匹配" title="替换当前匹配" onClick={() => replaceNext(view)} variant="ghost" size="icon" className="size-8 rounded">
               <Replace className="h-4 w-4" aria-hidden="true" />
             </FocusSafeButton>
-            <FocusSafeButton aria-label="替换全部匹配" title="替换全部匹配" onClick={() => replaceAll(view)} variant="ghost" size="icon" className="size-8">
+            <FocusSafeButton aria-label="替换全部匹配" title="替换全部匹配" onClick={() => replaceAll(view)} variant="ghost" size="icon" className="size-8 rounded">
               <ReplaceAll className="h-4 w-4" aria-hidden="true" />
             </FocusSafeButton>
           </div>

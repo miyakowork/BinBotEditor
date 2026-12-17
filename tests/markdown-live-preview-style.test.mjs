@@ -19,15 +19,17 @@ test('Markdown live-preview headings suppress CodeMirror default underlines', ()
   );
 });
 
-test('raw Markdown headings use the default highlight palette without its underline', () => {
+test('raw Markdown headings use the brand highlight palette without their underline', () => {
   assert.match(
     editorSource,
-    /const editorHighlightStyle = HighlightStyle\.define\(\s*defaultHighlightStyle\.specs\.map\([\s\S]*?fontWeight === 'bold'[\s\S]*?textDecoration: 'none'/,
+    /const brandHighlightStyle = HighlightStyle\.define\(\[[\s\S]*?tags\.heading[\s\S]*?textDecoration: 'none'/,
   );
   assert.match(
     editorSource,
-    /syntaxHighlighting\(editorHighlightStyle, \{ fallback: true \}\)/,
+    /syntaxHighlighting\(brandHighlightStyle\)/,
   );
+  assert.match(editorSource, /from '@lezer\/highlight'/);
+  assert.match(editorSource, /rgb\(var\(--syn-kw\)\)/);
 });
 
 test('live preview replaces both fences with click-safe boundary widgets', () => {

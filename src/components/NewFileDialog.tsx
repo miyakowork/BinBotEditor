@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { FolderOpen, Loader2, RefreshCw, SlidersHorizontal, Sparkles, Undo2 } from 'lucide-react';
+import { Loader2, Undo2, X } from 'lucide-react';
 import { languages, type LanguageConfig } from '../utils/languages';
 import { getLanguageIcon } from '../utils/fileIcons';
 import { pickFolder } from '../utils/fileOps';
@@ -250,24 +250,36 @@ function NewFileDialog({
           : 'AI 命名';
   const aiActionDisabled = isGenerating || aiAvailability === 'checking';
   const aiActionClass = aiAvailability === 'ready'
-    ? 'bg-primary/5 text-primary hover:bg-primary/10'
-    : 'bg-muted text-muted-foreground hover:bg-accent';
+    ? 'text-foreground'
+    : 'text-muted-foreground';
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) handleCancel(); }}>
       <DialogContent initialFocus={nameInputRef} className="w-[420px]">
-        <DialogTitle className="px-5 pb-3 pt-5 text-base font-semibold">新建文件</DialogTitle>
+        <div className="flex items-center justify-between px-5 pt-5">
+          <DialogTitle className="text-[15px] font-semibold">新建文件</DialogTitle>
+          <FocusSafeButton
+            aria-label="关闭"
+            disabled={submitting}
+            onClick={handleCancel}
+            variant="ghost"
+            size="icon"
+            className="-mr-2"
+          >
+            <X className="h-4 w-4" />
+          </FocusSafeButton>
+        </div>
         <form
           onSubmit={(event) => {
             event.preventDefault();
             void handleSubmit();
           }}
         >
-          <div className="px-5 pb-4 space-y-4">
+          <div className="space-y-4 px-5 pb-4 pt-3">
             {/* 文件名 */}
             <div>
-              <label htmlFor="new-file-name" className="mb-1.5 block text-xs font-medium">文件名</label>
-              <div className="flex overflow-hidden rounded-md border border-input bg-background shadow-sm transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+              <label htmlFor="new-file-name" className="mb-1.5 block text-xs text-muted-foreground">文件名</label>
+              <div className="flex overflow-hidden rounded border border-input bg-transparent transition-colors duration-[var(--motion-base)] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25">
                 <Input
                   ref={nameInputRef}
                   id="new-file-name"
@@ -281,10 +293,10 @@ function NewFileDialog({
                     submitError ? 'new-file-submit-error' : null,
                   ].filter(Boolean).join(' ') || undefined}
                   placeholder="untitled"
-                  className="min-w-0 flex-1 rounded-none border-0 shadow-none focus-visible:ring-0 disabled:cursor-wait"
+                  className="min-w-0 flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:border-transparent focus-visible:ring-0 disabled:cursor-wait"
                 />
                 {ext && (
-                  <span className="flex shrink-0 select-none items-center border-l border-input bg-muted px-3 text-sm text-muted-foreground">
+                  <span className="flex shrink-0 select-none items-center px-1 font-mono text-[13px] text-muted-foreground">
                     {ext}
                   </span>
                 )}
@@ -294,16 +306,10 @@ function NewFileDialog({
                   onClick={handleAiAction}
                   variant="ghost"
                   size="sm"
-                  className={`h-auto min-w-[92px] shrink-0 rounded-none border-l border-input ${aiActionClass}`}
+                  className={`h-auto min-w-[76px] shrink-0 rounded-none px-2.5 text-xs font-medium ${aiActionClass}`}
                 >
-                  {isGenerating || aiAvailability === 'checking' ? (
+                  {(isGenerating || aiAvailability === 'checking') && (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : aiAvailability === 'unconfigured' ? (
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                  ) : aiAvailability === 'error' ? (
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
                   )}
                   <span>{aiActionLabel}</span>
                 </FocusSafeButton>
@@ -314,7 +320,7 @@ function NewFileDialog({
                     <p
                       id="new-file-ai-status"
                       role="alert"
-                      className="min-w-0 flex-1 rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
+                      className="min-w-0 flex-1 rounded border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
                     >
                       {aiMessage.text}
                     </p>
@@ -325,7 +331,7 @@ function NewFileDialog({
                       aria-live="polite"
                       className={`min-w-0 flex-1 px-0.5 py-1 text-xs ${
                         aiMessage.tone === 'success'
-                          ? 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-foreground'
                           : 'text-muted-foreground'
                       }`}
                     >
@@ -339,7 +345,7 @@ function NewFileDialog({
                       onClick={handleUndoAiName}
                       variant="ghost"
                       size="sm"
-                      className="h-6 shrink-0 gap-1 px-2 text-primary"
+                      className="h-6 shrink-0 gap-1 px-2 text-foreground"
                     >
                       <Undo2 className="h-3.5 w-3.5" />
                       撤回
@@ -351,7 +357,7 @@ function NewFileDialog({
                 <p
                   id="new-file-submit-error"
                   role="alert"
-                  className="mt-1.5 rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
+                  className="mt-1.5 rounded border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
                 >
                   {submitError}
                 </p>
@@ -360,7 +366,7 @@ function NewFileDialog({
 
             {/* 语言类型 */}
             <div>
-              <label htmlFor="new-file-language" className="mb-1.5 block text-xs font-medium">语言类型</label>
+              <label htmlFor="new-file-language" className="mb-1.5 block text-xs text-muted-foreground">语言类型</label>
               <Combobox<LanguageConfig>
                 items={languages}
                 value={selectedLanguage ?? null}
@@ -411,11 +417,11 @@ function NewFileDialog({
 
             {/* 存放位置 */}
             <div>
-              <p className="mb-1.5 text-xs font-medium">存放位置</p>
-              <div className="flex overflow-hidden rounded-md border border-input bg-background shadow-sm">
+              <p className="mb-1.5 text-xs text-muted-foreground">存放位置</p>
+              <div className="flex overflow-hidden rounded border border-input bg-transparent">
                 <span
                   title={targetDir || undefined}
-                  className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm"
+                  className="min-w-0 flex-1 truncate px-3 py-2 text-left font-mono text-xs text-muted-foreground"
                   dir="ltr"
                 >
                   {targetDir || '请选择存放位置'}
@@ -424,9 +430,8 @@ function NewFileDialog({
                   onClick={handlePickDir}
                   variant="ghost"
                   size="sm"
-                  className="h-auto shrink-0 rounded-none border-l border-input bg-muted"
+                  className="h-auto shrink-0 rounded-none border-l border-border px-3 text-xs"
                 >
-                  <FolderOpen className="w-3.5 h-3.5" />
                   更改
                 </FocusSafeButton>
               </div>
@@ -434,7 +439,7 @@ function NewFileDialog({
           </div>
 
           {/* 操作按钮 */}
-          <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
+          <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
             <FocusSafeButton
               disabled={submitting}
               onClick={handleCancel}

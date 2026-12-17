@@ -29,14 +29,14 @@ export const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
       <DialogPrimitive.Portal>
         <DialogPrimitive.Backdrop
           data-slot="dialog-overlay"
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm dark:bg-black/55"
+          className="fixed inset-0 z-50 animate-fade-in bg-[var(--scrim)]"
         />
         <DialogPrimitive.Popup
           ref={ref}
           data-slot="dialog-content"
           aria-modal="true"
           className={cn(
-            'fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-3rem)] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl border border-border bg-popover text-popover-foreground shadow-xl outline-none',
+            'fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-3rem)] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 animate-dialog-in overflow-auto rounded-xl border border-input bg-popover text-popover-foreground shadow-[var(--floating-shadow)] outline-none',
             className,
           )}
           {...props}

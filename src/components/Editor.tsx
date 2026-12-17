@@ -21,7 +21,6 @@ import {
   bracketMatching,
   HighlightStyle,
   syntaxHighlighting,
-  defaultHighlightStyle,
   unfoldAll,
 } from '@codemirror/language';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
@@ -33,7 +32,7 @@ import {
   closeBracketsKeymap,
 } from '@codemirror/autocomplete';
 import { lintKeymap } from '@codemirror/lint';
-import { oneDark } from '@codemirror/theme-one-dark';
+import { tags } from '@lezer/highlight';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEditorStore } from '../store/editorStore';
@@ -82,14 +81,29 @@ function shouldLivePreview(language: string | undefined, enabled: boolean) {
   return enabled && language === 'markdown';
 }
 
-// 保留 CodeMirror 默认配色，但 Markdown 标题不使用其默认下划线。
-const editorHighlightStyle = HighlightStyle.define(
-  defaultHighlightStyle.specs.map((spec) =>
-    spec.textDecoration === 'underline' && spec.fontWeight === 'bold'
-      ? { ...spec, textDecoration: 'none' }
-      : spec,
-  ),
-);
+// A′ 语法色（只属于被编辑的内容；令牌来自 src/theme/tokens.ts 的 --syn-*）。
+const brandHighlightStyle = HighlightStyle.define([
+  { tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword, tags.operatorKeyword, tags.tagName, tags.escape], color: 'rgb(var(--syn-kw))' },
+  { tag: [tags.typeName, tags.className, tags.namespace, tags.attributeName, tags.standard(tags.typeName)], color: 'rgb(var(--syn-typ))' },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp, tags.character, tags.attributeValue], color: 'rgb(var(--syn-str))' },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.unit, tags.modifier], color: 'rgb(var(--syn-num))' },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.labelName], color: 'rgb(var(--syn-fn))' },
+  { tag: [tags.definition(tags.variableName), tags.definition(tags.propertyName), tags.propertyName, tags.variableName], color: 'rgb(var(--foreground))' },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], color: 'rgb(var(--syn-com))', fontStyle: 'normal' },
+  { tag: [tags.operator, tags.punctuation, tags.separator, tags.bracket, tags.angleBracket, tags.squareBracket, tags.paren, tags.brace, tags.contentSeparator, tags.processingInstruction, tags.documentMeta, tags.annotation, tags.meta], color: 'rgb(var(--syn-pn))' },
+  { tag: [tags.heading, tags.heading1, tags.heading2, tags.heading3, tags.heading4, tags.heading5, tags.heading6], color: 'rgb(var(--foreground))', fontWeight: '600', textDecoration: 'none' },
+  { tag: [tags.strong], fontWeight: '600', color: 'rgb(var(--foreground))' },
+  { tag: [tags.emphasis], fontStyle: 'italic' },
+  { tag: [tags.strikethrough], textDecoration: 'line-through' },
+  { tag: [tags.link, tags.url], color: 'rgb(var(--syn-typ))', textDecoration: 'underline' },
+  { tag: [tags.monospace], color: 'rgb(var(--syn-str))' },
+  { tag: [tags.quote], color: 'rgb(var(--muted-foreground))', fontStyle: 'italic' },
+  { tag: [tags.list], color: 'rgb(var(--dim))' },
+  { tag: [tags.inserted], color: 'rgb(var(--syn-str))' },
+  { tag: [tags.deleted], color: 'rgb(var(--destructive))' },
+  { tag: [tags.changed], color: 'rgb(var(--syn-num))' },
+  { tag: [tags.invalid], color: 'rgb(var(--destructive))', textDecoration: 'underline wavy' },
+]);
 
 // 始终启用的基础扩展（等价于 basicSetup，但剔除可切换的 lineNumbers / bracketMatching）。
 const baseExtensions = [
@@ -104,7 +118,6 @@ const baseExtensions = [
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
   indentOnInput(),
-  syntaxHighlighting(editorHighlightStyle, { fallback: true }),
   closeBrackets(),
   autocompletion(),
   rectangularSelection(),
@@ -139,17 +152,30 @@ function buildSettingsTheme(fontSize: number, fontFamily: string, lineHeight: nu
   });
 }
 
-/** 使用官网品牌紫突出光标所在行，同时保持语法高亮的可读性。 */
-function buildBrandTheme(dark: boolean) {
+/** A′ 画布主题：透明底（露出 background）+ 2px 信号绿光标 + 焦点蓝选区 + 当前行 card 底。 */
+function buildBrandTheme() {
   return EditorView.theme({
+    '&': {
+      height: '100%',
+      backgroundColor: 'transparent',
+      color: 'rgb(var(--foreground))',
+    },
+    '.cm-content': { caretColor: 'rgb(var(--primary))' },
+    '.cm-cursor, .cm-dropCursor': {
+      borderLeftColor: 'rgb(var(--primary))',
+      borderLeftWidth: '2px',
+    },
+    '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, ::selection': {
+      backgroundColor: 'var(--selection-bg)',
+    },
     '.cm-activeLine': {
-      backgroundColor: dark ? 'rgba(112, 71, 232, 0.16)' : 'rgba(112, 71, 232, 0.08)',
+      backgroundColor: 'var(--active-line-bg)',
     },
     '.cm-activeLineGutter': {
-      backgroundColor: dark ? 'rgba(112, 71, 232, 0.22)' : 'rgba(112, 71, 232, 0.12)',
-      color: dark ? '#d8ccff' : '#6038D9',
+      backgroundColor: 'transparent',
+      color: 'rgb(var(--foreground))',
     },
-  });
+  }, { dark: true });
 }
 
 /**
@@ -165,7 +191,6 @@ interface EditorProps {
 function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProps) {
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const tabs = useEditorStore((s) => s.tabs);
-  const theme = useEditorStore((s) => s.theme);
   const updateContent = useEditorStore((s) => s.updateContent);
   const updateCursor = useEditorStore((s) => s.updateCursor);
   const pendingGoToLine = useEditorStore((s) => s.pendingGoToLine);
@@ -377,7 +402,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
         markdownInputComp.current.of(
           activeTab.language === 'markdown' ? markdownInput() : [],
         ),
-        themeComp.current.of(theme === 'dark' ? [oneDark, buildBrandTheme(true)] : [buildBrandTheme(false)]),
+        themeComp.current.of([buildBrandTheme(), syntaxHighlighting(brandHighlightStyle)]),
         settingsThemeComp.current.of(buildSettingsTheme(s.fontSize, s.fontFamily, s.editorLineHeight)),
         updateListener,
       ],
@@ -453,16 +478,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
       ),
     });
   }, [activeTab?.language, mdLivePreview]);
-
-  // React to theme changes.
-  useEffect(() => {
-    if (!viewRef.current) return;
-    viewRef.current.dispatch({
-      effects: themeComp.current.reconfigure(
-        theme === 'dark' ? [oneDark, buildBrandTheme(true)] : [buildBrandTheme(false)],
-      ),
-    });
-  }, [theme]);
 
   // React to font size / family / line height changes.
   useEffect(() => {
@@ -897,10 +912,10 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
       {filenameNotice && (
         <div
           role="status"
-          className={`flex items-center justify-between gap-3 border-b px-3 py-2 text-xs ${
+          className={`flex items-center justify-between gap-3 border-b border-l-2 border-border bg-card px-3 py-2 text-xs text-foreground ${
             filenameNotice.tone === 'warning'
-              ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
-              : 'border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'
+              ? 'border-l-muted-foreground'
+              : 'border-l-destructive'
           }`}
         >
           <span>{filenameNotice.message}</span>
@@ -962,6 +977,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
           onSidebarModeChange={onMarkdownSidebarModeChange}
           livePreviewEnabled={mdLivePreview}
           onToggleLivePreview={() => updateSetting('markdownLivePreview', !mdLivePreview)}
+          content={activeTab?.content ?? ''}
         />
       )}
       <FormatterStatus status={formatStatus} />

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyRound, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { resolveUnlockPrompt, useAiVaultStore } from '../ai/vaultStore';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
@@ -46,18 +46,13 @@ export default function AiVaultDialog() {
     <Dialog open onOpenChange={(open) => { if (!open && !busy) resolveUnlockPrompt(false); }}>
       <DialogContent initialFocus={passwordRef} className="w-[380px] p-5">
         <form onSubmit={handleSubmit}>
-          <div className="mb-4 flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <KeyRound className="h-5 w-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-base font-semibold">
-                {initializing ? '创建 AI 保险库' : '解锁 AI 保险库'}
-              </DialogTitle>
-              <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
-                {initializing ? 'API Key 将加密保存在本机 App 数据中。' : '解锁后，本次运行期间不再询问。'}
-              </DialogDescription>
-            </div>
+          <div className="mb-4">
+            <DialogTitle className="text-[15px] font-semibold">
+              {initializing ? '创建 AI 保险库' : '解锁 AI 保险库'}
+            </DialogTitle>
+            <DialogDescription className="mt-1 text-xs text-muted-foreground">
+              {initializing ? 'API Key 将加密保存在本机 App 数据中。' : '解锁后，本次运行期间不再询问。'}
+            </DialogDescription>
           </div>
 
           <label className="mb-1 block text-xs text-muted-foreground" htmlFor="ai-vault-password">
@@ -95,7 +90,7 @@ export default function AiVaultDialog() {
             至少 8 个字符。密码无法找回，请妥善保存。
           </p>
           {(localError || error) && (
-            <p role="alert" className="mt-2 rounded-md bg-destructive/10 px-2.5 py-2 text-xs text-destructive">
+            <p role="alert" className="mt-2 rounded border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-xs text-destructive">
               {localError || error}
             </p>
           )}
