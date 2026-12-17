@@ -24,9 +24,9 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.10.6 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.11.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.10.6/BinBotEditor-0.10.6-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.11.0/BinBotEditor-0.11.0-macOS-arm64.dmg',
 } as const
 
 export const navigationItems = [
@@ -78,9 +78,22 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
+    version: 'v0.11.0',
+    date: '2026-12-17',
+    latest: true,
+    summary: '全新 A′ 石墨绿界面与 Motion Spec v1 动效规范，整体重做编辑器视觉、交互与图标。',
+    highlights: [
+      '界面统一为唯一深色主题：石墨底 #101113、面板 #17181B、信号绿 #3DDC84 只用于当前与主操作，焦点环、选区与搜索命中使用焦点蓝 #5B9DFF。',
+      '界面字体改为 Inter，代码、行号与读数改为 JetBrains Mono；圆角分级 0 / 4 / 8，只有浮层带阴影。',
+      '顶栏合并当前文件路径与 ⌘K 命令面板；新增命令面板，统一设置页、全局搜索、对话框、欢迎页与状态栏的排版。',
+      '动效规范落地：80ms 按压、120ms 状态切换、160ms 浮层进入；保存成功绿点单次脉冲；永久删除改为 600ms 长按确认，提前松手会抖动复位。',
+      '重绘 C「语法迹线」应用图标为石墨绿配色，并重新生成 macOS 图标、启动页与关于页版本信息。',
+    ],
+  },
+  {
     version: 'v0.10.6',
     date: '2026-07-30',
-    latest: true,
+    latest: false,
     summary: '修复 macOS 正式版中 JSON、SQL 等文件内容空白或错位，并完善编码工具的亮色主题与对齐。',
     highlights: [
       '修复 Tauri 生产资产 CSP 拦截 CodeMirror 运行时样式的问题，恢复折叠栏、行号与正文的正常布局和语法高亮。',
@@ -256,12 +269,12 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.10.6 适用于搭载 Apple Silicon 的 Mac。',
+    answer: 'v0.11.0 适用于搭载 Apple Silicon 的 Mac。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.10.6 已开放下载，当前提供 macOS Apple Silicon 正式版。',
+    answer: 'v0.11.0 已开放下载，当前提供 macOS Apple Silicon 正式版。',
   },
   {
     id: 'local-files',

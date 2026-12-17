@@ -1,80 +1,74 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="BinBot Editor">
   <defs>
-    <linearGradient id="tile" x1="0" x2=".75" y1="0" y2="1">
-      <stop stop-color="#b496ff"/>
-      <stop offset=".43" stop-color="#8256fa"/>
-      <stop offset=".78" stop-color="#5d35dc"/>
-      <stop offset="1" stop-color="#4022b0"/>
+    <path id="tile" d="M389 100H635C729 100 776 100 826 127C863 147 877 161 897 198C924 248 924 295 924 389V635C924 729 924 776 897 826C877 863 863 877 826 897C776 924 729 924 635 924H389C295 924 248 924 198 897C161 877 147 863 127 826C100 776 100 729 100 635V389C100 295 100 248 127 198C147 161 161 147 198 127C248 100 295 100 389 100Z"/>
+    <linearGradient id="chassis" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#17181B"/>
+      <stop offset="1" stop-color="#0C0D0F"/>
     </linearGradient>
-    <linearGradient id="rim" x1="0" x2=".3" y1="0" y2="1">
-      <stop stop-color="#fff" stop-opacity=".65"/>
-      <stop offset=".55" stop-color="#ddd6ff" stop-opacity=".08"/>
-      <stop offset="1" stop-color="#2f1981" stop-opacity=".6"/>
-    </linearGradient>
-    <linearGradient id="paper" x1="0" x2=".58" y1="0" y2="1">
-      <stop stop-color="#fff"/>
-      <stop offset=".55" stop-color="#fafaff"/>
-      <stop offset="1" stop-color="#e2dfff"/>
-    </linearGradient>
-    <linearGradient id="fold" x1="0" x2=".92" y1="1" y2=".08">
-      <stop stop-color="#fff"/>
-      <stop offset="1" stop-color="#b5abf8"/>
-    </linearGradient>
-    <linearGradient id="paint" x1="0" x2="0" y1="0" y2="1">
-      <stop stop-color="#ffb62b"/>
-      <stop offset=".16" stop-color="#ffe89b"/>
-      <stop offset=".33" stop-color="#ffdb65"/>
-      <stop offset=".36" stop-color="#ffc632"/>
-      <stop offset=".68" stop-color="#ffac0c"/>
-      <stop offset=".71" stop-color="#f98a09"/>
-      <stop offset="1" stop-color="#eb671a"/>
-    </linearGradient>
-    <linearGradient id="wood" x1="0" x2="0" y1="0" y2="1">
-      <stop stop-color="#ffe9c4"/>
-      <stop offset=".45" stop-color="#ffedcb"/>
-      <stop offset="1" stop-color="#e69965"/>
-    </linearGradient>
-    <linearGradient id="metal" x1="0" x2="0" y1="0" y2="1">
-      <stop stop-color="#acaed6"/>
-      <stop offset=".23" stop-color="#fff"/>
-      <stop offset=".52" stop-color="#e4e6ff"/>
-      <stop offset=".78" stop-color="#9896be"/>
-      <stop offset="1" stop-color="#64618f"/>
-    </linearGradient>
-    <linearGradient id="eraser" x1="0" x2=".12" y1="0" y2="1">
-      <stop stop-color="#ff7c91"/>
-      <stop offset=".22" stop-color="#ff98a4"/>
-      <stop offset=".63" stop-color="#fc546d"/>
-      <stop offset="1" stop-color="#d63262"/>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#3D4047"/>
+      <stop offset=".16" stop-color="#26292E"/>
+      <stop offset=".72" stop-color="#17191C"/>
+      <stop offset="1" stop-color="#070708"/>
     </linearGradient>
     <filter id="lift" x="-.4" y="-.4" width="1.8" height="1.8">
-      <feGaussianBlur stdDeviation="17"/>
+      <feGaussianBlur stdDeviation="18"/>
     </filter>
-    <filter id="contact" x="-.4" y="-.4" width="1.8" height="1.8">
-      <feGaussianBlur stdDeviation="6"/>
+    <filter id="led" x="-.8" y="-.8" width="2.6" height="2.6">
+      <feGaussianBlur stdDeviation="10"/>
     </filter>
-    <path id="base" d="M389 100H635C729 100 776 100 826 127C863 147 877 161 897 198C924 248 924 295 924 389V635C924 729 924 776 897 826C877 863 863 877 826 897C776 924 729 924 635 924H389C295 924 248 924 198 897C161 877 147 863 127 826C100 776 100 729 100 635V389C100 295 100 248 127 198C147 161 161 147 198 127C248 100 295 100 389 100Z"/>
-    <path id="sheet" d="M344 215H549Q583 215 606 238L700 332Q723 355 723 389V732Q723 810 645 810H344Q266 810 266 732V293Q266 215 344 215Z"/>
-    <path id="stylus" d="M0 0Q0-8 16-15L130-69H483Q531-69 531-21V21Q531 69 483 69H130L16 15Q0 8 0 0Z"/>
+    <clipPath id="tileClip"><use href="#tile"/></clipPath>
   </defs>
-  <use href="#base" transform="translate(0 14)" filter="url(#lift)" fill="#1c123a" opacity=".3"/>
-  <use href="#base" fill="url(#tile)"/>
-  <use href="#base" transform="translate(3 3) scale(.99414)" fill="none" stroke="url(#rim)" stroke-width="5"/>
-  <g transform="rotate(-6 495 512)">
-    <use href="#sheet" transform="translate(0 23)" filter="url(#lift)" fill="#251279" opacity=".55"/>
-    <use href="#sheet" transform="translate(0 8)" fill="#b8acef"/>
-    <use href="#sheet" fill="url(#paper)"/>
-    <path d="M566 221V313Q566 374 627 374H719Z" transform="translate(-3 7)" fill="#483697" opacity=".25" filter="url(#contact)"/>
-    <path d="M562 217V304Q562 369 627 369H720Q716 348 700 332L606 238Q588 220 562 217Z" fill="url(#fold)"/>
-    <path d="M353 388H471M353 487H553M353 586H454" fill="none" stroke="#8770eb" stroke-width="43" stroke-linecap="round"/>
+
+  <use href="#tile" transform="translate(0 16)" filter="url(#lift)" fill="#000" opacity=".55"/>
+  <use href="#tile" fill="url(#chassis)"/>
+  <use href="#tile" transform="translate(3.5 3.5) scale(.993)" fill="none" stroke="url(#rim)" stroke-width="5"/>
+
+  <g clip-path="url(#tileClip)">
+    <g stroke="#1A1C20" stroke-width="2">
+      <path d="M138.7 0V1024M232 0V1024M325.3 0V1024M418.7 0V1024M512 0V1024M605.3 0V1024M698.7 0V1024M792 0V1024M885.3 0V1024"/>
+      <path d="M0 232H1024M0 372H1024M0 512H1024M0 652H1024M0 792H1024"/>
+    </g>
   </g>
-  <use href="#stylus" transform="translate(465 798) rotate(-48)" fill="#2b1276" opacity=".44" filter="url(#lift)"/>
-  <use href="#stylus" transform="translate(463 785) rotate(-48)" fill="#331076" opacity=".3" filter="url(#contact)"/>
-  <g transform="translate(461 773) rotate(-48)">
-    <path fill="url(#wood)" d="M0 0Q0-8 16-15L130-69H176V69H130L16 15Q0 8 0 0Z"/>
-    <path fill="#322856" d="M0 0Q0-8 16-15L53-33Q72 0 53 33L16 15Q0 8 0 0Z"/>
-    <path fill="url(#paint)" d="M130-69H415V69H130Q156 50 130 28Q159 0 130-20Q156-48 130-69Z"/>
-    <path fill="url(#eraser)" d="M449-69H483Q531-69 531-21V21Q531 69 483 69H449Z"/>
-    <rect x="406" y="-70" width="52" height="140" rx="6" fill="url(#metal)"/>
+
+  <text x="180" y="164" font-family="'SF Mono', Menlo, monospace" font-size="24" letter-spacing="4" fill="#6B717B">SRC 01</text>
+
+  <circle cx="820" cy="152" r="28" fill="#3DDC84" opacity=".5" filter="url(#led)"/>
+  <circle cx="820" cy="152" r="12" fill="#3DDC84"/>
+
+  <path d="M322 262V762" stroke="#22252A" stroke-width="3"/>
+
+  <g font-family="'SF Mono', Menlo, monospace" font-size="28" fill="#6B717B" text-anchor="middle">
+    <text x="284" y="370">01</text>
+    <text x="284" y="446">02</text>
+    <text x="284" y="522">03</text>
+    <text x="284" y="598">04</text>
+    <text x="284" y="674">05</text>
   </g>
+
+  <g>
+    <!-- line 01 -->
+    <rect x="350" y="343" width="110" height="34" rx="8" fill="#E9B27A"/>
+    <rect x="476" y="343" width="178" height="34" rx="8" fill="#9BA1AB"/>
+    <rect x="670" y="343" width="66" height="34" rx="8" fill="#7CC4F5"/>
+    <!-- line 02 -->
+    <rect x="394" y="419" width="88" height="34" rx="8" fill="#7CC4F5"/>
+    <rect x="498" y="419" width="152" height="34" rx="8" fill="#9BA1AB"/>
+    <rect x="666" y="419" width="94" height="34" rx="8" fill="#8FD9A8"/>
+    <!-- line 03 -->
+    <rect x="394" y="495" width="66" height="34" rx="8" fill="#B79CFF"/>
+    <rect x="476" y="495" width="110" height="34" rx="8" fill="#9BA1AB"/>
+    <rect x="602" y="495" width="136" height="34" rx="8" fill="#E9B27A"/>
+    <!-- line 04 -->
+    <rect x="438" y="571" width="136" height="34" rx="8" fill="#8FD9A8"/>
+    <rect x="590" y="571" width="78" height="34" rx="8" fill="#9BA1AB"/>
+    <rect x="684" y="571" width="60" height="34" rx="8" fill="#7CC4F5"/>
+    <!-- line 05 -->
+    <rect x="394" y="647" width="94" height="34" rx="8" fill="#E9B27A"/>
+    <rect x="504" y="647" width="136" height="34" rx="8" fill="#9BA1AB"/>
+    <rect x="650" y="635" width="34" height="58" rx="5" fill="#3DDC84" opacity=".55" filter="url(#led)"/>
+    <rect x="656" y="641" width="22" height="46" rx="4" fill="#3DDC84"/>
+  </g>
+
+  <text x="512" y="884" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" letter-spacing="9" fill="#6B717B">BINBOT EDITOR</text>
 </svg>

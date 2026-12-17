@@ -12,7 +12,7 @@ export function Hero() {
       <div className="hero-paper-grid" aria-hidden="true" />
       <div className="hero-light-field" aria-hidden="true" />
       <div className="hero-copy">
-        <p className="eyebrow hero-eyebrow">BinBotEditor for macOS · v0.10.6 已发布</p>
+        <p className="eyebrow hero-eyebrow">BinBotEditor for macOS · v0.11.0 已发布</p>
         <h1 id="hero-title" aria-label="在 Mac 上，专注编辑文件。">
           <span aria-hidden="true">在 Mac 上，</span>
           <span aria-hidden="true">专注<span className="accent-word">编辑文件。</span></span>
