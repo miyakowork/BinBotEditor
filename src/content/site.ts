@@ -24,9 +24,9 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.11.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.12.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.11.0/BinBotEditor-0.11.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.12.0/BinBotEditor-0.12.0-macOS-arm64.dmg',
 } as const
 
 export const navigationItems = [
@@ -78,9 +78,21 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
+    version: 'v0.12.0',
+    date: '2026-12-20',
+    latest: true,
+    summary: '启动流程重做：移除独立启动小窗，主窗口一启动就在窗口内显示简洁加载动画，就绪后直接进入编辑器。',
+    highlights: [
+      '不再创建独立的 516×356 启动小窗口；应用启动即打开 1200×800 主窗口，启动过程在窗口内完成。',
+      '窗口首次绘制后立即显示，避免透明闪帧；加载画面只保留图标、名称、真实状态与底边进度线，不显示工具栏、骨架或阶段清单。',
+      '启动按实际耗时完成，移除固定的最短展示时长；就绪后加载层 160ms 淡出到编辑器或欢迎页，其余标签在后台继续恢复。',
+      '版本号改用通用语义化 a.b.c 规则，并新增独立递增的 build 号（本次 0.12.0 · build 1）。',
+    ],
+  },
+  {
     version: 'v0.11.0',
     date: '2026-12-17',
-    latest: true,
+    latest: false,
     summary: '全新 A′ 石墨绿界面与 Motion Spec v1 动效规范，整体重做编辑器视觉、交互与图标。',
     highlights: [
       '界面统一为唯一深色主题：石墨底 #101113、面板 #17181B、信号绿 #3DDC84 只用于当前与主操作，焦点环、选区与搜索命中使用焦点蓝 #5B9DFF。',
@@ -269,12 +281,12 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.11.0 适用于搭载 Apple Silicon 的 Mac。',
+    answer: 'v0.12.0 适用于搭载 Apple Silicon 的 Mac。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.11.0 已开放下载，当前提供 macOS Apple Silicon 正式版。',
+    answer: 'v0.12.0 已开放下载，当前提供 macOS Apple Silicon 正式版。',
   },
   {
     id: 'local-files',
