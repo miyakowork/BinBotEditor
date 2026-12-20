@@ -86,7 +86,7 @@ export const releaseHistory: readonly ReleaseEntry[] = [
       'macOS 专属窗口样式改为条件编译；Windows 使用原生深色标题栏并关闭原生拖拽拦截，保留前端 HTML5 文件拖拽打开。',
       'Windows 下快捷键统一显示 Ctrl / Shift / Alt，顶栏去掉 macOS 红绿灯占位；文件路径解析兼容反斜杠，文件关联启动参数进入待打开队列。',
       '系统字体扫描支持 Windows 字体目录；Kotlin 格式化在 Windows 使用 java.exe，打包脚本按宿主平台重新生成 JRE。',
-      '打包目标改为 all：macOS 输出 DMG，Windows 输出 NSIS 安装包（本次安装包仍为 macOS Apple Silicon，0.13.0 · build 2）。',
+      '打包目标改为 all：macOS 输出 DMG，Windows 输出 NSIS 安装包；v0.13.0 同时提供 macOS Apple Silicon 与 Windows x64 安装包。',
     ],
   },
   {
@@ -293,12 +293,12 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.13.0 适用于搭载 Apple Silicon 的 Mac。',
+    answer: 'v0.13.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.13.0 已开放下载，当前提供 macOS Apple Silicon 正式版。',
+    answer: 'v0.13.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
   },
   {
     id: 'local-files',

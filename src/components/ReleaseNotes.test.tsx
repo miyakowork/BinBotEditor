@@ -15,7 +15,7 @@ describe('ReleaseNotes', () => {
     expect(within(entries[0]).getByRole('heading', { name: 'v0.13.0' })).toBeVisible()
     expect(within(entries[0]).getByText(/原生深色标题栏/)).toBeVisible()
     expect(within(entries[0]).getByText(/Ctrl \/ Shift \/ Alt/)).toBeVisible()
-    expect(within(entries[0]).getByText(/NSIS/)).toBeVisible()
+    expect(within(entries[0]).getByText(/Windows x64 安装包/)).toBeVisible()
 
     const archive = screen.getByText('展开 17 个历史版本')
     expect(region.querySelector('.release-archive')).not.toHaveAttribute('open')
