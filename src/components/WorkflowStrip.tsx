@@ -3,8 +3,7 @@ import { workflowItems } from '../content/site'
 export function WorkflowStrip() {
   return (
     <section className="workflow section" id="workflow" aria-labelledby="workflow-title">
-      <header className="section-heading">
-        <p className="section-kicker">工作流 / 05</p>
+      <header className="section-head">
         <h2 id="workflow-title">上下文一直在，思路不必重来。</h2>
       </header>
       <ol className="workflow-list">

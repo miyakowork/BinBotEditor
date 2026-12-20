@@ -2,7 +2,6 @@ export function MacSection() {
   return (
     <section className="mac-section section" id="mac" aria-labelledby="mac-title">
       <div className="mac-copy">
-        <p className="section-kicker">为 Mac 而生 / 06</p>
         <h2 id="mac-title">为你的 Mac，也为你的习惯。</h2>
         <p>本地文件直接读写，熟悉的桌面快捷键、字号与换行方式都由你决定。</p>
         <blockquote>智能功能适时出现，但不会接管你的工作流。</blockquote>
@@ -13,9 +12,9 @@ export function MacSection() {
         </ul>
       </div>
       <div className="mac-visual" aria-hidden="true">
-        <span>⌘</span>
+        <span className="mac-glyph">⌘</span>
         <strong>本地优先</strong>
-        <span>macOS</span>
+        <span className="mac-tag">macOS</span>
       </div>
     </section>
   )

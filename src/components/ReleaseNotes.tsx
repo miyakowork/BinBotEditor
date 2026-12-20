@@ -8,8 +8,7 @@ export function ReleaseNotes() {
 
   return (
     <section className="release-notes section" id="updates" aria-labelledby="updates-title">
-      <header className="section-heading">
-        <p className="section-kicker">版本更新 / CHANGELOG</p>
+      <header className="section-head">
         <h2 id="updates-title">把最新变化，留在眼前。</h2>
       </header>
       <article className="release-latest">

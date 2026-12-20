@@ -20,8 +20,12 @@ function blockFor(source: string, marker: string) {
   return ''
 }
 
+function compact(block: string) {
+  return block.replace(/\s+/g, '')
+}
+
 function customProperty(block: string, property: string) {
-  return block.match(new RegExp(`${property}:([^;]+);`))?.[1] ?? ''
+  return (block.match(new RegExp(`${property}:([^;]+);`))?.[1] ?? '').trim()
 }
 
 function relativeLuminance(hex: string) {
@@ -45,133 +49,164 @@ function contrastRatio(foreground: string, background: string) {
   return (lighter + 0.05) / (darker + 0.05)
 }
 
-describe('luminous paper visual contract', () => {
-  it('centers download labels with a crisp dedicated text layer', () => {
-    const button = blockFor(compactCss, '.button')
+describe('A′ graphite-green instrument visual contract', () => {
+  it('defines the locked graphite-green tokens and typography', () => {
+    const root = blockFor(css, ':root')
 
+    expect(customProperty(root, '--bg')).toBe('#101113')
+    expect(customProperty(root, '--card')).toBe('#17181b')
+    expect(customProperty(root, '--fg')).toBe('#f2f3f5')
+    expect(customProperty(root, '--muted')).toBe('#9ba1ab')
+    expect(customProperty(root, '--dim')).toBe('#6b717b')
+    expect(customProperty(root, '--accent')).toBe('#3ddc84')
+    expect(customProperty(root, '--on-accent')).toBe('#0b0f0c')
+    expect(customProperty(root, '--focus')).toBe('#5b9dff')
+    expect(customProperty(root, '--line')).toBe('#22252a')
+    expect(customProperty(root, '--input')).toBe('#34373d')
+    expect(customProperty(root, '--ui')).toContain('"Inter"')
+    expect(customProperty(root, '--ui')).toContain('"PingFang SC"')
+    expect(customProperty(root, '--mono')).toContain('"JetBrains Mono"')
+    expect(css).toContain('@font-face')
+    expect(css).toContain('inter-latin-600-normal.woff2')
+    expect(css).toContain('jetbrains-mono-latin-500-normal.woff2')
+    expect(compactCss).not.toMatch(/--paper|--violet|--cyan|#7047e8|#f7f5ef|#1d1825/i)
+  })
+
+  it('keeps text tokens readable on graphite surfaces', () => {
+    const root = blockFor(css, ':root')
+    const bg = customProperty(root, '--bg')
+    const card = customProperty(root, '--card')
+    const fg = customProperty(root, '--fg')
+    const muted = customProperty(root, '--muted')
+    const accent = customProperty(root, '--accent')
+    const onAccent = customProperty(root, '--on-accent')
+
+    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(7)
+    expect(contrastRatio(fg, card)).toBeGreaterThanOrEqual(7)
+    expect(contrastRatio(muted, card)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(muted, bg)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(onAccent, accent)).toBeGreaterThanOrEqual(7)
+  })
+
+  it('uses one continuous graphite surface without legacy paper effects', () => {
+    expect(compactCss).not.toContain('backdrop-filter')
+    expect(compactCss).not.toContain('radial-gradient')
+    expect(compactCss).not.toContain('linear-gradient')
+    expect(compactCss).not.toContain('--pointer-x')
+    expect(compactCss).not.toContain('.hero-light-field')
+    expect(compact(blockFor(css, 'body'))).toContain('background:var(--bg);')
+    expect(compact(blockFor(css, 'html'))).toContain('background:var(--bg);')
+  })
+
+  it('models the page as an instrument window with a 44px top bar', () => {
+    const header = compact(blockFor(css, '.site-header'))
+    expect(header).toContain('height:44px;')
+    expect(header).toContain('background:var(--card);')
+    expect(header).toContain('border-bottom:1pxsolidvar(--line);')
+
+    const activeNav = compact(blockFor(css, '.nav-links a[aria-current="true"]'))
+    expect(activeNav).toContain('color:var(--fg);')
+    expect(activeNav).toContain('box-shadow:inset0-2px0var(--accent);')
+
+    const hero = compact(blockFor(css, '.hero'))
+    expect(hero).toContain('gap:56px;')
+    expect(hero).toContain('padding:108px80px0;')
+  })
+
+  it('keeps download buttons crisp with signal green reserved for primary actions', () => {
+    const button = compact(blockFor(css, '.button'))
     expect(button).toContain('display:inline-flex;')
     expect(button).toContain('align-items:center;')
     expect(button).toContain('justify-content:center;')
-    expect(button).toContain('line-height:1;')
-    expect(compactCss).toContain('.button-label{display:inline-block;-webkit-font-smoothing:antialiased;')
+    expect(button).toContain('border-radius:var(--radius);')
+    expect(compactCss).toContain('.button-label{display:inline-block;line-height:1;')
+    expect(compact(blockFor(css, '.button--primary'))).toContain('background:var(--accent);')
+    expect(compact(blockFor(css, '.button--primary'))).toContain('color:var(--on-accent);')
+    expect(compact(blockFor(compactCss, '.button--primary:hover,.button--small:hover'))).toContain('background:var(--accent-hover);')
   })
 
-  it('defines the approved light tokens and reveal state', () => {
-    expect(css).toContain('--paper:#f7f5ef')
-    expect(css).toContain('--ink:#1d1825')
-    expect(css).toContain('--violet:#7047e8')
-    expect(css).toContain('--cyan:#4bbfe8')
-    expect(css).toContain('.reveal[data-visible="true"]')
+  it('frames the editor window with hairline borders, one shadow and accent current states', () => {
+    const window = compact(blockFor(css, '.editor-window'))
+    expect(window).toContain('border:1pxsolidvar(--line);')
+    expect(window).toContain('border-radius:var(--radius-sheet);')
+    expect(window).toContain('background:var(--card);')
+    expect(window).toContain('box-shadow:var(--floating-shadow);')
+
+    const activeTab = compact(blockFor(css, '.tab-row span[data-demo-active="true"]'))
+    expect(activeTab).toContain('box-shadow:inset02px0var(--accent);')
+
+    const activeTreeRow = compact(blockFor(css, '.tree span[data-demo-active="true"]'))
+    expect(activeTreeRow).toContain('box-shadow:inset2px00var(--accent);')
+
+    const activeLine = compact(blockFor(css, '.code-line[data-demo-active="true"]'))
+    expect(activeLine).toContain('background:var(--card);')
+    expect(activeLine).toContain('box-shadow:inset2px00var(--accent);')
+
+    const caret = compact(blockFor(css, '.code-caret'))
+    expect(caret).toContain('background:var(--accent);')
+    expect(caret).toContain('box-shadow:var(--glow);')
   })
 
-  it('hooks motion fallbacks to the interactive selectors inside each media query', () => {
-    const coarsePointer = blockFor(
-      compactCss,
-      '@media(hover:none),(pointer:coarse),(any-pointer:coarse)',
-    )
-    expect(coarsePointer).toContain('.hero-light-field{display:none;}')
-    const coarseEditor = blockFor(coarsePointer, '.editor-window')
-    expect(coarseEditor).toContain('transform:none!important;')
-    expect(coarseEditor).toContain('animation:none!important;')
-    expect(coarsePointer).toContain('.magnetic-button{transform:none!important;}')
-    expect(coarsePointer).toContain('.reveal{opacity:1!important;transform:none!important;transition:none!important;}')
+  it('assigns syntax colors only to edited code', () => {
+    expect(compact(blockFor(css, '.code-keyword'))).toContain('color:var(--kw);')
+    expect(compact(blockFor(css, '.code-function'))).toContain('color:var(--fn);')
+    expect(compact(blockFor(css, '.code-boolean'))).toContain('color:var(--num);')
+    expect(compact(blockFor(css, '.code-string'))).toContain('color:var(--str);')
+    expect(compact(blockFor(css, '.code-comment'))).toContain('color:var(--com);')
+    expect(compactCss).toContain('--kw:#b79cff;')
+    expect(compactCss).toContain('--str:#8fd9a8;')
+    expect(compactCss).toContain('--num:#e9b27a;')
+  })
+
+  it('uses flat hairline wells for product capability panels', () => {
+    const visual = compact(blockFor(css, '.capability-visual'))
+    expect(visual).toContain('border:1pxsolidvar(--line);')
+    expect(visual).toContain('border-radius:var(--radius-sheet);')
+    expect(visual).toContain('background:var(--card);')
+    expect(compact(blockFor(css, '.capability-tags'))).not.toContain('border-radius:999px')
+    expect(compact(blockFor(css, '.json-tools span'))).toContain('border-bottom:1pxsolidvar(--line);')
+  })
+
+  it('declares motion tokens with reduced-motion and coarse-pointer fallbacks', () => {
+    const root = blockFor(css, ':root')
+    expect(customProperty(root, '--motion-fast')).toBe('80ms')
+    expect(customProperty(root, '--motion-base')).toBe('120ms')
+    expect(customProperty(root, '--motion-panel')).toBe('160ms')
+    expect(compactCss).toContain('.reveal[data-visible="true"]')
+    expect(compactCss).toContain('outline:2pxsolidvar(--focus);')
+
+    const coarsePointer = blockFor(compactCss, '@media(hover:none),(pointer:coarse),(any-pointer:coarse)')
+    expect(compact(coarsePointer)).toContain('.editor-window{animation:none!important;}')
+    expect(compact(coarsePointer)).toContain('.magnetic-button{transform:none!important;}')
+    expect(compact(coarsePointer)).toContain('.reveal{opacity:1!important;transform:none!important;transition:none!important;}')
 
     const reducedMotion = blockFor(compactCss, '@media(prefers-reduced-motion:reduce)')
-    expect(reducedMotion).toContain('html{scroll-behavior:auto;}')
-    expect(reducedMotion).toContain('.hero-light-field{display:none;}')
-    expect(reducedMotion).toContain('.editor-window,.magnetic-button,.reveal,.hero-copy>*{')
+    expect(compact(reducedMotion)).toContain('html{scroll-behavior:auto;}')
+    expect(compact(reducedMotion)).toContain('.editor-window,.magnetic-button,.reveal{')
   })
 
-  it('uses an AA-compliant cyan token for meaningful product-stage text', () => {
-    const root = blockFor(compactCss, ':root')
-    const paper = customProperty(root, '--paper')
-    const cyanText = customProperty(root, '--cyan-text')
-    const caption = blockFor(css, '.product-stage-caption strong').replace(/\s+/g, '')
+  it('maintains a restrained hierarchy from the hero down to the footer', () => {
+    const heroTitle = compact(blockFor(css, '.hero-copy h1'))
+    const sectionTitles = compact(blockFor(css, '.section h2,'))
+    const capabilityTitle = compact(blockFor(css, '.capability-copy h3'))
+    const releaseTitle = compact(blockFor(css, '.release-panel h2'))
 
-    expect(paper).toMatch(/^#[\da-f]{6}$/i)
-    expect(cyanText).toMatch(/^#[\da-f]{6}$/i)
-    expect(contrastRatio(cyanText, paper)).toBeGreaterThanOrEqual(4.5)
-    expect(caption).toContain('color:var(--cyan-text);')
+    expect(heroTitle).toContain('font-size:60px;')
+    expect(heroTitle).toContain('letter-spacing:-2.2px;')
+    expect(sectionTitles).toContain('font-size:clamp(28px,2.6vw,36px);')
+    expect(sectionTitles).toContain('letter-spacing:-0.9px;')
+    expect(capabilityTitle).toContain('font-size:23px;')
+    expect(releaseTitle).toContain('font-size:clamp(28px,3.2vw,42px);')
   })
 
-  it('moves the hero light field with transform-only pointer positioning', () => {
-    const lightField = blockFor(compactCss, '.hero-light-field')
-    expect(lightField).toContain('top:0;')
-    expect(lightField).toContain('left:0;')
-    expect(lightField).toContain(
-      'transform:translate3d(calc(var(--pointer-x,72vw)-280px),calc(var(--pointer-y,20vh)-280px),0);',
-    )
-    expect(lightField).not.toMatch(/(?:top|left):[^;]*var\(--pointer-/)
-    expect(lightField).not.toMatch(/transition:[^;]*(?:top|left)/)
-  })
-
-  it('keeps brand anchors at least 44px tall on phone layouts', () => {
+  it('keeps the mobile story readable without losing the editor window', () => {
     const phone = blockFor(compactCss, '@media(max-width:760px)')
+
     expect(phone).toContain('.brand{min-height:44px;}')
-  })
-
-  it('keeps the phone hero readable without overlapping release actions', () => {
-    const phone = blockFor(compactCss, '@media(max-width:760px)')
-
-    expect(blockFor(phone, '.heroh1')).toContain('font-size:clamp(42px,11vw,56px);')
-    expect(blockFor(phone, '.hero-actions')).toContain('padding-bottom:0;')
-    expect(blockFor(phone, '.hero.release-notice')).toContain('position:static;')
-    expect(blockFor(phone, '.hero.release-notice')).toContain('width:100%;')
-  })
-
-  it('uses a restrained editorial hierarchy after the hero', () => {
-    const sectionHeading = blockFor(compactCss, '.section-heading')
-    const sectionTitles = blockFor(compactCss, '.sectionh2,.site-footerh2')
-    const capabilityTitle = blockFor(compactCss, '.capability-copyh3')
-    const releaseTitle = blockFor(compactCss, '.release-panelh2')
-    const phone = blockFor(compactCss, '@media(max-width:760px)')
-
-    expect(sectionHeading).toContain('display:grid;')
-    expect(sectionHeading).toContain('grid-template-columns:minmax(120px,180px)minmax(0,1fr);')
-    expect(sectionTitles).toContain('max-width:900px;')
-    expect(sectionTitles).toContain('font:600clamp(52px,4.5vw,68px)/1.08var(--serif);')
-    expect(sectionTitles).toContain('letter-spacing:-0.045em;')
-    expect(sectionTitles).toContain('text-wrap:balance;')
-    expect(blockFor(compactCss, '.section-headingh2')).toContain('text-align:left;')
-    expect(capabilityTitle).toContain('font:600clamp(38px,3.8vw,54px)/1.08var(--serif);')
-    expect(capabilityTitle).toContain('text-wrap:balance;')
-    expect(releaseTitle).toContain('font-size:clamp(48px,4.8vw,68px);')
-    expect(blockFor(compactCss, '.mac-copy>p:not(.section-kicker)')).toContain('margin:0;')
-    expect(blockFor(phone, '.sectionh2,.site-footerh2')).toContain('font-size:clamp(38px,11.5vw,48px);')
-    expect(blockFor(phone, '.capability-copyh3')).toContain('font-size:clamp(34px,10vw,44px);')
-    expect(blockFor(phone, '.mac-copy>p:not(.section-kicker)')).toContain('margin:0;')
-  })
-
-  it('shows the preview result when visitors select that step on phones', () => {
-    const phone = blockFor(compactCss, '@media(max-width:760px)')
-
+    expect(blockFor(phone, '.hero-copyh1')).toContain('font-size:clamp(40px,10.5vw,52px);')
     expect(phone).toContain('.product-stage[data-demo-step="preview"].editor-main{display:none;}')
     expect(phone).toContain('.product-stage[data-demo-step="preview"].preview-pane{display:block;grid-column:2;')
-    expect(phone).toContain('.editor-main.code-line-number{width:21px;}')
-    expect(phone).not.toContain('.editor-maincodei{')
-  })
-
-  it('defines the editorial hero stage and interactive demo motion contract', () => {
-    const root = blockFor(compactCss, ':root')
-    const productStage = blockFor(compactCss, '.product-stage')
-    const phone = blockFor(compactCss, '@media(max-width:760px)')
-    const reducedMotion = blockFor(compactCss, '@media(prefers-reduced-motion:reduce)')
-
-    expect(customProperty(root, '--hero-stage-width')).toBe('min(900px,60vw)')
-    expect(customProperty(root, '--hero-stage-overlap')).toBe('-700px')
-    expect(productStage).toContain('width:var(--hero-stage-width);')
-    expect(productStage).toContain('margin:var(--hero-stage-overlap)32px0auto;')
-    expect(compactCss).toContain('@keyframeseditor-settle')
-    expect(compactCss).toContain('.demo-step-listbutton')
-    expect(blockFor(compactCss, '.preview-pane')).toContain('background:#19171f;')
-    expect(blockFor(compactCss, '.preview-pane')).toContain('color:#f6f1fb;')
-    expect(phone).toContain('.product-stage{width:100%;margin-top:-86px;')
-    const reducedHero = blockFor(
-      reducedMotion,
-      '.editor-window,.magnetic-button,.reveal,.hero-copy>*',
-    )
-    expect(reducedHero).toContain('opacity:1!important;')
-    expect(reducedHero).toContain('transform:none!important;')
-    expect(reducedHero).toContain('animation:none!important;')
+    expect(blockFor(phone, '.workflow-list')).toContain('grid-template-columns:1fr;')
+    expect(blockFor(phone, '.mac-section')).toContain('grid-template-columns:1fr;')
   })
 })

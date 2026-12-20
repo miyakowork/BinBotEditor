@@ -46,21 +46,23 @@ function renderCapabilityVisual(id: CapabilityChapter['id']) {
 export function CapabilitySections() {
   return (
     <section className="capabilities section" id="capabilities" aria-label="产品能力">
-      <header className="section-heading">
-        <p className="section-kicker">产品能力 / 01—04</p>
+      <header className="section-head">
         <h2 id="capabilities-title">从第一行，到最后一次保存。</h2>
       </header>
       <div className="capability-list">
         {capabilityChapters.map((chapter) => (
           <article className={`capability capability--${chapter.id}`} key={chapter.id}>
+            <span className="capability-index">{chapter.index}</span>
             <div className="capability-copy">
-              <span>{chapter.index}</span>
-              <p>{chapter.eyebrow}</p>
+              <p className="capability-eyebrow">{chapter.eyebrow}</p>
               <h3>{chapter.title}</h3>
-              <p>{chapter.description}</p>
+              <p className="capability-description">{chapter.description}</p>
             </div>
             <div className="capability-visual" aria-label={`${chapter.eyebrow}功能示意`}>
-              <b>{chapter.metric}</b>
+              <div className="capability-visual__meta">
+                <b>{chapter.metric}</b>
+                <span>{chapter.eyebrow}</span>
+              </div>
               {renderCapabilityVisual(chapter.id)}
             </div>
           </article>

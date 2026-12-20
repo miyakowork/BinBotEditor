@@ -10,10 +10,17 @@ export function Navigation() {
   return (
     <header className="site-header">
       <nav className="site-nav" aria-label="主导航">
+        <span className="traffic" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
         <a className="brand" href="#top" aria-label="BinBotEditor 首页">
           <img className="brand-mark" src={assetUrl('binbot-editor.svg')} alt="" />
-          <span>BinBotEditor</span>
+          <span>BinBot Editor</span>
         </a>
+        <span className="nav-sep" aria-hidden="true" />
+        <span className="nav-path">binbot-editor / 官网</span>
         <button
           className="nav-toggle"
           type="button"
@@ -31,7 +38,12 @@ export function Navigation() {
         >
           <div className="nav-links">
             {navigationItems.map((item) => (
-              <a key={item.href} href={item.href} onClick={() => setMenuOpen(false)}>
+              <a
+                key={item.href}
+                href={item.href}
+                aria-current={item.href === '#capabilities' ? 'true' : undefined}
+                onClick={() => setMenuOpen(false)}
+              >
                 {item.label}
               </a>
             ))}

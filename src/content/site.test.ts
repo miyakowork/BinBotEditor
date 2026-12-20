@@ -29,7 +29,7 @@ describe('site content contract', () => {
       '工作流',
       '为 Mac 而生',
       '版本更新',
-      '下载',
+      '常见问题',
     ])
     expect(capabilityChapters.map(({ id }) => id)).toEqual([
       'languages',

@@ -34,7 +34,7 @@ export const navigationItems = [
   { label: '工作流', href: '#workflow' },
   { label: '为 Mac 而生', href: '#mac' },
   { label: '版本更新', href: '#updates' },
-  { label: '下载', href: '#release' },
+  { label: '常见问题', href: '#faq' },
 ] as const
 
 export const supportedLanguages = [
