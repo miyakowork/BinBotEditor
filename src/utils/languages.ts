@@ -375,11 +375,11 @@ export async function loadLanguage(languageId: string): Promise<LanguageSupport 
 }
 
 /**
- * Eagerly load every language grammar up front (typically during the splash
- * screen) so that opening any file afterwards never triggers an extra import.
+ * Eagerly load every language grammar up front (typically during the startup
+ * boot screen) so that opening any file afterwards never triggers an extra import.
  *
  * @param onProgress Called after each grammar resolves, with the running count
- *   and the language name, so the splash can display real-time progress.
+ *   and the language name, so the boot screen can display real-time progress.
  */
 export async function preloadAllLanguages(
   onProgress?: (loaded: number, total: number, name: string) => void

@@ -12,4 +12,5 @@ test('the app exposes a visible fallback when the release frontend fails to star
   assert.match(html, /!root\?\.childElementCount/)
   assert.match(html, /window\.addEventListener\('error'/)
   assert.match(html, /window\.addEventListener\('unhandledrejection'/)
+  assert.match(html, /document\.getElementById\('boot'\)\?\.remove\(\)/)
 })

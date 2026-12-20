@@ -23,8 +23,12 @@ const cargoLock = readFileSync(
   new URL('../src-tauri/Cargo.lock', import.meta.url),
   'utf8',
 );
-const splashSource = readFileSync(
-  new URL('../splash.html', import.meta.url),
+const bootScreenSource = readFileSync(
+  new URL('../src/components/BootScreen.tsx', import.meta.url),
+  'utf8',
+);
+const indexHtmlSource = readFileSync(
+  new URL('../index.html', import.meta.url),
   'utf8',
 );
 const macosDevInfoPlist = readFileSync(
@@ -32,7 +36,8 @@ const macosDevInfoPlist = readFileSync(
   'utf8',
 );
 
-const APP_VERSION = '0.11.0';
+const APP_VERSION = '0.12.0';
+const APP_BUILD = '1';
 const APP_VERSION_PATTERN = APP_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test('settings navigation includes an About tab after shortcuts', () => {
@@ -57,23 +62,27 @@ test('About tab shows the approved product information and existing app icon', (
 });
 
 test('all app-owned version metadata is synchronized', () => {
+  assert.match(APP_VERSION, /^\d+\.\d+\.\d+$/, 'app version follows semantic a.b.c');
+  assert.match(APP_BUILD, /^\d+$/, 'build number is a plain integer');
   assert.equal(packageJson.version, APP_VERSION);
   assert.equal(packageLock.version, APP_VERSION);
   assert.equal(packageLock.packages[''].version, APP_VERSION);
   assert.equal(tauriConfig.version, APP_VERSION);
+  assert.equal(tauriConfig.bundle.macOS.bundleVersion, APP_BUILD);
   assert.match(cargoToml, new RegExp(`^version = "${APP_VERSION_PATTERN}"$`, 'm'));
   assert.match(
     cargoLock,
     new RegExp(`name = "binbot-editor"\\nversion = "${APP_VERSION_PATTERN}"`),
   );
-  assert.match(splashSource, new RegExp(`class="version">v${APP_VERSION}<`));
+  assert.match(bootScreenSource, new RegExp(`className="boot-version">v${APP_VERSION_PATTERN}<`));
+  assert.match(indexHtmlSource, new RegExp(`class="boot-version">v${APP_VERSION_PATTERN}<`));
   assert.match(
     macosDevInfoPlist,
     new RegExp(`<key>CFBundleShortVersionString</key>\\s*<string>${APP_VERSION}</string>`),
   );
   assert.match(
     macosDevInfoPlist,
-    new RegExp(`<key>CFBundleVersion</key>\\s*<string>${APP_VERSION}</string>`),
+    new RegExp(`<key>CFBundleVersion</key>\\s*<string>${APP_BUILD}</string>`),
   );
 });
 

@@ -44,8 +44,7 @@ export default defineConfig({
     target: 'esnext',
     rollupOptions: {
       input: {
-        main: path.resolve(__dirname, 'index.html'),
-        splash: path.resolve(__dirname, 'splash.html')
+        main: path.resolve(__dirname, 'index.html')
       }
     }
   },

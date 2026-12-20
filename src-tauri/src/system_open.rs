@@ -57,14 +57,12 @@ pub(crate) fn handle_opened_urls(app_handle: &AppHandle, urls: Vec<Url>) {
         return;
     }
 
-    // During cold start the splash owns window reveal. Once it has closed,
+    // The main window is shown immediately with its in-window boot screen;
     // restore a minimized or hidden main window for subsequent Finder opens.
-    if app_handle.get_webview_window("splash").is_none() {
-        if let Some(window) = app_handle.get_webview_window("main") {
-            window.unminimize().ok();
-            window.show().ok();
-            window.set_focus().ok();
-        }
+    if let Some(window) = app_handle.get_webview_window("main") {
+        window.unminimize().ok();
+        window.show().ok();
+        window.set_focus().ok();
     }
 
     app_handle.emit("system-open-files", ()).ok();

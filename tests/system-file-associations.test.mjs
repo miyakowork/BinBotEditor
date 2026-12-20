@@ -77,8 +77,9 @@ test('cold-start system files wait until session restoration has finished', () =
   );
 });
 
-test('warm system opens restore the main window without bypassing the cold-start splash', () => {
-  assert.match(systemOpenSource, /get_webview_window\("splash"\)\.is_none\(\)/);
+test('warm system opens restore the main window without a separate splash window', () => {
+  assert.doesNotMatch(systemOpenSource, /"splash"/);
+  assert.match(systemOpenSource, /get_webview_window\("main"\)/);
   assert.match(systemOpenSource, /window\.unminimize\(\)/);
   assert.match(systemOpenSource, /window\.show\(\)/);
   assert.match(systemOpenSource, /window\.set_focus\(\)/);

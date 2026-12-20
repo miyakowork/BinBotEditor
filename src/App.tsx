@@ -6,7 +6,8 @@ import { useEditorStore, saveSession } from './store/editorStore';
 import { useSettingsStore } from './store/settingsStore';
 import { restoreCriticalSession, restoreRemainingSession } from './utils/sessionRestore';
 import { getLanguageName, loadLanguage } from './utils/languages';
-import { setSplashStatus } from './utils/splash';
+import { setBootStatus } from './utils/boot';
+import BootScreen from './components/BootScreen';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { syncMenuShortcuts } from './utils/shortcuts';
 import { detectLanguage } from './utils/languages';
@@ -51,12 +52,6 @@ import { loadAiVaultStatus } from './ai/vaultStore';
 // React StrictMode.
 let startupStarted = false;
 
-async function waitForMinimumSplashDuration(startedAt: number, minimumMs: number): Promise<void> {
-  const remaining = minimumMs - (performance.now() - startedAt);
-  if (remaining <= 0) return;
-  await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
-}
-
 /**
  * 解析默认工作目录：优先使用已配置的值；未配置时回退到用户主目录下的
  * `binbot_editor`（自动创建），并将其持久化为默认值。始终保证默认工作目录已设置。
@@ -92,6 +87,14 @@ function App() {
   const globalSearchOpen = useEditorStore((s) => s.globalSearchOpen);
   const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [bootReady, setBootReady] = useState(false);
+  const [bootLayerGone, setBootLayerGone] = useState(false);
+
+  useEffect(() => {
+    if (!bootReady) return;
+    const timer = window.setTimeout(() => setBootLayerGone(true), 180);
+    return () => window.clearTimeout(timer);
+  }, [bootReady]);
 
   const autoSave = useSettingsStore((s) => s.settings.autoSave);
   const uiFontSize = useSettingsStore((s) => s.settings.uiFontSize);
@@ -313,22 +316,21 @@ function App() {
     // Guard against React StrictMode double-invocation in dev.
     if (startupStarted) return;
     startupStarted = true;
-    const startupStartedAt = performance.now();
     void useAiCatalogStore.getState().load();
 
     startupReady.current = (async () => {
-      setSplashStatus('正在初始化应用…');
+      setBootStatus('正在初始化应用…');
 
-      setSplashStatus('正在恢复活动文件…');
+      setBootStatus('正在恢复活动文件…');
       const criticalSession = await restoreCriticalSession();
 
       const activeLanguage = criticalSession.activeLanguage;
       if (activeLanguage) {
-        setSplashStatus(`正在加载 ${getLanguageName(activeLanguage)} 语法…`);
+        setBootStatus(`正在加载 ${getLanguageName(activeLanguage)} 语法…`);
         await loadLanguage(activeLanguage);
       }
 
-      setSplashStatus('正在打开工作目录…');
+      setBootStatus('正在打开工作目录…');
       const hidden = useSettingsStore.getState().settings.showHidden;
       const target = criticalSession.folderPath ?? await prepareDefaultFolder();
       if (target) {
@@ -349,9 +351,9 @@ function App() {
         setDefaultFolderGuideOpen(true);
       }
 
-      setSplashStatus('就绪');
-      await waitForMinimumSplashDuration(startupStartedAt, 1500);
+      setBootStatus('就绪');
       await emit('app-ready', {});
+      setBootReady(true);
 
       // Non-active files are deliberately outside the startup critical path.
       await restoreRemainingSession(criticalSession);
@@ -730,6 +732,10 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  if (!bootReady) {
+    return <BootScreen />;
+  }
+
   return (
     <div
       className="h-screen flex flex-col bg-background text-foreground overflow-hidden relative"
@@ -862,6 +868,9 @@ function App() {
           onSave={handleSaveFile}
         />
       )}
+
+      {/* 启动层：真实界面已在下方绘制，覆盖层 160ms 淡出后卸载 */}
+      {!bootLayerGone && <BootScreen leaving />}
     </div>
   );
 }

@@ -57,14 +57,11 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(
-            // Restore only persistent application windows. Splash dimensions
-            // are fixed logical pixels; restoring their saved physical pixels
-            // on a display with a different scale factor clips the layout.
-            // Keep visibility under the "app-ready" flow below to avoid the
-            // transparent shell flash from restoring visible=true too early.
+            // Restore only persistent application windows. Keep visibility under
+            // the "boot-painted" flow below so the transparent window is not
+            // shown before its first paint.
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
-                .with_denylist(&["splash"])
                 .build(),
         )
         .setup(move |app| {
@@ -75,30 +72,11 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             setup_macos_dock_icon();
 
-            // Create a lightweight splash window that appears immediately and
-            // shows a loading animation while the main webview boots up.
-            // This fills the "blank gap" before the main UI is ready, similar
-            // to the IntelliJ IDEA startup screen.
-            let splash = WebviewWindowBuilder::new(
-                app,
-                "splash",
-                WebviewUrl::App("splash.html".into()),
-            )
-            .title("BinBot Editor")
-            .inner_size(516.0, 356.0)
-            .decorations(false)
-            .resizable(false)
-            .transparent(true)
-            .center()
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .shadow(false)
-            .build()?;
-
-            // Create the main window hidden. It is only shown once the frontend
-            // has fully rendered and emits the "app-ready" event, avoiding the
-            // transparent shell flash (only traffic-light buttons visible) that
-            // occurs when a transparent window is shown before the webview paints.
+            // Create the main window hidden. It is shown as soon as the inline
+            // first-paint boot layer in index.html paints ("boot-painted"),
+            // avoiding the transparent shell flash that occurs when a
+            // transparent window is shown before the webview paints. The
+            // in-window boot screen stays visible until React finishes startup.
             let main_window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                     .title("BinBot Editor")
@@ -123,27 +101,31 @@ pub fn run() {
                     .center()
                     .build()?;
 
-            // Listen for the frontend "app-ready" signal to close the splash
-            // and reveal the main window only after React has fully rendered.
-            // Use `listen_any` so the event is caught regardless of its target.
+            // Reveal the main window once its inline boot layer has painted.
+            let win_boot = main_window.clone();
+            app.listen_any("boot-painted", move |_| {
+                win_boot.show().ok();
+                win_boot.set_focus().ok();
+                win_boot.emit("main-window-shown", ()).ok();
+            });
+
+            // Once React has finished startup, focus the window again and
+            // notify the editor that the main window is visible. Use
+            // `listen_any` so the event is caught regardless of its target.
             let win_ready = main_window.clone();
-            let splash_ready = splash.clone();
             app.listen_any("app-ready", move |_| {
-                splash_ready.close().ok();
                 win_ready.show().ok();
                 win_ready.set_focus().ok();
                 win_ready.emit("main-window-shown", ()).ok();
             });
 
-            // Safety net: make sure the window is shown even if the
-            // "app-ready" event is somehow missed (e.g. a frontend error),
-            // so the app can never get stuck fully invisible.
+            // Safety net: make sure the window is shown even if both frontend
+            // signals are somehow missed (e.g. a frontend error), so the app
+            // can never get stuck fully invisible.
             let win_fallback = main_window.clone();
-            let splash_fallback = splash.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(15000));
                 if !win_fallback.is_visible().unwrap_or(true) {
-                    splash_fallback.close().ok();
                     win_fallback.show().ok();
                     win_fallback.set_focus().ok();
                     win_fallback.emit("main-window-shown", ()).ok();

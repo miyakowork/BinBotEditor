@@ -265,10 +265,10 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
     if (view && !view.hasFocus) view.focus();
   };
 
-  // Never construct CodeMirror while Tauri's native window is hidden behind
-  // the splash screen. WKWebView versions differ in whether ResizeObserver and
-  // IntersectionObserver recover a height map first measured inside a hidden
-  // NSWindow, so post-reveal remeasurement is not a reliable repair.
+  // Never construct CodeMirror while Tauri's native main window is still
+  // hidden behind the boot screen. WKWebView versions differ in whether
+  // ResizeObserver and IntersectionObserver recover a height map first measured
+  // inside a hidden NSWindow, so post-reveal remeasurement is not a reliable repair.
   useEffect(() => {
     let disposed = false;
     let markedShown = false;

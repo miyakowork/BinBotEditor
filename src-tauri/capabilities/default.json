@@ -1,7 +1,7 @@
 {
   "identifier": "default",
   "description": "Default capabilities for BinBot Editor",
-  "windows": ["main", "splash"],
+  "windows": ["main"],
   "permissions": [
     "core:default",
     "core:window:default",

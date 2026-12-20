@@ -6,18 +6,21 @@ import test from 'node:test';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-test('splash keeps its configured logical size across display scale factors', () => {
+test('the app boots inside the main window without a separate splash window', () => {
   const source = readFileSync(resolve(repoRoot, 'src-tauri/src/lib.rs'), 'utf8');
-  const pluginStart = source.indexOf('tauri_plugin_window_state::Builder::new()');
-  const pluginEnd = source.indexOf('.build(),', pluginStart);
-  const pluginBuilder = source.slice(pluginStart, pluginEnd);
 
-  assert.ok(pluginStart >= 0, 'window-state plugin must be configured');
-  assert.match(
-    pluginBuilder,
-    /\.with_denylist\(&\["splash"\]\)/,
-    'splash must not restore physical dimensions saved under another display scale factor',
-  );
+  assert.doesNotMatch(source, /"splash"/);
+  assert.doesNotMatch(source, /splash\.html/);
+  assert.match(source, /\.visible\(false\)/);
+
+  const bootStart = source.indexOf('app.listen_any("boot-painted"');
+  const readyStart = source.indexOf('app.listen_any("app-ready"');
+  assert.ok(bootStart >= 0, 'main window must be revealed once the inline boot layer paints');
+  assert.ok(readyStart > bootStart, 'boot reveal must be registered before app-ready');
+
+  const bootReveal = source.slice(bootStart, readyStart);
+  assert.ok(bootReveal.indexOf('.show()') > 0);
+  assert.ok(bootReveal.indexOf('.show()') < bootReveal.indexOf('emit("main-window-shown"'));
 });
 
 test('main window restores a valid saved position and otherwise starts centered', () => {
@@ -52,13 +55,18 @@ test('main window restores a valid saved position and otherwise starts centered'
 test('both startup reveal paths notify the editor after the native window is visible', () => {
   const source = readFileSync(resolve(repoRoot, 'src-tauri/src/lib.rs'), 'utf8');
   const notifications = source.match(/emit\("main-window-shown", \(\)\)/g) ?? [];
+  const bootReveal = source.slice(
+    source.indexOf('app.listen_any("boot-painted"'),
+    source.indexOf('app.listen_any("app-ready"'),
+  );
   const readyReveal = source.slice(
     source.indexOf('app.listen_any("app-ready"'),
     source.indexOf('// Safety net:'),
   );
   const fallbackReveal = source.slice(source.indexOf('let win_fallback ='));
 
-  assert.equal(notifications.length, 2);
+  assert.equal(notifications.length, 3);
+  assert.ok(bootReveal.indexOf('.show()') < bootReveal.indexOf('emit("main-window-shown"'));
   assert.ok(readyReveal.indexOf('.show()') < readyReveal.indexOf('emit("main-window-shown"'));
   assert.ok(fallbackReveal.indexOf('.show()') < fallbackReveal.indexOf('emit("main-window-shown"'));
 });
