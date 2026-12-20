@@ -202,7 +202,7 @@ function GlobalSearch() {
           </FocusSafeButton>
           <span className="truncate text-muted-foreground">
             {searchScope === 'folder'
-              ? (folderPath ? folderPath.split('/').filter(Boolean).pop() : '未打开文件夹')
+              ? (folderPath ? folderPath.split(/[\\/]/).filter(Boolean).pop() : '未打开文件夹')
               : `${tabs.length} 个文件`}
           </span>
           {globalSearchQuery && !globalSearchLoading && (
@@ -216,7 +216,7 @@ function GlobalSearch() {
         <div ref={resultsRef} className="flex-1 min-h-0 overflow-y-auto">
           {Array.from(grouped.entries()).map(([filePath, items]) => {
             const collapsed = collapsedFiles.has(filePath);
-            const fileName = items[0]?.file_name || filePath.split('/').pop() || filePath;
+            const fileName = items[0]?.file_name || filePath.split(/[\\/]/).pop() || filePath;
 
             return (
               <div key={filePath}>

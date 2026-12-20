@@ -5,6 +5,7 @@ import {
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { openFile, searchFiles } from '../utils/fileOps';
+import { formatAccel } from '../utils/shortcuts';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import FocusSafeButton from './ui/FocusSafeButton';
 
@@ -75,12 +76,12 @@ function CommandPalette({ onClose, onNewFile, onOpenFile, onOpenFolder, onSave }
   }, [query, folderPath]);
 
   const commands = useMemo<PaletteRow[]>(() => [
-    { id: 'cmd-new', label: '新建文件', meta: '⌘N', icon: FilePlus, run: () => onNewFile() },
-    { id: 'cmd-open', label: '打开文件', meta: '⌘O', icon: FileText, run: () => onOpenFile() },
-    { id: 'cmd-folder', label: '打开文件夹', meta: '⇧⌘O', icon: FolderOpen, run: () => onOpenFolder() },
-    { id: 'cmd-save', label: '保存文件', meta: '⌘S', icon: Save, run: () => onSave() },
+    { id: 'cmd-new', label: '新建文件', meta: formatAccel('CmdOrCtrl+N'), icon: FilePlus, run: () => onNewFile() },
+    { id: 'cmd-open', label: '打开文件', meta: formatAccel('CmdOrCtrl+O'), icon: FileText, run: () => onOpenFile() },
+    { id: 'cmd-folder', label: '打开文件夹', meta: formatAccel('CmdOrCtrl+Shift+O'), icon: FolderOpen, run: () => onOpenFolder() },
+    { id: 'cmd-save', label: '保存文件', meta: formatAccel('CmdOrCtrl+S'), icon: Save, run: () => onSave() },
     {
-      id: 'cmd-find', label: '在文件中查找', meta: '⇧⌘F', icon: Search,
+      id: 'cmd-find', label: '在文件中查找', meta: formatAccel('CmdOrCtrl+Shift+F'), icon: Search,
       run: () => { onClose(); openGlobalSearch(); },
     },
     {
@@ -88,7 +89,7 @@ function CommandPalette({ onClose, onNewFile, onOpenFile, onOpenFolder, onSave }
       run: () => { onClose(); toggleSidebar(); },
     },
     {
-      id: 'cmd-settings', label: '打开设置', meta: '⌘,', icon: Settings,
+      id: 'cmd-settings', label: '打开设置', meta: formatAccel('CmdOrCtrl+,'), icon: Settings,
       run: () => { onClose(); openSettings(); },
     },
   ], [onClose, onNewFile, onOpenFile, onOpenFolder, onSave, openGlobalSearch, toggleSidebar, openSettings]);

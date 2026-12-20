@@ -66,6 +66,7 @@ import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutati
 import RenamePathDialog from './RenamePathDialog';
 import FocusSafeButton from './ui/FocusSafeButton';
 import { registerEditorFocusFallback } from '../utils/focusCoordinator';
+import { formatAccel } from '../utils/shortcuts';
 import { ensureAiVaultUnlocked } from '../ai/vaultStore';
 import {
   compactJson,
@@ -893,12 +894,12 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
       ? '格式化'
       : '格式化（当前语言暂不支持）';
   const menuItems: MenuItem[] = [
-    { label: formatLabel, shortcut: '⌥⇧F', disabled: !availability.format, onClick: () => void handleFormat() },
+    { label: formatLabel, shortcut: formatAccel('Alt+Shift+F'), disabled: !availability.format, onClick: () => void handleFormat() },
     { label: 'AI 生成文件名', disabled: catalogStatus !== 'ready' || isGeneratingFilename, onClick: () => void handleGenerateFilename() },
     { label: '', separator: true },
-    { label: '剪切', shortcut: '⌘X', disabled: !availability.cut, onClick: () => void handleCut() },
-    { label: '复制', shortcut: '⌘C', disabled: !availability.copy, onClick: () => void handleCopy() },
-    { label: '粘贴', shortcut: '⌘V', disabled: !availability.paste, onClick: () => void handlePaste() },
+    { label: '剪切', shortcut: formatAccel('CmdOrCtrl+X'), disabled: !availability.cut, onClick: () => void handleCut() },
+    { label: '复制', shortcut: formatAccel('CmdOrCtrl+C'), disabled: !availability.copy, onClick: () => void handleCopy() },
+    { label: '粘贴', shortcut: formatAccel('CmdOrCtrl+V'), disabled: !availability.paste, onClick: () => void handlePaste() },
   ];
   const showJsonToolbar = shouldShowJsonTools(
     activeTab?.path ?? null,

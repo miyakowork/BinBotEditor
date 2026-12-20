@@ -6,10 +6,11 @@ mod system_open;
 use std::collections::HashMap;
 use system_open::PendingOpenFiles;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::utils::TitleBarStyle;
 use tauri::{Emitter, Listener, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_window_state::StateFlags;
 
+#[cfg(target_os = "macos")]
+use tauri::utils::TitleBarStyle;
 #[cfg(target_os = "macos")]
 use system_open::handle_opened_urls;
 #[cfg(target_os = "macos")]
@@ -72,34 +73,58 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             setup_macos_dock_icon();
 
+            // On Windows/Linux, files opened through OS file associations arrive
+            // as command-line arguments. Queue them for the shared frontend drain.
+            #[cfg(not(target_os = "macos"))]
+            {
+                let cli_paths = std::env::args_os().skip(1).filter_map(|arg| {
+                    let path = std::path::PathBuf::from(arg);
+                    if path.is_file() || path.is_dir() {
+                        Some(path.to_string_lossy().into_owned())
+                    } else {
+                        None
+                    }
+                });
+                app.state::<PendingOpenFiles>().enqueue(cli_paths);
+            }
+
             // Create the main window hidden. It is shown as soon as the inline
             // first-paint boot layer in index.html paints ("boot-painted"),
             // avoiding the transparent shell flash that occurs when a
             // transparent window is shown before the webview paints. The
             // in-window boot screen stays visible until React finishes startup.
-            let main_window =
+            let main_builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                     .title("BinBot Editor")
                     .inner_size(1200.0, 800.0)
                     .min_inner_size(800.0, 600.0)
-                    .title_bar_style(TitleBarStyle::Overlay)
-                    .traffic_light_position(tauri::LogicalPosition::new(
-                        MACOS_TRAFFIC_LIGHT_X,
-                        MACOS_TOOLBAR_CENTER_Y,
-                    ))
-                    .accept_first_mouse(true)
-                    .hidden_title(true)
                     .decorations(true)
                     .resizable(true)
                     .fullscreen(false)
-                    .transparent(true)
+                    .theme(Some(tauri::Theme::Dark))
+                    // Transparent chrome is only required for the macOS overlay
+                    // title bar; Windows keeps its native frame and surfaces.
+                    .transparent(cfg!(target_os = "macos"))
                     .visible(false)
                     // This is the fallback for first launch or when a saved
                     // position belongs to a display that is no longer present.
                     // The window-state plugin overrides it during creation only
                     // when the saved bounds intersect an available display.
-                    .center()
-                    .build()?;
+                    .center();
+            #[cfg(target_os = "macos")]
+            let main_builder = main_builder
+                .title_bar_style(TitleBarStyle::Overlay)
+                .traffic_light_position(tauri::LogicalPosition::new(
+                    MACOS_TRAFFIC_LIGHT_X,
+                    MACOS_TOOLBAR_CENTER_Y,
+                ))
+                .accept_first_mouse(true)
+                .hidden_title(true);
+            // On Windows the native drop handler intercepts files and blocks the
+            // frontend's HTML5 drag-and-drop overlay, so disable it there.
+            #[cfg(target_os = "windows")]
+            let main_builder = main_builder.disable_drag_drop_handler();
+            let main_window = main_builder.build()?;
 
             // Reveal the main window once its inline boot layer has painted.
             let win_boot = main_window.clone();

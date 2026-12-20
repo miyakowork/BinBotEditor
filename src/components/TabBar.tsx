@@ -5,6 +5,7 @@ import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
 import { listDirectory, renamePath, revealInFileManager } from '../utils/fileOps';
 import { getTabDropPlacement, hasExceededTabDragThreshold } from '../utils/tabOrder';
+import { formatAccel } from '../utils/shortcuts';
 import type { TabDropPlacement } from '../utils/tabOrder';
 import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import ContextMenu, { MenuItem } from './ContextMenu';
@@ -61,7 +62,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
     const tabPath = targetTab.path;
     const savedTabIds = tabs.filter((tab) => tab.path && !tab.isDirty).map((tab) => tab.id);
     return [
-      { label: '关闭', shortcut: '⌘W', onClick: () => onCloseTabs([tabId]) },
+      { label: '关闭', shortcut: formatAccel('CmdOrCtrl+W'), onClick: () => onCloseTabs([tabId]) },
       {
         label: '关闭其他标签',
         onClick: () => onCloseTabs(tabs.filter((tab) => tab.id !== tabId).map((tab) => tab.id)),
@@ -100,8 +101,8 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
         disabled: !tabPath,
       },
       { label: '', separator: true },
-      { label: '向右拆分', shortcut: '⌥⌘2', disabled: true },
-      { label: '向下拆分', shortcut: '⌥⌘3', disabled: true },
+      { label: '向右拆分', shortcut: formatAccel('Alt+CmdOrCtrl+2'), disabled: true },
+      { label: '向下拆分', shortcut: formatAccel('Alt+CmdOrCtrl+3'), disabled: true },
       { label: '', separator: true },
       { label: '固定', disabled: true },
     ];

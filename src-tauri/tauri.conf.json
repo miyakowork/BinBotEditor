@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "BinBot Editor",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "identifier": "com.binbot.editor",
   "build": {
     "frontendDist": "../dist",
@@ -22,7 +22,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["dmg"],
+    "targets": "all",
     "fileAssociations": [
       {
         "ext": [
@@ -59,7 +59,7 @@
     ],
     "macOS": {
       "minimumSystemVersion": "10.15",
-      "bundleVersion": "1",
+      "bundleVersion": "2",
       "signingIdentity": "-"
     }
   },

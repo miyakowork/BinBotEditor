@@ -342,7 +342,7 @@ pub fn reveal_in_file_manager(path: String) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
         std::process::Command::new("explorer")
-            .args(["/select,", &path])
+            .arg(format!("/select,{}", path))
             .spawn()
             .map_err(|e| format!("无法在资源管理器中显示: {}", e))?;
     }
@@ -416,15 +416,39 @@ pub fn file_get_info(path: String) -> Result<FileInfo, String> {
 pub fn list_system_fonts() -> Result<Vec<String>, String> {
     let font_extensions = ["ttf", "otf", "ttc", "dfont"];
 
-    // macOS font directories
-    let mut font_dirs: Vec<std::path::PathBuf> = vec![
-        std::path::PathBuf::from("/System/Library/Fonts"),
-        std::path::PathBuf::from("/Library/Fonts"),
-    ];
+    let mut font_dirs: Vec<std::path::PathBuf> = Vec::new();
 
-    // User font directory
-    if let Some(home) = std::env::var_os("HOME") {
-        font_dirs.push(std::path::PathBuf::from(home).join("Library/Fonts"));
+    #[cfg(target_os = "macos")]
+    {
+        font_dirs.push(std::path::PathBuf::from("/System/Library/Fonts"));
+        font_dirs.push(std::path::PathBuf::from("/Library/Fonts"));
+        if let Some(home) = std::env::var_os("HOME") {
+            font_dirs.push(std::path::PathBuf::from(home).join("Library/Fonts"));
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let windows_dir = std::env::var_os("WINDIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Windows"));
+        font_dirs.push(windows_dir.join("Fonts"));
+        if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
+            font_dirs.push(
+                std::path::PathBuf::from(local_app_data).join("Microsoft/Windows/Fonts"),
+            );
+        }
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            let home = std::path::PathBuf::from(home);
+            font_dirs.push(home.join(".fonts"));
+            font_dirs.push(home.join(".local/share/fonts"));
+        }
+        font_dirs.push(std::path::PathBuf::from("/usr/share/fonts"));
+        font_dirs.push(std::path::PathBuf::from("/usr/local/share/fonts"));
     }
 
     let mut font_names = BTreeSet::new();

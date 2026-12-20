@@ -9,9 +9,13 @@ const welcomeSource = readFileSync(
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
 test('welcome shortcuts store combinations as individual keys', () => {
-  assert.match(welcomeSource, /keys: \['⌘', 'O'\]/);
-  assert.match(welcomeSource, /keys: \['⇧', '⌘', 'O'\]/);
-  assert.match(welcomeSource, /keys: \['⌃', '⇥'\]/);
+  assert.match(welcomeSource, /const modKey = isMac \? '⌘' : 'Ctrl';/);
+  assert.match(welcomeSource, /const shiftKey = isMac \? '⇧' : 'Shift';/);
+  assert.match(welcomeSource, /const ctrlKey = isMac \? '⌃' : 'Ctrl';/);
+  assert.match(welcomeSource, /const tabKey = isMac \? '⇥' : 'Tab';/);
+  assert.match(welcomeSource, /keys: \[modKey, 'O'\]/);
+  assert.match(welcomeSource, /keys: \[shiftKey, modKey, 'O'\]/);
+  assert.match(welcomeSource, /keys: \[ctrlKey, tabKey\]/);
   assert.doesNotMatch(welcomeSource, /keys:\s*'⇧⌘ O'/);
 });
 

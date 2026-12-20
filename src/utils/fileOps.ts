@@ -99,7 +99,7 @@ export async function fileExists(path: string): Promise<boolean> {
 export async function openFile(path: string) {
   const content = await readFile(path);
   const language = detectLanguage(path, content);
-  const name = path.split('/').pop() || 'untitled';
+  const name = path.split(/[\\/]/).pop() || 'untitled';
   return { name, path, content, language };
 }
 

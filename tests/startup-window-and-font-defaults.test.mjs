@@ -34,22 +34,22 @@ test('main window restores a valid saved position and otherwise starts centered'
   assert.match(flags, /!StateFlags::VISIBLE/);
   assert.doesNotMatch(flags, /!StateFlags::POSITION/);
 
-  const bindingIndex = source.indexOf('let main_window =');
+  const bindingIndex = source.indexOf('let main_builder =');
   const buildIndex = source.indexOf('WebviewWindowBuilder::new(app, "main"', bindingIndex);
-  const builderEndIndex = source.indexOf('.build()?;', buildIndex);
-  const mainBuilder = source.slice(buildIndex, builderEndIndex);
-  const readyIndex = source.indexOf('app.listen_any("app-ready"', buildIndex);
+  const handleIndex = source.indexOf('let main_window = main_builder.build()?;', buildIndex);
+  const mainBuilder = source.slice(buildIndex, handleIndex);
+  const readyIndex = source.indexOf('app.listen_any("boot-painted"', handleIndex);
 
-  assert.ok(bindingIndex >= 0, 'main window builder result must be bound');
-  assert.ok(buildIndex > bindingIndex, 'main window builder must produce the bound handle');
-  assert.ok(builderEndIndex > buildIndex, 'main window builder must finish building');
+  assert.ok(bindingIndex >= 0, 'main window builder must be bound before platform tweaks');
+  assert.ok(buildIndex > bindingIndex, 'main window builder must be created from WebviewWindowBuilder');
+  assert.ok(handleIndex > buildIndex, 'main window builder must build the bound handle');
   assert.match(mainBuilder, /\.center\(\)/, 'main window must default to centered placement');
   assert.doesNotMatch(
-    source.slice(builderEndIndex, readyIndex),
+    source.slice(handleIndex, readyIndex),
     /main_window\.center\(\)/,
     'restored placement must not be overwritten after the window is built',
   );
-  assert.ok(readyIndex > builderEndIndex, 'main window placement must finish before it can be shown');
+  assert.ok(readyIndex > handleIndex, 'main window placement must finish before it can be shown');
 });
 
 test('both startup reveal paths notify the editor after the native window is visible', () => {

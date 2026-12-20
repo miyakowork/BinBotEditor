@@ -13,6 +13,9 @@ const MAX_INPUT_BYTES: usize = 5 * 1024 * 1024;
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(10);
 const STDERR_CAPTURE_LIMIT: usize = 8 * 1024;
 const STDERR_MESSAGE_LIMIT: usize = 4096;
+#[cfg(target_os = "windows")]
+const JAVA_RELATIVE_PATH: &str = "formatters/ktfmt/jre/bin/java.exe";
+#[cfg(not(target_os = "windows"))]
 const JAVA_RELATIVE_PATH: &str = "formatters/ktfmt/jre/bin/java";
 const JAR_RELATIVE_PATH: &str = "formatters/ktfmt/ktfmt-0.64-with-dependencies.jar";
 

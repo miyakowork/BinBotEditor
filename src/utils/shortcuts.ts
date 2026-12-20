@@ -42,8 +42,10 @@ export const EDITOR_BUILTIN_SHORTCUTS: { label: string; accel: string }[] = [
   { label: '替换', accel: 'CmdOrCtrl+H' },
 ];
 
-export const isMac =
-  typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+const platform =
+  typeof navigator !== 'undefined' ? navigator.platform || navigator.userAgent || '' : '';
+
+export const isMac = /Mac/i.test(platform);
 
 /** 返回全部快捷键的默认绑定映射（id -> 加速键字符串）。 */
 export function defaultShortcuts(): Record<string, string> {

@@ -1,4 +1,5 @@
 import { FolderOpen, FilePlus, FileText, Save, SquareX, PanelsTopLeft } from 'lucide-react';
+import { isMac } from '../utils/shortcuts';
 import FocusSafeButton from './ui/FocusSafeButton';
 
 interface WelcomeScreenProps {
@@ -23,13 +24,17 @@ function ShortcutKeys({ keys }: { keys: readonly string[] }) {
 }
 
 function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenProps) {
+  const modKey = isMac ? '⌘' : 'Ctrl';
+  const shiftKey = isMac ? '⇧' : 'Shift';
+  const ctrlKey = isMac ? '⌃' : 'Ctrl';
+  const tabKey = isMac ? '⇥' : 'Tab';
   const actions = [
-    { keys: ['⌘', 'O'], label: '打开文件', icon: FileText, onClick: onOpenFile },
-    { keys: ['⇧', '⌘', 'O'], label: '打开文件夹', icon: FolderOpen, onClick: onOpenFolder },
-    { keys: ['⌘', 'N'], label: '新建文件', icon: FilePlus, onClick: onNewFile },
-    { keys: ['⌘', 'S'], label: '保存文件', icon: Save, onClick: undefined },
-    { keys: ['⌘', 'W'], label: '关闭标签', icon: SquareX, onClick: undefined },
-    { keys: ['⌃', '⇥'], label: '切换标签', icon: PanelsTopLeft, onClick: undefined },
+    { keys: [modKey, 'O'], label: '打开文件', icon: FileText, onClick: onOpenFile },
+    { keys: [shiftKey, modKey, 'O'], label: '打开文件夹', icon: FolderOpen, onClick: onOpenFolder },
+    { keys: [modKey, 'N'], label: '新建文件', icon: FilePlus, onClick: onNewFile },
+    { keys: [modKey, 'S'], label: '保存文件', icon: Save, onClick: undefined },
+    { keys: [modKey, 'W'], label: '关闭标签', icon: SquareX, onClick: undefined },
+    { keys: [ctrlKey, tabKey], label: '切换标签', icon: PanelsTopLeft, onClick: undefined },
   ] as const;
 
   return (
@@ -61,7 +66,7 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenPro
       </div>
 
       <div className="flex shrink-0 items-center justify-between px-6 pb-6 sm:px-12 lg:px-[150px] font-mono text-[10.5px] text-dim">
-        <span>v0.12.0</span>
+        <span>v0.13.0</span>
         <span>深色 · OLED</span>
       </div>
     </div>

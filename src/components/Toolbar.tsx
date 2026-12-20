@@ -1,6 +1,7 @@
 import { PanelLeft, Search, Settings } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { formatAccel, isMac } from '../utils/shortcuts';
 import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
 
@@ -20,11 +21,12 @@ function Toolbar({ onOpenSearch, onToggleSidebar }: ToolbarProps) {
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
   let pathText = activeTab?.name ?? '';
   if (activeTab?.path && folderPath) {
-    const base = folderPath.replace(/[\\/]$/, '');
-    const relative = activeTab.path.startsWith(`${base}/`)
-      ? activeTab.path.slice(base.length + 1)
+    const normalizedPath = activeTab.path.replace(/\\/g, '/');
+    const base = folderPath.replace(/\\/g, '/').replace(/\/$/, '');
+    const relative = normalizedPath.startsWith(`${base}/`)
+      ? normalizedPath.slice(base.length + 1)
       : activeTab.path;
-    pathText = relative.split('/').join(' / ');
+    pathText = relative.split(/[\\/]/).join(' / ');
   }
 
   return (
@@ -32,8 +34,8 @@ function Toolbar({ onOpenSearch, onToggleSidebar }: ToolbarProps) {
       data-tauri-drag-region
       className="flex items-center h-11 shrink-0 bg-card border-b border-border select-none"
     >
-      {/* macOS traffic-light spacer */}
-      <div className="shrink-0 w-[80px] h-full" />
+      {/* macOS traffic-light spacer；Windows 原生标题栏下只留常规内边距 */}
+      <div className={`shrink-0 h-full ${isMac ? 'w-[80px]' : 'w-3'}`} />
 
       {/* 品牌 + 当前路径 */}
       <div data-tauri-drag-region className="flex items-center gap-2 min-w-0">
@@ -56,7 +58,7 @@ function Toolbar({ onOpenSearch, onToggleSidebar }: ToolbarProps) {
       <div data-tauri-drag-region className="flex-1 h-full min-w-2" />
 
       {/* 命令槽 → 命令面板 ⌘K */}
-      <Tooltip content="搜索文件或命令 (⌘K)">
+      <Tooltip content={`搜索文件或命令 (${formatAccel('CmdOrCtrl+K')})`}>
         <FocusSafeButton
           aria-label="在文件中查找"
           onClick={onOpenSearch}
@@ -66,7 +68,7 @@ function Toolbar({ onOpenSearch, onToggleSidebar }: ToolbarProps) {
         >
           <Search className="w-3.5 h-3.5" />
           <span className="flex-1 text-left">搜索</span>
-          <kbd className="rounded-[3px] border border-input px-1 font-mono text-[9px] leading-4 text-muted-foreground">⌘K</kbd>
+          <kbd className="rounded-[3px] border border-input px-1 font-mono text-[9px] leading-4 text-muted-foreground">{formatAccel('CmdOrCtrl+K')}</kbd>
         </FocusSafeButton>
       </Tooltip>
 

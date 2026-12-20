@@ -403,7 +403,7 @@ export async function preloadAllLanguages(
  * Detect language from file path/extension, with optional shebang fallback.
  */
 export function detectLanguage(filePath: string, content?: string): string {
-  const fileName = filePath.split('/').pop()?.toLowerCase() || '';
+  const fileName = filePath.split(/[\\/]/).pop()?.toLowerCase() || '';
   // Special filenames without extension
   if (fileName === 'dockerfile' || fileName.startsWith('dockerfile.')) return 'dockerfile';
   if (fileName === 'makefile' || fileName === 'gnumakefile') return 'makefile';

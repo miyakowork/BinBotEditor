@@ -413,7 +413,7 @@ function FileTree({ width }: FileTreeProps) {
   };
 
   const folderName = folderPath
-    ? folderPath.split('/').filter(Boolean).pop() || folderPath
+    ? folderPath.split(/[\\/]/).filter(Boolean).pop() || folderPath
     : '文件树';
 
   return (
