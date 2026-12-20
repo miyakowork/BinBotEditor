@@ -200,15 +200,22 @@ async function smokeFormat(runtimeJava, jar) {
   try {
     await writeFile(input, SMOKE_INPUT);
     run(runtimeJava, ['-jar', jar, '--kotlinlang-style', input]);
-    return (await readFile(input, 'utf8')) === SMOKE_OUTPUT;
-  } catch {
-    return false;
+    // Windows JVM output may use CRLF; compare normalized line endings so the
+    // smoke gate verifies formatting rather than the host line separator.
+    const formatted = (await readFile(input, 'utf8')).replace(/\r\n/g, '\n');
+    if (formatted !== SMOKE_OUTPUT) {
+      throw new Error(`unexpected smoke output: ${JSON.stringify(formatted.slice(0, 120))}`);
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
   } finally {
     await rm(smokeDir, { recursive: true, force: true });
   }
 }
 
-async function cacheIsValid(resourceDir, digest, jdeps) {
+async function cacheValidationIssues(resourceDir, digest, jdeps) {
+  const issues = [];
   const paths = pathsFor(resourceDir);
   const runtimeFilesPresent =
     (await exists(paths.jar))
@@ -216,7 +223,8 @@ async function cacheIsValid(resourceDir, digest, jdeps) {
     && (await exists(paths.runtimeJava))
     && (await exists(paths.runtimeRelease));
   if (!runtimeFilesPresent) {
-    return false;
+    issues.push('runtime files are missing');
+    return issues;
   }
 
   let manifest;
@@ -224,26 +232,40 @@ async function cacheIsValid(resourceDir, digest, jdeps) {
   try {
     manifest = JSON.parse(await readFile(paths.manifest, 'utf8'));
     actualJarSha1 = await sha1(paths.jar);
-  } catch {
-    return false;
+  } catch (error) {
+    issues.push(`manifest or jar is unreadable: ${error instanceof Error ? error.message : error}`);
+    return issues;
   }
   if (actualJarSha1 !== digest) {
-    return false;
+    issues.push('jar SHA-1 mismatch');
   }
 
-  let modules;
+  let modules = null;
   try {
     modules = requiredModules(jdeps, paths.jar);
-  } catch {
-    return false;
+  } catch (error) {
+    issues.push(`jdeps failed: ${error instanceof Error ? error.message : error}`);
   }
-  const expectedManifest = manifestFor(digest, modules);
+  const expectedManifest = modules ? manifestFor(digest, modules) : null;
   const javaVersionOk = spawnSync(paths.runtimeJava, ['-version'], {
     stdio: 'ignore',
   }).status === 0;
-  const smokeFormatOk = javaVersionOk && await smokeFormat(paths.runtimeJava, paths.jar);
+  if (!javaVersionOk) {
+    issues.push('bundled java -version failed');
+  }
+  let smokeFormatOk = false;
+  if (javaVersionOk) {
+    const smoke = await smokeFormat(paths.runtimeJava, paths.jar);
+    smokeFormatOk = smoke.ok;
+    if (!smoke.ok) {
+      issues.push(`smoke format failed: ${smoke.error}`);
+    }
+  }
   const resourceTreePackagable = await resourceTreeIsPackagable(resourceDir);
-  return !cacheNeedsRebuild({
+  if (!resourceTreePackagable) {
+    issues.push('resource tree is not packagable');
+  }
+  const needsRebuild = cacheNeedsRebuild({
     manifest,
     expectedManifest,
     actualJarSha1,
@@ -253,6 +275,14 @@ async function cacheIsValid(resourceDir, digest, jdeps) {
     smokeFormatOk,
     resourceTreePackagable,
   });
+  if (needsRebuild && expectedManifest && JSON.stringify(manifest) !== JSON.stringify(expectedManifest)) {
+    issues.push(`manifest mismatch: ${JSON.stringify(manifest)} != ${JSON.stringify(expectedManifest)}`);
+  }
+  return issues;
+}
+
+async function cacheIsValid(resourceDir, digest, jdeps) {
+  return (await cacheValidationIssues(resourceDir, digest, jdeps)).length === 0;
 }
 
 async function buildCandidate(candidateDir, digest, jdeps, jlink) {
@@ -289,8 +319,9 @@ async function buildCandidate(candidateDir, digest, jdeps, jlink) {
   });
   await normalizeResourceTree(candidateDir);
 
-  if (!(await cacheIsValid(candidateDir, digest, jdeps))) {
-    fail('Generated ktfmt candidate failed runtime validation');
+  const issues = await cacheValidationIssues(candidateDir, digest, jdeps);
+  if (issues.length > 0) {
+    fail(`Generated ktfmt candidate failed runtime validation: ${issues.join('; ')}`);
   }
 }
 
