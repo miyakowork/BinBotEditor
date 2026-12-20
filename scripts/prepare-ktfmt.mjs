@@ -18,13 +18,13 @@ const JAR_NAME = `ktfmt-${KTFMT_VERSION}-with-dependencies.jar`;
 const MAVEN_BASE = `https://repo1.maven.org/maven2/com/facebook/ktfmt/${KTFMT_VERSION}`;
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(SCRIPT_PATH), '..');
-const FORMATTERS_DIR = path.join(
+const RESOURCE_DIR = path.join(
   PROJECT_ROOT,
   'src-tauri',
   'resources',
   'formatters',
+  'ktfmt',
 );
-const RESOURCE_DIR = path.join(FORMATTERS_DIR, 'ktfmt');
 const JAR_PATH = path.join(RESOURCE_DIR, JAR_NAME);
 
 function fail(message) {
@@ -67,7 +67,7 @@ async function removeLegacyRuntime() {
 }
 
 async function prepare() {
-  await mkdir(FORMATTERS_DIR, { recursive: true });
+  await mkdir(RESOURCE_DIR, { recursive: true });
 
   if (await exists(JAR_PATH)) {
     const digest = await sha1(JAR_PATH);
