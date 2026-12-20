@@ -144,7 +144,8 @@ export async function normalizeResourceTree(target) {
     return;
   }
   if (metadata.isDirectory()) {
-    await chmod(target, (metadata.mode & 0o777) | 0o300);
+    const dirBits = process.platform === 'win32' ? 0o200 : 0o300;
+    await chmod(target, (metadata.mode & 0o777) | dirBits);
     for (const entry of await readdir(target)) {
       await normalizeResourceTree(path.join(target, entry));
     }
@@ -166,7 +167,8 @@ async function resourceTreeIsPackagable(target) {
     return false;
   }
   if (metadata.isDirectory()) {
-    if ((metadata.mode & 0o300) !== 0o300) {
+    const dirBits = process.platform === 'win32' ? 0o200 : 0o300;
+    if ((metadata.mode & dirBits) !== dirBits) {
       return false;
     }
     for (const entry of await readdir(target)) {
