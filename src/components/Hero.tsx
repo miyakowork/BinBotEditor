@@ -2,7 +2,7 @@ import { ReleaseButton } from './ReleaseButton'
 
 const heroMetrics = [
   { value: '30+', label: '语言支持' },
-  { value: '14', label: '种离线格式化' },
+  { value: 'JSON', label: '结构化编辑' },
   { value: '核心编辑', label: '无需云端' },
 ] as const
 
@@ -11,13 +11,13 @@ export function Hero() {
     <div className="hero-copy">
       <p className="hero-status">
         <i className="status-dot" aria-hidden="true" />
-        v0.14.0 · macOS Apple Silicon
+        v0.15.0 · macOS Apple Silicon
       </p>
       <h1 id="hero-title" aria-label="在 Mac 上，专注编辑文件。">
         <span aria-hidden="true">在 Mac 上，</span>
         <span aria-hidden="true">专注编辑文件。</span>
       </h1>
-      <p className="hero-summary">用 BinBotEditor 打开本地文件夹，在多个标签中编辑代码和文档。跨文件搜索、离线格式化和 Markdown 实时预览都在本机完成。</p>
+      <p className="hero-summary">用 BinBotEditor 打开本地文件夹，在多个标签中编辑代码和文档。跨文件搜索、语法高亮和 Markdown 实时预览都在本机完成。</p>
       <div className="hero-actions">
         <ReleaseButton className="button button--primary" />
         <a className="text-link" href="#capabilities">探索产品能力 <span aria-hidden="true">→</span></a>

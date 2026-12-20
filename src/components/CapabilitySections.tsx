@@ -1,6 +1,5 @@
 import {
   capabilityChapters,
-  offlineFormatters,
   supportedLanguages,
   type CapabilityChapter,
 } from '../content/site'
@@ -11,12 +10,6 @@ function renderCapabilityVisual(id: CapabilityChapter['id']) {
       return (
         <div className="capability-tags" aria-label="支持的语法语言">
           {supportedLanguages.map((language) => <span key={language}>{language}</span>)}
-        </div>
-      )
-    case 'formatters':
-      return (
-        <div className="capability-tags" aria-label="支持的离线格式化">
-          {offlineFormatters.map((formatter) => <span key={formatter}>{formatter}</span>)}
         </div>
       )
     case 'markdown':
@@ -33,7 +26,7 @@ function renderCapabilityVisual(id: CapabilityChapter['id']) {
     case 'json':
       return (
         <div className="json-tools">
-          {['格式化', '深度解析', '全部折叠', '转义', '压缩复制'].map((tool) => <span key={tool}>{tool}</span>)}
+          {['深度解析', '全部折叠', '转义', '压缩复制'].map((tool) => <span key={tool}>{tool}</span>)}
         </div>
       )
     default: {

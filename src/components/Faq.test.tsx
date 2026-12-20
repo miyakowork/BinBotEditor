@@ -16,7 +16,7 @@ describe('Faq', () => {
     await user.click(question)
 
     expect(question).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('v0.14.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。')).toBeVisible()
+    expect(screen.getByText('v0.15.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。')).toBeVisible()
 
     const localFilesQuestion = screen.getByRole('button', {
       name: '代码会上传到云端吗？',
@@ -26,7 +26,7 @@ describe('Faq', () => {
 
     expect(
       screen.getByText(
-        '文件编辑、搜索和格式化都在本机完成。使用 AI 命名时，应用会将文件开头的内容发送给你选择的服务商，默认最多 1,024 个字符。自动命名默认关闭。开启后，手动保存或自动保存“未命名”文件都可能触发 AI 命名。',
+        '文件编辑与搜索都在本机完成。使用 AI 命名时，应用会将文件开头的内容发送给你选择的服务商，默认最多 1,024 个字符。自动命名默认关闭。开启后，手动保存或自动保存“未命名”文件都可能触发 AI 命名。',
       ),
     ).toBeVisible()
   })

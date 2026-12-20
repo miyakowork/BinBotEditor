@@ -75,16 +75,13 @@ describe('ProductDemo', () => {
     const user = userEvent.setup()
     render(<ProductDemo />)
     const demo = screen.getByRole('region', { name: 'BinBotEditor 编辑工作流演示' })
-    const formatStep = screen.getByRole('button', { name: '离线格式化' })
+    const previewStep = screen.getByRole('button', { name: '实时预览' })
 
-    await user.click(formatStep)
+    await user.click(previewStep)
 
-    expect(demo).toHaveAttribute('data-demo-step', 'format')
-    expect(formatStep).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('格式化文档').closest('[data-demo-active]')).toHaveAttribute(
-      'data-demo-active',
-      'true',
-    )
+    expect(demo).toHaveAttribute('data-demo-step', 'preview')
+    expect(previewStep).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('complementary', { name: 'Markdown 实时预览' })).toHaveAttribute('data-demo-active', 'true')
   })
 
   it('uses neutral spans for code syntax instead of semantic text elements', () => {
@@ -104,6 +101,6 @@ describe('ProductDemo', () => {
     const code = screen.getByLabelText('代码示例')
 
     expect(code.querySelectorAll('b, em, i, q, u')).toHaveLength(0)
-    expect(code.querySelector('.code-string')).toHaveTextContent("'offline'")
+    expect(code.querySelector('.code-string')).toHaveTextContent("'typescript'")
   })
 })

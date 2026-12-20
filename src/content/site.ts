@@ -1,5 +1,5 @@
 export interface CapabilityChapter {
-  id: 'languages' | 'formatters' | 'markdown' | 'json'
+  id: 'languages' | 'markdown' | 'json'
   index: string
   eyebrow: string
   title: string
@@ -24,9 +24,9 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.14.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.15.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.14.0/BinBotEditor-0.14.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.15.0/BinBotEditor-0.15.0-macOS-arm64.dmg',
 } as const
 
 export const navigationItems = [
@@ -44,11 +44,6 @@ export const supportedLanguages = [
   'Properties', 'Nginx', 'Dockerfile', 'Diff', 'Plain Text',
 ] as const
 
-export const offlineFormatters = [
-  'JavaScript', 'TypeScript', 'JSON', 'CSS', 'SCSS', 'HTML', 'Markdown',
-  'YAML', 'Shell', 'Dockerfile', 'Java', 'PHP', 'Python', 'Kotlin',
-] as const
-
 export const capabilityChapters: readonly CapabilityChapter[] = [
   {
     id: 'languages', index: '01', eyebrow: '打开即懂',
@@ -57,30 +52,36 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
     metric: '30+',
   },
   {
-    id: 'formatters', index: '02', eyebrow: '格式化不出本机',
-    title: '14 种格式化，全部离线。',
-    description: 'Prettier、Ruff 与 ktfmt 等格式化引擎随应用提供，常用语言无需安装外部命令，也不依赖网络；Kotlin 格式化使用系统 Java 17+。',
-    metric: '14',
-  },
-  {
-    id: 'markdown', index: '03', eyebrow: 'Markdown 工作流',
+    id: 'markdown', index: '02', eyebrow: 'Markdown 工作流',
     title: '写作与预览，不必来回切换。',
     description: '实时预览、文档大纲、GFM 和代码块高亮，让技术文档与代码处于同一工作区。',
     metric: 'MD',
   },
   {
-    id: 'json', index: '04', eyebrow: 'JSON 编辑',
+    id: 'json', index: '03', eyebrow: 'JSON 编辑',
     title: 'JSON 不只是纯文本。',
-    description: '格式化、深度解析、折叠与展开、转义与反转义、压缩复制集中完成。',
+    description: '深度解析、折叠与展开、转义与反转义、压缩复制集中完成。',
     metric: '{}',
   },
 ]
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
+    version: 'v0.15.0',
+    date: '2026-12-21',
+    latest: true,
+    summary: '移除全部离线格式化功能，只保留语法高亮、搜索、Markdown 预览与 JSON 工具，安装包大幅瘦身。',
+    highlights: [
+      '移除 Prettier、Ruff、ktfmt 等 14 种离线格式化引擎，以及编辑器内的格式化入口（右键菜单、Alt+Shift+F、JSON 工具栏格式化按钮）。',
+      '删除 68MB 的 ktfmt jar、全部前端格式化资源（约 17MB）以及未使用的 Tauri 插件与 npm 依赖。',
+      '保留 30+ 种语言语法高亮、Markdown 实时预览与大纲、JSON 其余工具、跨文件搜索、AI 命名与会话恢复；安装包体积显著缩小。',
+      '版本升级至 0.15.0 · build 4。',
+    ],
+  },
+  {
     version: 'v0.14.0',
     date: '2026-12-20',
-    latest: true,
+    latest: false,
     summary: 'Kotlin 格式化改用系统 Java 运行时，安装包不再内置 JRE，macOS 与 Windows 安装包体积明显缩小。',
     highlights: [
       '移除随安装包分发的 82MB 裁剪 JRE 与 jlink 打包流程，macOS 与 Windows 安装包只保留平台无关的 ktfmt jar。',
@@ -304,21 +305,16 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.14.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
+    answer: 'v0.15.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.14.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
+    answer: 'v0.15.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
   },
   {
     id: 'local-files',
     question: '代码会上传到云端吗？',
-    answer: '文件编辑、搜索和格式化都在本机完成。使用 AI 命名时，应用会将文件开头的内容发送给你选择的服务商，默认最多 1,024 个字符。自动命名默认关闭。开启后，手动保存或自动保存“未命名”文件都可能触发 AI 命名。',
-  },
-  {
-    id: 'formatting',
-    question: '格式化需要额外安装工具吗？',
-    answer: '不需要。支持语言的格式化能力随应用离线提供。',
+    answer: '文件编辑与搜索都在本机完成。使用 AI 命名时，应用会将文件开头的内容发送给你选择的服务商，默认最多 1,024 个字符。自动命名默认关闭。开启后，手动保存或自动保存“未命名”文件都可能触发 AI 命名。',
   },
 ] as const

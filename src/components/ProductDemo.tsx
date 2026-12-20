@@ -6,7 +6,6 @@ import { useMotionPreferences } from '../hooks/useMotionPreferences'
 const demoSteps = [
   { id: 'open', label: '打开文件' },
   { id: 'edit', label: '专注编辑' },
-  { id: 'format', label: '离线格式化' },
   { id: 'preview', label: '实时预览' },
 ] as const
 
@@ -50,20 +49,17 @@ export function ProductDemo() {
             <pre aria-label="代码示例"><code>
               <span className="code-line" data-demo-active={activeStepId === 'open'}><span className="code-line-number">01</span><span><span className="code-keyword">const</span> workspace = <span className="code-function">createEditor</span>({'{'}</span></span>
               <span className="code-line" data-demo-active={activeStepId === 'edit'}><span className="code-line-number">02</span><span>  local: <span className="code-boolean">true</span>,</span></span>
-              <span className="code-line" data-demo-active={activeStepId === 'open' || activeStepId === 'format'}><span className="code-line-number">03</span><span>  formatter: <span className="code-string">'offline'</span>,<span className="code-caret" aria-hidden="true" /></span></span>
+              <span className="code-line" data-demo-active={activeStepId === 'open'}><span className="code-line-number">03</span><span>  language: <span className="code-string">'typescript'</span>,<span className="code-caret" aria-hidden="true" /></span></span>
               <span className="code-line" data-demo-active={previewActive}><span className="code-line-number">04</span><span>  preview: <span className="code-string">'markdown'</span>,</span></span>
               <span className="code-line"><span className="code-line-number">05</span><span>  restoreSession: <span className="code-boolean">true</span>,</span></span>
               <span className="code-line"><span className="code-line-number">06</span><span>  search: {'{'} scope: <span className="code-string">'folder'</span> {'}'},</span></span>
               <span className="code-line"><span className="code-line-number">07</span><span>{'}'})</span></span>
               <span className="code-line"><span className="code-line-number">08</span><span>{' '}</span></span>
-              <span className="code-line"><span className="code-line-number">09</span><span>  <span className="code-comment">// 跨文件搜索、离线格式化、实时预览</span></span></span>
+              <span className="code-line"><span className="code-line-number">09</span><span>  <span className="code-comment">// 跨文件搜索、语法高亮、实时预览</span></span></span>
               <span className="code-line"><span className="code-line-number">10</span><span>  <span className="code-comment">// 都在本机完成，不依赖云端。</span></span></span>
               <span className="code-line"><span className="code-line-number">11</span><span><span className="code-keyword">const</span> files = <span className="code-keyword">await</span> workspace.<span className="code-function">openFolder</span>()</span></span>
               <span className="code-line"><span className="code-line-number">12</span><span><span className="code-keyword">await</span> files.<span className="code-function">restoreSession</span>()</span></span>
             </code></pre>
-            <div className="format-command-demo" data-demo-active={activeStepId === 'format'}>
-              <span>⇧ ⌥ F</span><strong>格式化文档</strong>
-            </div>
           </div>
           <aside
             className="preview-pane"
@@ -72,10 +68,10 @@ export function ProductDemo() {
           >
             <span className="preview-k">实时预览</span>
             <h3>本地优先的工作流</h3>
-            <p>无需离开工作区，即可完成编写、格式化与预览。</p>
+            <p>无需离开工作区，即可完成编写、预览与搜索。</p>
             <ul>
-              <li>30+ 语言支持</li>
-              <li>14 种离线格式化</li>
+              <li>30+ 语言高亮</li>
+              <li>跨文件搜索</li>
               <li>Markdown 实时预览</li>
             </ul>
           </aside>

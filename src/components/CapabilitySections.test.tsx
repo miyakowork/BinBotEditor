@@ -10,9 +10,9 @@ describe('product narrative sections', () => {
 
     const capabilities = screen.getByRole('region', { name: '产品能力' })
     expect(within(capabilities).getByText('30+ 种语言，打开即懂。')).toBeVisible()
-    expect(within(capabilities).getByText('14 种格式化，全部离线。')).toBeVisible()
     expect(within(capabilities).getByText('JSON 不只是纯文本。')).toBeVisible()
-    expect(within(capabilities).getAllByRole('article')).toHaveLength(4)
+    expect(within(capabilities).getAllByRole('article')).toHaveLength(3)
+    expect(capabilities).not.toHaveTextContent(/格式化|Prettier|Ruff|ktfmt/)
     expect(within(capabilities).getByText('文档大纲')).toBeVisible()
     expect(within(capabilities).getByText('深度解析')).toBeVisible()
     expect(capabilities).not.toHaveTextContent(/时间工具|cURL|HTTP 请求|编码与加密|AI 翻译/)
