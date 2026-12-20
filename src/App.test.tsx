@@ -31,6 +31,6 @@ describe('App', () => {
     expect(screen.getAllByText('settings.json')).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: '下载 macOS 正式版' })).toHaveLength(3)
     expect(screen.getByRole('heading', { name: '把最新变化，留在眼前。' })).toBeVisible()
-    expect(screen.getByText('BinBotEditor v0.13.0 已开放下载。')).toBeVisible()
+    expect(screen.getByText('BinBotEditor v0.14.0 已开放下载。')).toBeVisible()
   })
 })

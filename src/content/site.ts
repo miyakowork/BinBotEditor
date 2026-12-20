@@ -24,9 +24,9 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.13.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.14.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.13.0/BinBotEditor-0.13.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.14.0/BinBotEditor-0.14.0-macOS-arm64.dmg',
 } as const
 
 export const navigationItems = [
@@ -59,7 +59,7 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
   {
     id: 'formatters', index: '02', eyebrow: '格式化不出本机',
     title: '14 种格式化，全部离线。',
-    description: 'Prettier、Ruff 与 ktfmt 等格式化引擎随应用提供，常用语言无需安装外部命令，也不依赖网络。',
+    description: 'Prettier、Ruff 与 ktfmt 等格式化引擎随应用提供，常用语言无需安装外部命令，也不依赖网络；Kotlin 格式化使用系统 Java 17+。',
     metric: '14',
   },
   {
@@ -78,9 +78,20 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.13.0',
+    version: 'v0.14.0',
     date: '2026-12-20',
     latest: true,
+    summary: 'Kotlin 格式化改用系统 Java 运行时，安装包不再内置 JRE，macOS 与 Windows 安装包体积明显缩小。',
+    highlights: [
+      '移除随安装包分发的 82MB 裁剪 JRE 与 jlink 打包流程，macOS 与 Windows 安装包只保留平台无关的 ktfmt jar。',
+      'Kotlin 格式化使用系统 Java 17+（优先 JAVA_HOME，其次 PATH）；未安装 Java 时其它 13 种格式化仍可离线使用，并会提示安装 Java 运行时。',
+      'Windows 构建流程不再需要安装 JDK，下载包体积同步减小；版本升级至 0.14.0 · build 3。',
+    ],
+  },
+  {
+    version: 'v0.13.0',
+    date: '2026-12-20',
+    latest: false,
     summary: '新增 Windows 平台适配：窗口、快捷键、路径、字体、Kotlin 格式化与打包配置均支持 Windows。',
     highlights: [
       'macOS 专属窗口样式改为条件编译；Windows 使用原生深色标题栏并关闭原生拖拽拦截，保留前端 HTML5 文件拖拽打开。',
@@ -293,12 +304,12 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.13.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
+    answer: 'v0.14.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.13.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
+    answer: 'v0.14.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
   },
   {
     id: 'local-files',
