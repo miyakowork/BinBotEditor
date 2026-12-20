@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import appIcon from '../../icon-source.svg';
+const appIcon = new URL('../../icon-source.svg', import.meta.url).href;
 import { getBootState, subscribeBootState } from '../utils/boot';
 
 interface BootScreenProps {
@@ -83,7 +83,7 @@ function BootScreen({ leaving = false }: BootScreenProps) {
       <div className="boot-progress" role="progressbar" aria-label="启动进度">
         <i style={{ transform: `scaleX(${progress})` }} />
       </div>
-      <div className="boot-version">v0.14.0</div>
+      <div className="boot-version">v0.15.0</div>
     </div>
   );
 }

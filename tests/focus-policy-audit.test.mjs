@@ -138,7 +138,6 @@ test('direct EditorView focusing stays on named approved focus-policy paths', ()
     scope('handleCopy', 'const handleCopy =', '\n  };', 'transform-cursor-restoration'),
     scope('handleCut', 'const handleCut =', '\n  };', 'transform-cursor-restoration'),
     scope('handlePaste', 'const handlePaste =', '\n  };', 'transform-cursor-restoration'),
-    scope('handleFormat', 'const handleFormat =', '\n  };', 'transform-cursor-restoration'),
   ];
   const offenders = editorFocusOffenders(source, approvedScopes, file);
 

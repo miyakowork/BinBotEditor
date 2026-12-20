@@ -44,18 +44,12 @@ import { markdownInput } from '../editor/markdownInput';
 import ContextMenu, { type MenuItem } from './ContextMenu';
 import JsonToolbar, { type JsonToolStatus } from './JsonToolbar';
 import MarkdownToolbar from './MarkdownToolbar';
-import FormatterStatus, { type FormatFeedback } from './FormatterStatus';
 import {
   cursorTargetForContextMenu,
   getContextMenuAvailability,
-  isFormatResultCurrent,
   aiFilenameErrorMessage,
-  formatErrorMessage,
   replacementForSelection,
-  type FormatRequestSnapshot,
 } from '../editor/contextMenuActions';
-import { formatSource } from '../formatters/service';
-import { isFormatLanguage } from '../formatters/languages';
 import {
   generateFilenameSuggestion,
   isManualFilenameRequestCurrent,
@@ -234,7 +228,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const mountedTabId = useRef<string | null>(null);
 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
-  const [isFormatting, setIsFormatting] = useState(false);
   const [isGeneratingFilename, setIsGeneratingFilename] = useState(false);
   const [pendingFilenameRename, setPendingFilenameRename] = useState<{
     tabId: string;
@@ -251,12 +244,8 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
     actionLabel?: string;
   } | null>(null);
   const [jsonToolStatus, setJsonToolStatus] = useState<JsonToolStatus>(null);
-  const [formatStatus, setFormatStatus] = useState<FormatFeedback>(null);
-  const formatRequestId = useRef(0);
   const filenameRequestId = useRef(0);
   const jsonStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const formatStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const formatActionRef = useRef<(wholeDocument?: boolean) => void>(() => undefined);
   const [mainWindowShown, setMainWindowShown] = useState(false);
 
   const handleEditorPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -339,15 +328,11 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
       return;
     }
 
-    formatRequestId.current += 1;
     filenameRequestId.current += 1;
-    setIsFormatting(false);
     setIsGeneratingFilename(false);
     setPendingFilenameRename(null);
     setContextMenu(null);
     setJsonToolStatus(null);
-    setFormatStatus(null);
-    if (formatStatusTimer.current) clearTimeout(formatStatusTimer.current);
 
     if (!hostRef.current || !activeTab) {
       // No active tab: destroy any existing view.
@@ -525,9 +510,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   // Cleanup on unmount.
   useEffect(() => {
     return () => {
-      formatRequestId.current += 1;
       if (jsonStatusTimer.current) clearTimeout(jsonStatusTimer.current);
-      if (formatStatusTimer.current) clearTimeout(formatStatusTimer.current);
       if (viewRef.current) {
         viewRef.current.destroy();
         viewRef.current = null;
@@ -540,12 +523,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
     if (jsonStatusTimer.current) clearTimeout(jsonStatusTimer.current);
     setJsonToolStatus(status);
     jsonStatusTimer.current = setTimeout(() => setJsonToolStatus(null), 2400);
-  };
-
-  const showFormatStatus = (status: Exclude<FormatFeedback, null>) => {
-    if (formatStatusTimer.current) clearTimeout(formatStatusTimer.current);
-    setFormatStatus(status);
-    formatStatusTimer.current = setTimeout(() => setFormatStatus(null), 2400);
   };
 
   const replaceWholeDocument = (transform: (source: string) => string, successMessage: string) => {
@@ -660,85 +637,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
       if (viewRef.current === view) view.focus();
     }
   };
-
-  const handleFormat = async (wholeDocument = false) => {
-    const view = viewRef.current;
-    const tabId = mountedTabId.current;
-    const tab = useEditorStore.getState().tabs.find((item) => item.id === tabId);
-    if (!view || !tabId || !tab || isFormatting) return;
-
-    const document = view.state.doc.toString();
-    const selection = view.state.selection.main;
-    const requestId = ++formatRequestId.current;
-    const start: FormatRequestSnapshot = { requestId, tabId, document };
-    setIsFormatting(true);
-    if (formatStatusTimer.current) clearTimeout(formatStatusTimer.current);
-    setFormatStatus({ tone: 'progress', message: '正在格式化…' });
-
-    try {
-      const result = await formatSource({
-        language: tab.language,
-        text: document,
-        filePath: tab.path ?? undefined,
-        tabWidth: tabSize,
-        range: wholeDocument
-          ? undefined
-          : selection.from === selection.to
-            ? undefined
-            : { from: selection.from, to: selection.to },
-      });
-      const currentView = viewRef.current;
-      const current: FormatRequestSnapshot = {
-        requestId: formatRequestId.current,
-        tabId: mountedTabId.current ?? '',
-        document: currentView?.state.doc.toString() ?? '',
-      };
-      if (!currentView || currentView !== view || !isFormatResultCurrent(start, current)) return;
-      if (result.edits.length > 0) {
-        view.dispatch({
-          changes: result.edits,
-          annotations: Transaction.userEvent.of('input.format'),
-        });
-      }
-      showFormatStatus({
-        tone: result.edits.length > 0 ? 'success' : 'info',
-        message: result.edits.length > 0 ? '格式化完成' : '内容已是规范格式',
-      });
-    } catch (error) {
-      console.error('Failed to format editor content:', error);
-      if (
-        formatRequestId.current === requestId
-        && mountedTabId.current === tabId
-        && viewRef.current === view
-      ) {
-        showFormatStatus({ tone: 'error', message: formatErrorMessage(error) });
-      }
-    } finally {
-      if (formatRequestId.current === requestId) setIsFormatting(false);
-      // focus-policy: transform-cursor-restoration returns after the explicit format action.
-      if (viewRef.current === view) view.focus();
-    }
-  };
-
-  formatActionRef.current = handleFormat;
-
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (
-        event.code === 'KeyF'
-        && event.altKey
-        && event.shiftKey
-        && !event.metaKey
-        && !event.ctrlKey
-      ) {
-        if (!viewRef.current?.hasFocus) return;
-        event.preventDefault();
-        formatActionRef.current(false);
-      }
-    };
-    window.addEventListener('keydown', handler, true);
-    return () => window.removeEventListener('keydown', handler, true);
-  }, []);
 
   const handleGenerateFilename = async () => {
     const view = viewRef.current;
@@ -882,19 +780,8 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   };
 
   const selection = viewRef.current?.state.selection.main ?? { from: 0, to: 0 };
-  const availability = getContextMenuAvailability(
-    activeTab?.language,
-    selection,
-    isFormatting,
-  );
-  const formatSupported = Boolean(activeTab?.language && isFormatLanguage(activeTab.language));
-  const formatLabel = isFormatting
-    ? '正在格式化…'
-    : formatSupported
-      ? '格式化'
-      : '格式化（当前语言暂不支持）';
+  const availability = getContextMenuAvailability(selection);
   const menuItems: MenuItem[] = [
-    { label: formatLabel, shortcut: formatAccel('Alt+Shift+F'), disabled: !availability.format, onClick: () => void handleFormat() },
     { label: 'AI 生成文件名', disabled: catalogStatus !== 'ready' || isGeneratingFilename, onClick: () => void handleGenerateFilename() },
     { label: '', separator: true },
     { label: '剪切', shortcut: formatAccel('CmdOrCtrl+X'), disabled: !availability.cut, onClick: () => void handleCut() },
@@ -956,8 +843,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
       {showJsonToolbar && (
         <JsonToolbar
           status={jsonToolStatus}
-          formatting={isFormatting}
-          onFormat={() => void handleFormat(true)}
           onDeepParse={() => replaceWholeDocument(deepParseJson, '深度解析完成')}
           onFoldAll={() => {
             const view = viewRef.current;
@@ -981,7 +866,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
           content={activeTab?.content ?? ''}
         />
       )}
-      <FormatterStatus status={formatStatus} />
       <div
         ref={hostRef}
         onPointerDownCapture={handleEditorPointerDownCapture}

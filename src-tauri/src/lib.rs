@@ -1,6 +1,5 @@
 mod ai;
 mod commands;
-mod format_kotlin;
 mod system_open;
 
 use std::collections::HashMap;
@@ -55,8 +54,6 @@ pub fn run() {
     tauri::Builder::default()
         .manage(PendingOpenFiles::default())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_fs::init())
         .plugin(
             // Restore only persistent application windows. Keep visibility under
             // the "boot-painted" flow below so the transparent window is not
@@ -173,7 +170,6 @@ pub fn run() {
             commands::ensure_default_folder,
             commands::list_system_fonts,
             commands::search_files,
-            format_kotlin::format_kotlin,
             ai::secrets::ai_secret_set,
             ai::secrets::ai_secret_validate_and_set,
             ai::secrets::ai_secret_delete,

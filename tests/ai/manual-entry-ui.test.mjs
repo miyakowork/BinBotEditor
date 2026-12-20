@@ -10,9 +10,9 @@ const storeSource = readFileSync(new URL('../../src/store/editorStore.ts', impor
 const clientSource = readFileSync(new URL('../../src/ai/client.ts', import.meta.url), 'utf8');
 const providersSource = readFileSync(new URL('../../src/ai/providers.ts', import.meta.url), 'utf8');
 
-test('editor menu exposes AI filename generation near Format and disables it while loading', () => {
-  assert.match(editorSource, /label: formatLabel[\s\S]*?label: 'AI 生成文件名'/);
+test('editor menu exposes AI filename generation and disables it while loading', () => {
   assert.match(editorSource, /label: 'AI 生成文件名'[\s\S]*?disabled: catalogStatus !== 'ready' \|\| isGeneratingFilename/);
+  assert.doesNotMatch(editorSource, /formatLabel/);
 });
 
 test('manual generation requires a ready catalog and forwards the reconciled provider/model', () => {

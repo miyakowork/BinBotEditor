@@ -66,7 +66,7 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenPro
       </div>
 
       <div className="flex shrink-0 items-center justify-between px-6 pb-6 sm:px-12 lg:px-[150px] font-mono text-[10.5px] text-dim">
-        <span>v0.14.0</span>
+        <span>v0.15.0</span>
         <span>深色 · OLED</span>
       </div>
     </div>

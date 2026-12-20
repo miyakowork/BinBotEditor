@@ -1,14 +1,6 @@
-import { isFormatLanguage } from '../formatters/languages.ts';
-
 export interface SelectionRange {
   from: number;
   to: number;
-}
-
-export interface FormatRequestSnapshot {
-  requestId: number;
-  tabId: string;
-  document: string;
 }
 
 export interface AiFilenameRequestSnapshot {
@@ -17,14 +9,9 @@ export interface AiFilenameRequestSnapshot {
   path: string | null;
 }
 
-export function getContextMenuAvailability(
-  language: string | undefined,
-  selection: SelectionRange,
-  isFormatting: boolean,
-) {
+export function getContextMenuAvailability(selection: SelectionRange) {
   const hasSelection = selection.from !== selection.to;
   return {
-    format: Boolean(language && isFormatLanguage(language)) && !isFormatting,
     cut: hasSelection,
     copy: hasSelection,
     paste: hasSelection,
@@ -47,15 +34,6 @@ export function replacementForSelection(selection: SelectionRange, insert: strin
     changes: { from: selection.from, to: selection.to, insert },
     selection: { anchor: selection.from + insert.length },
   };
-}
-
-export function isFormatResultCurrent(
-  start: FormatRequestSnapshot,
-  current: FormatRequestSnapshot,
-): boolean {
-  return start.requestId === current.requestId
-    && start.tabId === current.tabId
-    && start.document === current.document;
 }
 
 export function isAiFilenameResultCurrent(
@@ -91,24 +69,4 @@ export function aiFilenameErrorMessage(error: unknown): string {
     return '暂时无法连接 AI 服务，请稍后重试';
   }
   return '文件名生成失败，请稍后重试';
-}
-
-export function formatErrorMessage(error: unknown): string {
-  const code = error && typeof error === 'object' && 'code' in error
-    ? String((error as { code?: unknown }).code)
-    : '';
-  const message = error instanceof Error
-    ? error.message
-    : typeof error === 'string'
-      ? error
-      : '';
-
-  if (/java/i.test(message) && /(not found|unable to locate|JAVA_HOME|install java)/i.test(message)) {
-    return '未找到 Java 运行时，请安装 Java 17+ 并配置 JAVA_HOME';
-  }
-  if (code === 'unsupported') return '当前语言暂不支持格式化';
-  if (code === 'timeout') return '格式化超时，请重试';
-  if (code === 'parse') return '内容存在语法错误，无法格式化';
-  if (code === 'engine') return '格式化引擎暂时不可用，请重试';
-  return '格式化失败，请检查内容';
 }

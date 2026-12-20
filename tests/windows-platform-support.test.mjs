@@ -39,20 +39,12 @@ test('macOS-only window styling is conditionally compiled for Windows', () => {
   );
 });
 
-test('Windows formatter and system fonts resolve platform-specific resources', () => {
-  const formatter = read('src-tauri/src/format_kotlin.rs');
+test('Windows system fonts and file manager resolve platform-specific resources', () => {
   const commands = read('src-tauri/src/commands.rs');
-  const prepare = read('scripts/prepare-ktfmt.mjs');
 
-  assert.match(formatter, /fn resolve_java_executable\(\)/);
-  assert.match(formatter, /std::env::var_os\("JAVA_HOME"\)/);
-  assert.match(formatter, /PathBuf::from\("java"\)/);
-  assert.doesNotMatch(formatter, /jre\/bin\/java/);
   assert.match(commands, /#\[cfg\(target_os = "windows"\)\][\s\S]*?WINDIR[\s\S]*?Fonts/);
   assert.match(commands, /LOCALAPPDATA[\s\S]*?Microsoft\/Windows\/Fonts/);
   assert.match(commands, /format!\("\/select,\{\}", path\)/);
-  assert.doesNotMatch(prepare, /jlink|jdeps/);
-  assert.match(prepare, /removeLegacyRuntime/);
 });
 
 test('shortcut labels and toolbar chrome adapt to non-macOS platforms', () => {

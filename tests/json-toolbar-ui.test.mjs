@@ -20,12 +20,11 @@ test('editor shows the JSON toolbar for strict files or pathless tabs detected a
   assert.match(editorSource, /<JsonToolbar/);
 });
 
-test('JSON toolbar exposes all requested whole-document actions', () => {
-  assert.match(toolbarSource, /formatting \? '正在格式化…' : '格式化'/);
+test('JSON toolbar exposes the remaining whole-document actions without formatting', () => {
   for (const label of ['深度解析', '折叠全部', '展开全部', '转义 JSON', '去除转义', '压缩并复制']) {
     assert.match(toolbarSource, new RegExp(`>${label}<`));
   }
-  assert.match(toolbarSource, /data-json-action="format"[^]*?>深度解析</);
+  assert.doesNotMatch(toolbarSource, /格式化|onFormat|formatting/);
   assert.match(toolbarSource, /role="status"/);
 });
 
@@ -39,8 +38,8 @@ test('JSON toolbar keeps hover feedback while moving directly between action but
 
 test('JSON toolbar actions run on primary pointer down without losing keyboard activation', () => {
   assert.match(toolbarSource, /import FocusSafeButton from '\.\/ui\/FocusSafeButton';/);
-  assert.equal((toolbarSource.match(/<FocusSafeButton\b/g) ?? []).length, 7);
-  assert.doesNotMatch(toolbarSource, /<button[^>]*onClick=\{on(?:Format|DeepParse|FoldAll|UnfoldAll|Escape|Unescape|CompactCopy)\}/);
+  assert.equal((toolbarSource.match(/<FocusSafeButton\b/g) ?? []).length, 6);
+  assert.doesNotMatch(toolbarSource, /<button[^>]*onClick=\{on(?:DeepParse|FoldAll|UnfoldAll|Escape|Unescape|CompactCopy)\}/);
 });
 
 test('editor applies JSON transformations as whole-document transactions', () => {
@@ -49,13 +48,4 @@ test('editor applies JSON transformations as whole-document transactions', () =>
   assert.match(editorSource, /navigator\.clipboard\.writeText\(compactJson/);
   assert.match(editorSource, /foldAll\(view\)/);
   assert.match(editorSource, /unfoldAll\(view\)/);
-});
-
-test('JSON toolbar formatting reuses the formatter but always targets the whole file', () => {
-  assert.match(toolbarSource, /onFormat: \(\) => void/);
-  assert.match(toolbarSource, /formatting: boolean/);
-  assert.match(editorSource, /onFormat=\{\(\) => void handleFormat\(true\)\}/);
-  assert.match(editorSource, /formatting=\{isFormatting\}/);
-  assert.match(editorSource, /wholeDocument\s*\?\s*undefined\s*:\s*selection\.from === selection\.to/);
-  assert.match(editorSource, /tabWidth:\s*tabSize/);
 });
