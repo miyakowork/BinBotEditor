@@ -16,7 +16,7 @@ describe('Faq', () => {
     await user.click(question)
 
     expect(question).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('v0.12.0 适用于搭载 Apple Silicon 的 Mac。')).toBeVisible()
+    expect(screen.getByText('v0.13.0 适用于搭载 Apple Silicon 的 Mac。')).toBeVisible()
 
     const localFilesQuestion = screen.getByRole('button', {
       name: '代码会上传到云端吗？',

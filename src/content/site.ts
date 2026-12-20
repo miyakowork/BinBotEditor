@@ -24,9 +24,9 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.12.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.13.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.12.0/BinBotEditor-0.12.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.13.0/BinBotEditor-0.13.0-macOS-arm64.dmg',
 } as const
 
 export const navigationItems = [
@@ -78,9 +78,21 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.12.0',
+    version: 'v0.13.0',
     date: '2026-12-20',
     latest: true,
+    summary: '新增 Windows 平台适配：窗口、快捷键、路径、字体、Kotlin 格式化与打包配置均支持 Windows。',
+    highlights: [
+      'macOS 专属窗口样式改为条件编译；Windows 使用原生深色标题栏并关闭原生拖拽拦截，保留前端 HTML5 文件拖拽打开。',
+      'Windows 下快捷键统一显示 Ctrl / Shift / Alt，顶栏去掉 macOS 红绿灯占位；文件路径解析兼容反斜杠，文件关联启动参数进入待打开队列。',
+      '系统字体扫描支持 Windows 字体目录；Kotlin 格式化在 Windows 使用 java.exe，打包脚本按宿主平台重新生成 JRE。',
+      '打包目标改为 all：macOS 输出 DMG，Windows 输出 NSIS 安装包（本次安装包仍为 macOS Apple Silicon，0.13.0 · build 2）。',
+    ],
+  },
+  {
+    version: 'v0.12.0',
+    date: '2026-12-20',
+    latest: false,
     summary: '启动流程重做：移除独立启动小窗，主窗口一启动就在窗口内显示简洁加载动画，就绪后直接进入编辑器。',
     highlights: [
       '不再创建独立的 516×356 启动小窗口；应用启动即打开 1200×800 主窗口，启动过程在窗口内完成。',
@@ -281,12 +293,12 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.12.0 适用于搭载 Apple Silicon 的 Mac。',
+    answer: 'v0.13.0 适用于搭载 Apple Silicon 的 Mac。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.12.0 已开放下载，当前提供 macOS Apple Silicon 正式版。',
+    answer: 'v0.13.0 已开放下载，当前提供 macOS Apple Silicon 正式版。',
   },
   {
     id: 'local-files',
