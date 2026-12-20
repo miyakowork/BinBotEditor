@@ -36,8 +36,8 @@ const macosDevInfoPlist = readFileSync(
   'utf8',
 );
 
-const APP_VERSION = '0.13.0';
-const APP_BUILD = '2';
+const APP_VERSION = '0.14.0';
+const APP_BUILD = '3';
 const APP_VERSION_PATTERN = APP_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test('settings navigation includes an About tab after shortcuts', () => {

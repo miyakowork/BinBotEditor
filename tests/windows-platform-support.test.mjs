@@ -44,15 +44,15 @@ test('Windows formatter and system fonts resolve platform-specific resources', (
   const commands = read('src-tauri/src/commands.rs');
   const prepare = read('scripts/prepare-ktfmt.mjs');
 
-  assert.match(
-    formatter,
-    /#\[cfg\(target_os = "windows"\)\]\s*const JAVA_RELATIVE_PATH: &str = "formatters\/ktfmt\/jre\/bin\/java\.exe";/,
-  );
-  assert.match(formatter, /#\[cfg\(not\(target_os = "windows"\)\)\]\s*const JAVA_RELATIVE_PATH: &str = "formatters\/ktfmt\/jre\/bin\/java";/);
+  assert.match(formatter, /fn resolve_java_executable\(\)/);
+  assert.match(formatter, /std::env::var_os\("JAVA_HOME"\)/);
+  assert.match(formatter, /PathBuf::from\("java"\)/);
+  assert.doesNotMatch(formatter, /jre\/bin\/java/);
   assert.match(commands, /#\[cfg\(target_os = "windows"\)\][\s\S]*?WINDIR[\s\S]*?Fonts/);
   assert.match(commands, /LOCALAPPDATA[\s\S]*?Microsoft\/Windows\/Fonts/);
   assert.match(commands, /format!\("\/select,\{\}", path\)/);
-  assert.match(prepare, /process\.platform === 'win32'/);
+  assert.doesNotMatch(prepare, /jlink|jdeps/);
+  assert.match(prepare, /removeLegacyRuntime/);
 });
 
 test('shortcut labels and toolbar chrome adapt to non-macOS platforms', () => {

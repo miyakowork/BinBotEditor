@@ -97,7 +97,15 @@ export function formatErrorMessage(error: unknown): string {
   const code = error && typeof error === 'object' && 'code' in error
     ? String((error as { code?: unknown }).code)
     : '';
+  const message = error instanceof Error
+    ? error.message
+    : typeof error === 'string'
+      ? error
+      : '';
 
+  if (/java/i.test(message) && /(not found|unable to locate|JAVA_HOME|install java)/i.test(message)) {
+    return '未找到 Java 运行时，请安装 Java 17+ 并配置 JAVA_HOME';
+  }
   if (code === 'unsupported') return '当前语言暂不支持格式化';
   if (code === 'timeout') return '格式化超时，请重试';
   if (code === 'parse') return '内容存在语法错误，无法格式化';

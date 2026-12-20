@@ -13,10 +13,6 @@ const MAX_INPUT_BYTES: usize = 5 * 1024 * 1024;
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(10);
 const STDERR_CAPTURE_LIMIT: usize = 8 * 1024;
 const STDERR_MESSAGE_LIMIT: usize = 4096;
-#[cfg(target_os = "windows")]
-const JAVA_RELATIVE_PATH: &str = "formatters/ktfmt/jre/bin/java.exe";
-#[cfg(not(target_os = "windows"))]
-const JAVA_RELATIVE_PATH: &str = "formatters/ktfmt/jre/bin/java";
 const JAR_RELATIVE_PATH: &str = "formatters/ktfmt/ktfmt-0.64-with-dependencies.jar";
 
 fn validate_input(text: &str) -> Result<(), String> {
@@ -48,8 +44,24 @@ fn confined_path(root: &Path, relative: &Path) -> Result<PathBuf, String> {
     Ok(canonical_candidate)
 }
 
+fn resolve_java_executable() -> PathBuf {
+    if let Some(java_home) = std::env::var_os("JAVA_HOME") {
+        let candidate = Path::new(&java_home)
+            .join("bin")
+            .join(if cfg!(target_os = "windows") {
+                "java.exe"
+            } else {
+                "java"
+            });
+        if candidate.is_file() {
+            return candidate;
+        }
+    }
+    PathBuf::from("java")
+}
+
 fn resolve_resource_paths(root: &Path) -> Result<(PathBuf, PathBuf), String> {
-    let java = confined_path(root, Path::new(JAVA_RELATIVE_PATH))?;
+    let java = resolve_java_executable();
     let jar = confined_path(root, Path::new(JAR_RELATIVE_PATH))?;
     Ok((java, jar))
 }
@@ -147,7 +159,11 @@ fn run_formatter(java: &Path, jar: &Path, text: &str) -> Result<String, String> 
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|error| format!("Failed to start bundled Kotlin formatter: {error}"))?;
+            .map_err(|error| {
+                format!(
+                    "Java runtime not found (install Java 17+ and set JAVA_HOME or add java to PATH): {error}"
+                )
+            })?;
 
         let (status, stderr) = wait_with_bounded_stderr(&mut child, FORMAT_TIMEOUT)?;
         if !status.success() {
@@ -241,16 +257,15 @@ mod tests {
     #[test]
     fn resource_paths_remain_below_the_resource_root() {
         let root = tempfile::tempdir().unwrap();
-        let java = root.path().join(JAVA_RELATIVE_PATH);
         let jar = root.path().join(JAR_RELATIVE_PATH);
-        fs::create_dir_all(java.parent().unwrap()).unwrap();
-        fs::write(&java, b"java").unwrap();
+        fs::create_dir_all(jar.parent().unwrap()).unwrap();
         fs::write(&jar, b"jar").unwrap();
 
         let (resolved_java, resolved_jar) = resolve_resource_paths(root.path()).unwrap();
         let resolved_root = root.path().canonicalize().unwrap();
-        assert!(resolved_java.starts_with(&resolved_root));
         assert!(resolved_jar.starts_with(&resolved_root));
+        assert!(resolved_java.ends_with(if cfg!(target_os = "windows") { "java.exe" } else { "java" })
+            || resolved_java == Path::new("java"));
         assert!(confined_path(root.path(), Path::new("../outside")).is_err());
     }
 
@@ -261,11 +276,11 @@ mod tests {
 
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::NamedTempFile::new().unwrap();
-        let java = root.path().join(JAVA_RELATIVE_PATH);
-        fs::create_dir_all(java.parent().unwrap()).unwrap();
-        symlink(outside.path(), &java).unwrap();
+        let jar = root.path().join(JAR_RELATIVE_PATH);
+        fs::create_dir_all(jar.parent().unwrap()).unwrap();
+        symlink(outside.path(), &jar).unwrap();
 
-        assert!(confined_path(root.path(), Path::new(JAVA_RELATIVE_PATH)).is_err());
+        assert!(confined_path(root.path(), Path::new(JAR_RELATIVE_PATH)).is_err());
     }
 
     #[test]
@@ -285,6 +300,18 @@ mod tests {
     fn bundled_ktfmt_formats_kotlinlang_style() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources");
         let (java, jar) = resolve_resource_paths(&root).unwrap();
+        let Ok(status) = Command::new(&java)
+            .arg("-version")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+        else {
+            return;
+        };
+        if !status.success() {
+            return;
+        }
 
         assert_eq!(
             run_formatter(&java, &jar, "class A{val x=1}").unwrap(),
@@ -302,10 +329,8 @@ mod tests {
         );
 
         let package_resource_root = tempfile::tempdir().unwrap();
-        let java = package_resource_root.path().join(JAVA_RELATIVE_PATH);
         let jar = package_resource_root.path().join(JAR_RELATIVE_PATH);
-        fs::create_dir_all(java.parent().unwrap()).unwrap();
-        fs::write(&java, b"java").unwrap();
+        fs::create_dir_all(jar.parent().unwrap()).unwrap();
         fs::write(&jar, b"jar").unwrap();
         assert!(resolve_resource_paths(package_resource_root.path()).is_ok());
     }

@@ -15,6 +15,10 @@ test('formatter failures map to safe user-visible messages', () => {
   assert.equal(formatErrorMessage({ code: 'timeout' }), '格式化超时，请重试');
   assert.equal(formatErrorMessage({ code: 'parse' }), '内容存在语法错误，无法格式化');
   assert.equal(formatErrorMessage({ code: 'engine' }), '格式化引擎暂时不可用，请重试');
+  assert.equal(
+    formatErrorMessage('Java runtime not found (install Java 17+ and set JAVA_HOME or add java to PATH): No such file'),
+    '未找到 Java 运行时，请安装 Java 17+ 并配置 JAVA_HOME',
+  );
   assert.equal(formatErrorMessage(new Error('private source')), '格式化失败，请检查内容');
   assert.doesNotMatch(formatErrorMessage(new Error('private source')), /private source/);
 });
