@@ -1,7 +1,7 @@
 {
   "name": "binbot-editor",
   "productName": "BinBot Editor",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "A modern code editor with syntax highlighting and multi-tab support",
   "author": "Binbot",
   "license": "MIT",
@@ -42,6 +42,7 @@
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "codemirror": "^6.0",
+    "jsonc-parser": "^3.3.1",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

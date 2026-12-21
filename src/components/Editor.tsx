@@ -31,7 +31,7 @@ import {
   closeBrackets,
   closeBracketsKeymap,
 } from '@codemirror/autocomplete';
-import { lintKeymap } from '@codemirror/lint';
+import { lintKeymap, linter } from '@codemirror/lint';
 import { tags } from '@lezer/highlight';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -66,6 +66,8 @@ import {
   compactJson,
   deepParseJson,
   escapeJsonContent,
+  findJsonIssues,
+  formatJson,
   shouldShowJsonTools,
   unescapeJsonContent,
 } from '../editor/jsonTools';
@@ -75,6 +77,23 @@ import { createBinBotSearchPanel } from '../editor/searchPanel';
 function shouldLivePreview(language: string | undefined, enabled: boolean) {
   return enabled && language === 'markdown';
 }
+
+const jsonLintSource = (view: EditorView) => {
+  const doc = view.state.doc;
+  return findJsonIssues(doc.toString()).map((issue) => {
+    const offset = Math.min(issue.offset, doc.length);
+    const end = Math.min(doc.length, offset + Math.max(issue.length, 1));
+    const from = end === offset && offset > 0 ? offset - 1 : offset;
+    return {
+      from,
+      to: Math.max(from, end),
+      severity: 'error' as const,
+      message: `第 ${issue.line} 行第 ${issue.column} 列：${issue.message}`,
+    };
+  });
+};
+
+const jsonLinterExtension = linter(jsonLintSource, { delay: 250 });
 
 // A′ 语法色（只属于被编辑的内容；令牌来自 src/theme/tokens.ts 的 --syn-*）。
 const brandHighlightStyle = HighlightStyle.define([
@@ -223,6 +242,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const bracketMatchingComp = useRef(new Compartment());
   const livePreviewComp = useRef(new Compartment());
   const markdownInputComp = useRef(new Compartment());
+  const jsonLintComp = useRef(new Compartment());
   // Track the tab id currently mounted in the EditorView to avoid feeding
   // external updates back into the store.
   const mountedTabId = useRef<string | null>(null);
@@ -388,6 +408,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
         markdownInputComp.current.of(
           activeTab.language === 'markdown' ? markdownInput() : [],
         ),
+        jsonLintComp.current.of(activeTab.language === 'json' ? [jsonLinterExtension] : []),
         themeComp.current.of([buildBrandTheme(), syntaxHighlighting(brandHighlightStyle)]),
         settingsThemeComp.current.of(buildSettingsTheme(s.fontSize, s.fontFamily, s.editorLineHeight)),
         updateListener,
@@ -449,6 +470,9 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
           languageComp.current.reconfigure(langSupport ? [langSupport] : []),
           markdownInputComp.current.reconfigure(
             activeTab.language === 'markdown' ? markdownInput() : [],
+          ),
+          jsonLintComp.current.reconfigure(
+            activeTab.language === 'json' ? [jsonLinterExtension] : [],
           ),
         ],
       });
@@ -522,19 +546,43 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const showJsonStatus = (status: Exclude<JsonToolStatus, null>) => {
     if (jsonStatusTimer.current) clearTimeout(jsonStatusTimer.current);
     setJsonToolStatus(status);
-    jsonStatusTimer.current = setTimeout(() => setJsonToolStatus(null), 2400);
+    jsonStatusTimer.current = setTimeout(
+      () => setJsonToolStatus(null),
+      status.tone === 'error' ? 6000 : 2400,
+    );
   };
 
-  const replaceWholeDocument = (transform: (source: string) => string, successMessage: string) => {
+  const formatJsonDocument = (source: string) => {
+    const result = formatJson(source, tabSize);
+    if (result.issues.length === 0) {
+      return { text: result.text, message: '格式化完成', tone: 'success' as const };
+    }
+    const first = result.issues[0];
+    const location = `第 ${first.line} 行第 ${first.column} 列`;
+    const message = result.issues.length === 1
+      ? `已格式化，但 ${location} 有语法错误：${first.message}`
+      : `已格式化，但发现 ${result.issues.length} 处语法错误：${location} ${first.message} 等`;
+    return { text: result.text, message, tone: 'error' as const };
+  };
+
+  const replaceWholeDocument = (
+    transform: (source: string) => string | { text: string; message?: string; tone?: 'success' | 'error' },
+    successMessage: string,
+  ) => {
     const view = viewRef.current;
     if (!view) return;
     try {
-      const nextContent = transform(view.state.doc.toString());
+      const result = transform(view.state.doc.toString());
+      const nextContent = typeof result === 'string' ? result : result.text;
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: nextContent },
         annotations: Transaction.userEvent.of('input.json-tool'),
       });
-      showJsonStatus({ tone: 'success', message: successMessage });
+      if (typeof result === 'string') {
+        showJsonStatus({ tone: 'success', message: successMessage });
+      } else {
+        showJsonStatus({ tone: result.tone ?? 'success', message: result.message ?? successMessage });
+      }
       // focus-policy: transform-cursor-restoration returns to the transformed document.
       view.focus();
     } catch {
@@ -843,6 +891,7 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
       {showJsonToolbar && (
         <JsonToolbar
           status={jsonToolStatus}
+          onFormat={() => replaceWholeDocument(formatJsonDocument, '格式化完成')}
           onDeepParse={() => replaceWholeDocument(deepParseJson, '深度解析完成')}
           onFoldAll={() => {
             const view = viewRef.current;

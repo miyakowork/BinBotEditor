@@ -40,7 +40,9 @@ test('editor keeps syntax highlighting and JSON tools without formatting entry p
   assert.match(editor, /brandHighlightStyle/);
   assert.match(editor, /showJsonToolbar/);
   assert.doesNotMatch(editor, /formatSource|format_kotlin|FormatterStatus|handleFormat|Alt\+Shift\+F/);
-  assert.doesNotMatch(jsonToolbar, /格式化|onFormat|formatting/);
+  assert.match(jsonToolbar, />格式化</);
+  assert.match(jsonToolbar, /onFormat/);
+  assert.doesNotMatch(jsonToolbar, /formatting|正在格式化/);
   assert.equal(config.build.beforeDevCommand, 'npm run dev:fe');
   assert.equal(config.build.beforeBuildCommand, 'npm run build:fe');
   assert.equal(config.bundle.resources, undefined);
