@@ -112,6 +112,9 @@ test('index.css consumes tokens and follows the motion constraints', () => {
   assert.match(css, /\.press-key\s*\{[\s\S]*?transform var\(--motion-fast\) var\(--ease-out\)/);
   assert.match(css, /\.press-key:active:not\(:disabled\)\s*\{\s*transform: translateY\(1px\);\s*\}/);
   assert.doesNotMatch(css, /\.cm-activeLine\s*\{[^}]*box-shadow/);
+  assert.match(css, /\.cm-editor \.cm-gutters \{\s*(?:\/\*[\s\S]*?\*\/\s*)?background: rgb\(var\(--background\)\);/);
+  assert.match(css, /\.cm-editor \.cm-activeLineGutter \{\s*background: var\(--active-line-bg\);/);
+  assert.match(editorSource, /'\.cm-activeLineGutter': \{\s*backgroundColor: 'var\(--active-line-bg\)'/);
   assert.match(read('src/theme/tokens.ts'), /'active-line-bg': '#1F2125'/);
   assert.match(css, /\.cm-cursor\s*\{[\s\S]*?border-left-color: rgb\(var\(--primary\)\);[\s\S]*?box-shadow: var\(--glow\);/);
   assert.match(css, /\.cm-searchMatch \{[\s\S]*?rgb\(var\(--ring\) \/ 0\.22\)/);

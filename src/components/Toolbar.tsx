@@ -6,8 +6,6 @@ import type { ThemeMode } from '../theme/tokens';
 import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
 
-const appIcon = new URL('../../icon-source.svg', import.meta.url).href;
-
 interface ToolbarProps {
   onOpenSearch: () => void;
   onToggleSidebar: () => void;
@@ -40,22 +38,17 @@ function Toolbar({ onOpenSearch, onToggleSidebar, theme, onToggleTheme }: Toolba
       {/* macOS traffic-light spacer；Windows 原生标题栏下只留常规内边距 */}
       <div className={`shrink-0 h-full ${isMac ? 'w-[80px]' : 'w-3'}`} />
 
-      {/* 品牌 + 当前路径 */}
-      <div data-tauri-drag-region className="flex items-center gap-2 min-w-0">
-        <img src={appIcon} alt="" draggable={false} className="w-[18px] h-[18px] rounded shrink-0" />
-        <span className="text-[13px] font-semibold tracking-[-0.1px] whitespace-nowrap">BinBot Editor</span>
-        {pathText && (
-          <>
-            <span className="mx-1 h-3.5 w-px bg-border shrink-0" aria-hidden="true" />
-            <span
-              className="truncate text-xs text-muted-foreground"
-              title={activeTab?.path || activeTab?.name}
-            >
-              {pathText}
-            </span>
-          </>
-        )}
-      </div>
+      {/* 当前路径（不显示应用图标与软件名称） */}
+      {pathText && (
+        <div data-tauri-drag-region className="flex items-center min-w-0">
+          <span
+            className="truncate text-xs text-muted-foreground"
+            title={activeTab?.path || activeTab?.name}
+          >
+            {pathText}
+          </span>
+        </div>
+      )}
 
       {/* 弹性拖拽区 */}
       <div data-tauri-drag-region className="flex-1 h-full min-w-2" />

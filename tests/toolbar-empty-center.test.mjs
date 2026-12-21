@@ -7,18 +7,21 @@ const toolbarSource = readFileSync(
   'utf8',
 );
 
-test('toolbar merges the current path into the brand area and keeps a flexible drag region', () => {
+test('toolbar shows only the current path without app icon or product name', () => {
   assert.match(toolbarSource, /useEditorStore\(\(s\) => s\.folderPath\)/);
   assert.match(toolbarSource, /let pathText = activeTab\?\.name \?\? '';/);
   assert.match(toolbarSource, /relative\.split\(\/\[\\\\\/\]\/\)\.join\(' \/ '\)/);
-  assert.match(toolbarSource, /<span className="text-\[13px\] font-semibold tracking-\[-0\.1px\] whitespace-nowrap">BinBot Editor<\/span>/);
+  assert.doesNotMatch(toolbarSource, /BinBot Editor/);
+  assert.doesNotMatch(toolbarSource, /appIcon|icon-source\.svg/);
+  assert.match(toolbarSource, /\{pathText && \(/);
   assert.match(toolbarSource, /<div data-tauri-drag-region className="flex-1 h-full min-w-2" \/>/);
   assert.doesNotMatch(toolbarSource, /folderName/);
 });
 
-test('the main toolbar exposes only search, sidebar, and settings controls', () => {
+test('the main toolbar exposes search, sidebar, theme toggle, and settings controls', () => {
   const labels = Array.from(toolbarSource.matchAll(/aria-label="([^"]+)"/g), (match) => match[1]);
   assert.deepEqual(labels, ['在文件中查找', '切换侧边栏', '设置']);
+  assert.match(toolbarSource, /aria-label=\{theme === 'dark' \? '切换亮色模式' : '切换暗色模式'\}/);
   assert.doesNotMatch(toolbarSource, /切换主题/);
   assert.doesNotMatch(toolbarSource, /role="tablist"/);
   assert.match(toolbarSource, /<kbd[^>]*>\{formatAccel\('CmdOrCtrl\+K'\)\}<\/kbd>/);

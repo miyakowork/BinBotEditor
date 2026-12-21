@@ -182,7 +182,7 @@ function buildBrandTheme(theme: ThemeMode) {
       backgroundColor: 'var(--active-line-bg)',
     },
     '.cm-activeLineGutter': {
-      backgroundColor: 'transparent',
+      backgroundColor: 'var(--active-line-bg)',
       color: 'rgb(var(--foreground))',
     },
   }, { dark: theme === 'dark' });
