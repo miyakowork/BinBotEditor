@@ -55,49 +55,41 @@ test('focus-safe buttons can defer pointer activation so native dragging does no
   assert.match(focusButtonSource, /if \(event\.detail === 0\) \{\s*onClick\?\.\(event\);/);
 });
 
-test('TabBar uses captured pointer dragging and never activates after a reorder', () => {
+test('TabBar drags with a following ghost and live gap on captured pointer events', () => {
   assert.match(
     tabBarSource,
-    /import \{ getTabDropPlacement, hasExceededTabDragThreshold \} from '\.\.\/utils\/tabOrder';/,
-  );
-  assert.match(
-    tabBarSource,
-    /import type \{ TabDropPlacement \} from '\.\.\/utils\/tabOrder';/,
+    /import \{[\s\S]*?getInitialTabGapIndex,[\s\S]*?getTabGapIndex,[\s\S]*?hasExceededTabDragThreshold,[\s\S]*?resolveTabGapDrop,[\s\S]*?\} from '\.\.\/utils\/tabOrder';/,
   );
   assert.match(tabBarSource, /const reorderTab = useEditorStore\(\(s\) => s\.reorderTab\);/);
   assert.match(tabBarSource, /const pointerDragRef = useRef<TabPointerDrag \| null>\(null\);/);
-  assert.match(
-    tabBarSource,
-    /const \[dropTarget, setDropTarget\] = useState<\{ tabId: string; placement: TabDropPlacement \} \| null>\(null\);/,
-  );
+  assert.match(tabBarSource, /const \[dragVisual, setDragVisual\] = useState<TabDragVisual \| null>\(null\);/);
   assert.match(tabBarSource, /event\.currentTarget\.setPointerCapture\(event\.pointerId\);/);
+  assert.match(tabBarSource, /tabBarRef\.current\?\.setPointerCapture\(event\.pointerId\);/);
   assert.match(tabBarSource, /hasExceededTabDragThreshold\(/);
-  assert.match(tabBarSource, /document\s*\.elementFromPoint\(event\.clientX, event\.clientY\)/);
-  assert.match(tabBarSource, /\.closest<HTMLElement>\('\[data-tab-id\]'\)/);
   assert.match(tabBarSource, /data-tab-id=\{tab\.id\}/);
-  assert.match(
-    tabBarSource,
-    /getTabDropPlacement\(event\.clientX, bounds\.left, bounds\.width\)/,
-  );
+  assert.match(tabBarSource, /data-tab-gap/);
+  assert.match(tabBarSource, /data-tab-ghost/);
+  assert.match(tabBarSource, /translate3d\(\$\{x\}px, \$\{y\}px, 0\)/);
+  assert.match(tabBarSource, /onPointerMove=\{handlePointerMove\}/);
+  assert.match(tabBarSource, /onPointerUp=\{handlePointerUp\}/);
+  assert.match(tabBarSource, /onPointerCancel=\{handlePointerCancel\}/);
+  assert.match(tabBarSource, /onPointerDown=\{\(event\) => handlePointerDown\(event, tab\.id\)\}/);
+  assert.match(tabBarSource, /activationMode="pointerup"/);
+  assert.match(tabBarSource, /event\.key !== 'Escape'/);
+  assert.match(tabBarSource, /requestAnimationFrame\(step\)/);
+  assert.match(tabBarSource, /element\.animate\(/);
+  assert.match(tabBarSource, /prefers-reduced-motion: reduce/);
 
   const pointerUpHandler = tabBarSource.match(
     /const handlePointerUp = \([\s\S]*?\n  \};\n\n  const handlePointerCancel/,
   )?.[0] ?? '';
   assert.match(pointerUpHandler, /event\.preventDefault\(\);/);
+  assert.match(pointerUpHandler, /resolveTabGapDrop\(/);
   assert.match(pointerUpHandler, /reorderTab\(/);
   assert.doesNotMatch(pointerUpHandler, /setActiveTab/);
 
-  assert.match(tabBarSource, /activationMode="pointerup"/);
-  assert.match(tabBarSource, /onPointerDown=\{\(event\) => handlePointerDown\(event, tab\.id\)\}/);
-  assert.match(tabBarSource, /onPointerMove=\{handlePointerMove\}/);
-  assert.match(tabBarSource, /onPointerUp=\{handlePointerUp\}/);
-  assert.match(tabBarSource, /onPointerCancel=\{handlePointerCancel\}/);
-  assert.match(tabBarSource, /onLostPointerCapture=\{handlePointerCancel\}/);
   assert.doesNotMatch(tabBarSource, /^\s+draggable(?:=|\s)/m);
   assert.doesNotMatch(tabBarSource, /onDragStart|onDragOver|onDragLeave|onDragEnd|dataTransfer/);
-  assert.match(tabBarSource, /dropTarget\?\.tabId === tab\.id/);
-  assert.match(tabBarSource, /dropTarget\.placement === 'before' \? 'left-0' : 'right-0'/);
-  assert.match(tabBarSource, /bg-primary/);
 });
 
 test('global file-drop handlers leave internal tab drags untouched', () => {

@@ -39,11 +39,11 @@ import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { useAiCatalogStore } from '../ai/catalogStore';
 import { getLanguageSupport, loadLanguage } from '../utils/languages';
-import { markdownLivePreview } from '../utils/markdownLivePreview';
 import { markdownInput } from '../editor/markdownInput';
 import ContextMenu, { type MenuItem } from './ContextMenu';
 import JsonToolbar, { type JsonToolStatus } from './JsonToolbar';
 import MarkdownToolbar from './MarkdownToolbar';
+import MarkdownPreview from './MarkdownPreview';
 import {
   cursorTargetForContextMenu,
   getContextMenuAvailability,
@@ -61,6 +61,7 @@ import RenamePathDialog from './RenamePathDialog';
 import FocusSafeButton from './ui/FocusSafeButton';
 import { registerEditorFocusFallback } from '../utils/focusCoordinator';
 import { formatAccel } from '../utils/shortcuts';
+import type { ThemeMode } from '../theme/tokens';
 import { ensureAiVaultUnlocked } from '../ai/vaultStore';
 import {
   compactJson,
@@ -72,11 +73,6 @@ import {
   unescapeJsonContent,
 } from '../editor/jsonTools';
 import { createBinBotSearchPanel } from '../editor/searchPanel';
-
-/** 当前 tab 是否应启用 Markdown 实时预览。 */
-function shouldLivePreview(language: string | undefined, enabled: boolean) {
-  return enabled && language === 'markdown';
-}
 
 const jsonLintSource = (view: EditorView) => {
   const doc = view.state.doc;
@@ -167,7 +163,7 @@ function buildSettingsTheme(fontSize: number, fontFamily: string, lineHeight: nu
 }
 
 /** A′ 画布主题：透明底（露出 background）+ 2px 信号绿光标 + 焦点蓝选区 + 当前行 card 底。 */
-function buildBrandTheme() {
+function buildBrandTheme(theme: ThemeMode) {
   return EditorView.theme({
     '&': {
       height: '100%',
@@ -189,7 +185,7 @@ function buildBrandTheme() {
       backgroundColor: 'transparent',
       color: 'rgb(var(--foreground))',
     },
-  }, { dark: true });
+  }, { dark: theme === 'dark' });
 }
 
 /**
@@ -200,9 +196,10 @@ function buildBrandTheme() {
 interface EditorProps {
   markdownSidebarMode: 'files' | 'outline';
   onMarkdownSidebarModeChange: (mode: 'files' | 'outline') => void;
+  theme: ThemeMode;
 }
 
-function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProps) {
+function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange, theme }: EditorProps) {
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const tabs = useEditorStore((s) => s.tabs);
   const updateContent = useEditorStore((s) => s.updateContent);
@@ -222,8 +219,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const showLineNumbers = useSettingsStore((s) => s.settings.lineNumbers);
   const bracketMatchingOn = useSettingsStore((s) => s.settings.bracketMatching);
   const editorLineHeight = useSettingsStore((s) => s.settings.editorLineHeight);
-  const mdLivePreview = useSettingsStore((s) => s.settings.markdownLivePreview);
-  const updateSetting = useSettingsStore((s) => s.updateSetting);
   const aiFilenameMaxChars = useSettingsStore((s) => s.settings.aiFilenameMaxChars);
   const catalogStatus = useAiCatalogStore((s) => s.status);
   const showHidden = useSettingsStore((s) => s.settings.showHidden);
@@ -240,7 +235,6 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const wordWrapComp = useRef(new Compartment());
   const lineNumbersComp = useRef(new Compartment());
   const bracketMatchingComp = useRef(new Compartment());
-  const livePreviewComp = useRef(new Compartment());
   const markdownInputComp = useRef(new Compartment());
   const jsonLintComp = useRef(new Compartment());
   // Track the tab id currently mounted in the EditorView to avoid feeding
@@ -248,6 +242,9 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
   const mountedTabId = useRef<string | null>(null);
 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [markdownViewMode, setMarkdownViewMode] = useState<'code' | 'preview'>(() => (
+    localStorage.getItem('markdownViewMode') === 'preview' ? 'preview' : 'code'
+  ));
   const [isGeneratingFilename, setIsGeneratingFilename] = useState(false);
   const [pendingFilenameRename, setPendingFilenameRename] = useState<{
     tabId: string;
@@ -402,14 +399,11 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
         tabSizeComp.current.of(EditorState.tabSize.of(s.tabSize)),
         wordWrapComp.current.of(s.wordWrap ? [EditorView.lineWrapping] : []),
         languageComp.current.of(langSupport ? [langSupport] : []),
-        livePreviewComp.current.of(
-          shouldLivePreview(activeTab.language, s.markdownLivePreview) ? markdownLivePreview() : []
-        ),
         markdownInputComp.current.of(
           activeTab.language === 'markdown' ? markdownInput() : [],
         ),
         jsonLintComp.current.of(activeTab.language === 'json' ? [jsonLinterExtension] : []),
-        themeComp.current.of([buildBrandTheme(), syntaxHighlighting(brandHighlightStyle)]),
+        themeComp.current.of([buildBrandTheme(theme), syntaxHighlighting(brandHighlightStyle)]),
         settingsThemeComp.current.of(buildSettingsTheme(s.fontSize, s.fontFamily, s.editorLineHeight)),
         updateListener,
       ],
@@ -479,15 +473,23 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
     });
   }, [activeTab?.id, activeTab?.language]);
 
-  // React to markdown live-preview toggle / language changes.
+  // React to Markdown code/preview mode switches.
+  const markdownPreviewMode = activeTab?.language === 'markdown' && markdownViewMode === 'preview';
+  const handleMarkdownViewModeChange = (mode: 'code' | 'preview') => {
+    setMarkdownViewMode(mode);
+    localStorage.setItem('markdownViewMode', mode);
+  };
+  useEffect(() => {
+    if (markdownPreviewMode) setContextMenu(null);
+  }, [markdownPreviewMode]);
+
+  // React to theme switches: rebuild the CodeMirror base theme without recreating the editor.
   useEffect(() => {
     if (!viewRef.current) return;
     viewRef.current.dispatch({
-      effects: livePreviewComp.current.reconfigure(
-        shouldLivePreview(activeTab?.language, mdLivePreview) ? markdownLivePreview() : []
-      ),
+      effects: themeComp.current.reconfigure([buildBrandTheme(theme), syntaxHighlighting(brandHighlightStyle)]),
     });
-  }, [activeTab?.language, mdLivePreview]);
+  }, [theme]);
 
   // React to font size / family / line height changes.
   useEffect(() => {
@@ -910,16 +912,17 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange }: EditorProp
         <MarkdownToolbar
           sidebarMode={markdownSidebarMode}
           onSidebarModeChange={onMarkdownSidebarModeChange}
-          livePreviewEnabled={mdLivePreview}
-          onToggleLivePreview={() => updateSetting('markdownLivePreview', !mdLivePreview)}
+          viewMode={markdownViewMode}
+          onViewModeChange={handleMarkdownViewModeChange}
           content={activeTab?.content ?? ''}
         />
       )}
+      {markdownPreviewMode && <MarkdownPreview content={activeTab?.content ?? ''} />}
       <div
         ref={hostRef}
         onPointerDownCapture={handleEditorPointerDownCapture}
         onContextMenu={handleContextMenu}
-        className="flex-1 min-h-0 overflow-hidden bg-background"
+        className={markdownPreviewMode ? 'hidden' : 'flex-1 min-h-0 overflow-hidden bg-background'}
       />
       {contextMenu && (
         <ContextMenu

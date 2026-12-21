@@ -1,11 +1,13 @@
 import { FolderOpen, FilePlus, FileText, Save, SquareX, PanelsTopLeft } from 'lucide-react';
 import { isMac } from '../utils/shortcuts';
+import type { ThemeMode } from '../theme/tokens';
 import FocusSafeButton from './ui/FocusSafeButton';
 
 interface WelcomeScreenProps {
   onOpenFile: () => void;
   onOpenFolder: () => void;
   onNewFile: () => void;
+  theme?: ThemeMode;
 }
 
 function ShortcutKeys({ keys }: { keys: readonly string[] }) {
@@ -23,7 +25,7 @@ function ShortcutKeys({ keys }: { keys: readonly string[] }) {
   );
 }
 
-function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenProps) {
+function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile, theme = 'dark' }: WelcomeScreenProps) {
   const modKey = isMac ? '⌘' : 'Ctrl';
   const shiftKey = isMac ? '⇧' : 'Shift';
   const ctrlKey = isMac ? '⌃' : 'Ctrl';
@@ -66,8 +68,8 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile }: WelcomeScreenPro
       </div>
 
       <div className="flex shrink-0 items-center justify-between px-6 pb-6 sm:px-12 lg:px-[150px] font-mono text-[10.5px] text-dim">
-        <span>v0.16.0</span>
-        <span>深色 · OLED</span>
+        <span>v0.17.0</span>
+        <span>{theme === 'light' ? '浅色 · 日光' : '深色 · OLED'}</span>
       </div>
     </div>
   );

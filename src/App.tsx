@@ -47,10 +47,20 @@ import SaveChangesDialog from './components/SaveChangesDialog';
 import MarkdownOutline from './components/MarkdownOutline';
 import AiVaultDialog from './components/AiVaultDialog';
 import { loadAiVaultStatus } from './ai/vaultStore';
+import { applyTheme, getStoredTheme, setStoredTheme, type ThemeMode } from './theme/tokens';
 
 // Module-level guard so the one-time startup sequence is not run twice under
 // React StrictMode.
 let startupStarted = false;
+
+const SIDEBAR_MIN_WIDTH = 150;
+const SIDEBAR_MAX_WIDTH = 500;
+const SIDEBAR_DEFAULT_WIDTH = 240;
+
+function clampSidebarWidth(width: number): number {
+  if (!Number.isFinite(width)) return SIDEBAR_DEFAULT_WIDTH;
+  return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, width));
+}
 
 /**
  * 解析默认工作目录：优先使用已配置的值；未配置时回退到用户主目录下的
@@ -88,6 +98,7 @@ function App() {
   const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [bootReady, setBootReady] = useState(false);
+  const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
   const [bootLayerGone, setBootLayerGone] = useState(false);
 
   useEffect(() => {
@@ -95,6 +106,15 @@ function App() {
     const timer = window.setTimeout(() => setBootLayerGone(true), 180);
     return () => window.clearTimeout(timer);
   }, [bootReady]);
+
+  useEffect(() => {
+    applyTheme(theme);
+    setStoredTheme(theme);
+  }, [theme]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const autoSave = useSettingsStore((s) => s.settings.autoSave);
   const uiFontSize = useSettingsStore((s) => s.settings.uiFontSize);
@@ -109,7 +129,7 @@ function App() {
 
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const saved = localStorage.getItem('sidebarWidth');
-    return saved ? Number(saved) : 240;
+    return clampSidebarWidth(saved ? Number(saved) : SIDEBAR_DEFAULT_WIDTH);
   });
   const [markdownSidebarMode, setMarkdownSidebarMode] = useState<'files' | 'outline'>(() => {
     const saved = localStorage.getItem('markdownSidebarMode');
@@ -186,13 +206,14 @@ function App() {
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     isResizing.current = true;
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
 
     const onMouseMove = (ev: MouseEvent) => {
       if (!isResizing.current) return;
-      const newWidth = Math.max(150, Math.min(500, ev.clientX));
-      setSidebarWidth(newWidth);
+      setSidebarWidth(clampSidebarWidth(startWidth + (ev.clientX - startX)));
     };
     const onMouseUp = () => {
       isResizing.current = false;
@@ -207,6 +228,11 @@ function App() {
     };
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup', onMouseUp);
+  }, [sidebarWidth]);
+
+  const handleResizeReset = useCallback(() => {
+    setSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
+    localStorage.setItem('sidebarWidth', String(SIDEBAR_DEFAULT_WIDTH));
   }, []);
 
   const handleMarkdownSidebarMode = useCallback((mode: 'files' | 'outline') => {
@@ -799,6 +825,8 @@ function App() {
       <Toolbar
         onOpenSearch={() => setCommandPaletteOpen(true)}
         onToggleSidebar={handleToggleSidebar}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
       />
 
       <div className="flex-1 min-h-0 flex">
@@ -814,11 +842,15 @@ function App() {
             ) : (
               <FileTree width={sidebarWidth} />
             )}
-            {/* 可拖拽的分隔条（1px 发丝线上的隐藏把手） */}
+            {/* 可拖拽的分隔条：1px 发丝线 + 两侧各 4px 透明命中区，双击恢复默认宽度 */}
             <div
+              title="拖动调整侧边栏宽度，双击恢复默认"
               onMouseDown={handleResizeStart}
-              className="shrink-0 w-px h-full cursor-col-resize bg-border hover:bg-primary active:bg-primary transition-colors duration-100"
-            />
+              onDoubleClick={handleResizeReset}
+              className="relative shrink-0 w-px h-full cursor-col-resize bg-border hover:bg-primary active:bg-primary transition-colors duration-100"
+            >
+              <span aria-hidden="true" className="absolute inset-y-0 -left-1 -right-1 cursor-col-resize" />
+            </div>
           </>
         )}
 
@@ -836,12 +868,14 @@ function App() {
               <Editor
                 markdownSidebarMode={markdownSidebarMode}
                 onMarkdownSidebarModeChange={handleMarkdownSidebarMode}
+                theme={theme}
               />
             ) : (
               <WelcomeScreen
                 onOpenFile={handleOpenFile}
                 onOpenFolder={handleOpenFolder}
                 onNewFile={handleNewFile}
+                theme={theme}
               />
             )}
           </div>
@@ -851,7 +885,7 @@ function App() {
       </div>
 
       {/* 设置面板（居中模态对话框，自带遮罩） */}
-      {settingsOpen && <Settings />}
+      {settingsOpen && <Settings theme={theme} />}
 
       <AiVaultDialog />
 

@@ -17,6 +17,17 @@ test('file workspace shows the sidebar for Markdown Outline or a non-empty opene
   assert.match(appSource, /\{shouldShowSidebar && \([\s\S]*?<MarkdownOutline[\s\S]*?<FileTree[\s\S]*?cursor-col-resize/);
 });
 
+test('sidebar divider exposes a wide drag hit area, clamps width and persists it', () => {
+  assert.match(appSource, /const SIDEBAR_MIN_WIDTH = 150;/);
+  assert.match(appSource, /const SIDEBAR_MAX_WIDTH = 500;/);
+  assert.match(appSource, /const SIDEBAR_DEFAULT_WIDTH = 240;/);
+  assert.match(appSource, /function clampSidebarWidth\(width: number\): number/);
+  assert.match(appSource, /clampSidebarWidth\(startWidth \+ \(ev\.clientX - startX\)\)/);
+  assert.match(appSource, /localStorage\.setItem\('sidebarWidth', String\(w\)\)/);
+  assert.match(appSource, /onDoubleClick=\{handleResizeReset\}/);
+  assert.match(appSource, /absolute inset-y-0 -left-1 -right-1 cursor-col-resize/);
+});
+
 test('opening a folder makes its sidebar visible when entries appear', () => {
   assert.match(
     storeSource,

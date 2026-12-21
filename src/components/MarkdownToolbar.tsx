@@ -3,8 +3,8 @@ import FocusSafeButton from './ui/FocusSafeButton';
 interface MarkdownToolbarProps {
   sidebarMode: 'files' | 'outline';
   onSidebarModeChange: (mode: 'files' | 'outline') => void;
-  livePreviewEnabled: boolean;
-  onToggleLivePreview: () => void;
+  viewMode: 'code' | 'preview';
+  onViewModeChange: (mode: 'code' | 'preview') => void;
   content?: string;
 }
 
@@ -15,13 +15,10 @@ function countWords(text: string): number {
 function MarkdownToolbar({
   sidebarMode,
   onSidebarModeChange,
-  livePreviewEnabled,
-  onToggleLivePreview,
+  viewMode,
+  onViewModeChange,
   content = '',
 }: MarkdownToolbarProps) {
-  const title = livePreviewEnabled
-    ? '实时预览：已开启（点击关闭）'
-    : '实时预览：已关闭（点击开启）';
   const words = countWords(content);
   const chars = content.replace(/\s/g, '').length;
   // 纯文字分段：当前项 2px 下划线从左缘 scaleX 0→1（120ms out）。
@@ -55,17 +52,28 @@ function MarkdownToolbar({
         >Outline</FocusSafeButton>
       </div>
       <span className="mx-2 h-4 w-px bg-border" aria-hidden="true" />
-      <FocusSafeButton
-        type="button"
-        restoreFocus="editor"
-        aria-pressed={livePreviewEnabled}
-        title={title}
-        onClick={onToggleLivePreview}
-        variant="plain" size="plain"
-        className={textToggle}
-      >
-        实时预览
-      </FocusSafeButton>
+      <div role="group" aria-label="Markdown 视图模式" className="flex items-center gap-4">
+        <FocusSafeButton
+          type="button"
+          restoreFocus="editor"
+          aria-label="代码模式"
+          aria-pressed={viewMode === 'code'}
+          title="代码模式"
+          onClick={() => onViewModeChange('code')}
+          variant="plain" size="plain"
+          className={textToggle}
+        >代码</FocusSafeButton>
+        <FocusSafeButton
+          type="button"
+          restoreFocus="editor"
+          aria-label="预览模式"
+          aria-pressed={viewMode === 'preview'}
+          title="预览模式"
+          onClick={() => onViewModeChange('preview')}
+          variant="plain" size="plain"
+          className={textToggle}
+        >预览</FocusSafeButton>
+      </div>
       <span className="ml-auto font-mono text-[10.5px] text-dim">
         {words.toLocaleString('en-US')} 词 · {chars.toLocaleString('en-US')} 字符
       </span>

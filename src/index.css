@@ -158,7 +158,7 @@ svg.lucide {
 }
 
 /* ============================================================
-   CodeMirror（画布 = background；行号 dim；当前行 = card + 2px 绿左条）
+   CodeMirror（画布 = background；行号 dim；当前行 = 灰白底，无左侧色条）
    ============================================================ */
 .cm-cursor,
 .cm-dropCursor {
@@ -183,10 +183,6 @@ svg.lucide {
 .cm-editor .cm-activeLineGutter {
   background: transparent;
   color: rgb(var(--foreground));
-}
-
-.cm-editor .cm-activeLine {
-  box-shadow: inset 2px 0 0 rgb(var(--primary));
 }
 
 .cm-editor .cm-cursor {
@@ -304,139 +300,177 @@ svg.lucide {
 }
 
 /* ============================================================
-   Markdown 实时预览（Typora 式 Live Preview）
+   Markdown 预览模式（代码 / 预览切换后的渲染视图）
    ============================================================ */
-/* 标题：光标离开该行后隐藏 # 标记，并按级别放大。 */
-.cm-md-h1 { font-size: 1.9em; font-weight: 600; line-height: 1.3; }
-.cm-md-h2 { font-size: 1.6em; font-weight: 600; line-height: 1.3; }
-.cm-md-h3 { font-size: 1.35em; font-weight: 500; line-height: 1.35; }
-.cm-md-h4 { font-size: 1.18em; font-weight: 500; line-height: 1.4; }
-.cm-md-h5 { font-size: 1.05em; font-weight: 500; line-height: 1.4; }
-.cm-md-h6 { font-size: 0.95em; font-weight: 500; opacity: 0.85; line-height: 1.4; }
-.cm-md-h1 span,
-.cm-md-h2 span,
-.cm-md-h3 span,
-.cm-md-h4 span,
-.cm-md-h5 span,
-.cm-md-h6 span {
-  text-decoration: none;
+.markdown-preview {
+  font-family: var(--ui-font-family);
 }
 
-/* 行内样式 */
-.cm-md-bold { font-weight: 600; }
-.cm-md-italic { font-style: italic; }
-.cm-md-strike { text-decoration: line-through; opacity: 0.75; }
-.cm-md-link {
+.markdown-preview-body {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 28px 44px 64px;
+  color: rgb(var(--foreground));
+  font-size: var(--ui-font-size);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.markdown-preview-empty {
+  padding: 40px 44px;
+  font-size: 13px;
+  color: rgb(var(--dim));
+}
+
+.markdown-preview-body > :first-child {
+  margin-top: 0;
+}
+
+.markdown-preview-body h1,
+.markdown-preview-body h2,
+.markdown-preview-body h3,
+.markdown-preview-body h4,
+.markdown-preview-body h5,
+.markdown-preview-body h6 {
+  margin: 1.5em 0 0.55em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: rgb(var(--foreground));
+}
+
+.markdown-preview-body h1 { font-size: 1.9em; }
+.markdown-preview-body h2 { font-size: 1.5em; }
+.markdown-preview-body h3 { font-size: 1.25em; }
+.markdown-preview-body h4 { font-size: 1.1em; }
+.markdown-preview-body h5 { font-size: 1em; }
+.markdown-preview-body h6 { font-size: 0.92em; color: rgb(var(--muted-foreground)); }
+
+.markdown-preview-body p {
+  margin: 0.8em 0;
+}
+
+.markdown-preview-body strong { font-weight: 600; }
+.markdown-preview-body em { font-style: italic; }
+.markdown-preview-body del { opacity: 0.7; }
+
+.markdown-preview-body a {
   color: rgb(var(--syn-typ));
   text-decoration: underline;
   text-underline-offset: 2px;
-  cursor: pointer;
 }
 
-.cm-md-inline-code {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.9em;
-  background: rgb(var(--card));
+.markdown-preview-body .md-inline-code {
+  padding: 1px 5px;
   border: 1px solid rgb(var(--border));
   border-radius: 4px;
-  padding: 0.12em 0.35em;
+  background: rgb(var(--card));
+  font-family: var(--code-font-family);
+  font-size: 0.88em;
 }
 
-/* 引用块：整行加左边框，无底色。 */
-.cm-md-blockquote {
-  border-left: 2px solid rgb(var(--secondary));
-  padding-left: 12px;
-  color: rgb(var(--muted-foreground));
-  font-style: italic;
-  background: transparent;
-}
-
-/* 围栏代码块：连续背景、描边和等宽语言铭牌。 */
-.cm-md-code-header-shell {
-  box-sizing: border-box;
-  padding: 10px 12px 0;
-}
-.cm-md-code-header {
-  box-sizing: border-box;
-  padding: 5px 12px 4px;
+.markdown-preview-body .md-code {
+  margin: 1em 0;
+  padding: 12px 14px;
   border: 1px solid rgb(var(--border));
-  border-bottom: none;
-  border-radius: 8px 8px 0 0;
+  border-radius: 8px;
   background: rgb(var(--card));
+  overflow-x: auto;
+}
+
+.markdown-preview-body .md-code code {
+  font-family: var(--code-font-family);
+  font-size: 0.9em;
+  line-height: 1.6;
+  color: rgb(var(--foreground));
+  white-space: pre;
+}
+
+.markdown-preview-body blockquote {
+  margin: 1em 0;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid rgb(var(--border));
+  color: rgb(var(--muted-foreground));
+}
+
+.markdown-preview-body blockquote > :first-child { margin-top: 0; }
+.markdown-preview-body blockquote > :last-child { margin-bottom: 0; }
+
+.markdown-preview-body ul,
+.markdown-preview-body ol {
+  margin: 0.8em 0;
+  padding-left: 1.6em;
+}
+
+.markdown-preview-body li {
+  margin: 0.28em 0;
+}
+
+.markdown-preview-body li::marker {
   color: rgb(var(--dim));
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.72em;
-  line-height: 1.4;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-align: right;
-  user-select: none;
-  cursor: text;
-}
-.cm-md-code-block {
-  box-sizing: border-box;
-  margin-inline: 12px;
-  padding-inline: 12px;
-  border-left: 1px solid rgb(var(--border));
-  border-right: 1px solid rgb(var(--border));
-  background: rgb(var(--card));
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.cm-md-code-footer-shell {
-  box-sizing: border-box;
-  padding: 0 12px 10px;
-}
-.cm-md-code-footer {
-  box-sizing: border-box;
-  height: 10px;
-  border-left: 1px solid rgb(var(--border));
-  border-right: 1px solid rgb(var(--border));
-  border-bottom: 1px solid rgb(var(--border));
-  border-radius: 0 0 8px 8px;
-  background: rgb(var(--card));
-  color: transparent;
-  font-size: 0;
-  line-height: 0;
-  user-select: none;
-  cursor: text;
 }
 
-/* 无序列表项目符号 */
-.cm-md-bullet {
-  display: inline-block;
-  color: rgb(var(--dim));
-  font-weight: 600;
-  transform: translateY(-0.02em);
+.markdown-preview-body li.md-task {
+  list-style: none;
+  margin-left: -1.35em;
 }
 
-/* 水平分割线 */
-hr.cm-md-hr {
-  display: inline-block;
-  width: 100%;
-  vertical-align: middle;
-  border: none;
-  border-top: 1px solid rgb(var(--border));
-  margin: 0.4em 0;
-}
-
-/* 任务列表复选框 */
-.cm-md-task-checkbox {
-  width: 1em;
-  height: 1em;
-  margin: 0 0.4em 0 0;
-  vertical-align: -0.1em;
-  cursor: pointer;
+.markdown-preview-body li.md-task > input[type="checkbox"] {
+  margin-right: 7px;
+  vertical-align: -1px;
   accent-color: rgb(var(--primary));
 }
 
-/* 图片 */
-.cm-md-image img {
+.markdown-preview-body li > p {
+  display: inline;
+  margin: 0;
+}
+
+.markdown-preview-body hr {
+  margin: 1.6em 0;
+  border: none;
+  border-top: 1px solid rgb(var(--border));
+}
+
+.markdown-preview-body .md-table-wrap {
+  margin: 1em 0;
+  overflow-x: auto;
+}
+
+.markdown-preview-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.markdown-preview-body th,
+.markdown-preview-body td {
+  padding: 6px 10px;
+  border: 1px solid rgb(var(--border));
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown-preview-body th {
+  background: rgb(var(--card));
+  font-weight: 600;
+}
+
+.markdown-preview-body img {
   max-width: 100%;
   height: auto;
   border-radius: 4px;
   vertical-align: middle;
 }
-.cm-md-image-broken {
-  color: rgb(var(--dim));
-  font-style: italic;
+
+.markdown-preview-body .md-image-alt {
+  color: rgb(var(--muted-foreground));
+}
+
+.markdown-preview-body .md-raw-html {
+  margin: 1em 0;
+  font-family: var(--code-font-family);
+  font-size: 0.9em;
+  color: rgb(var(--muted-foreground));
+  white-space: pre-wrap;
 }

@@ -111,7 +111,7 @@ export const languages: LanguageConfig[] = [
       const { markdown } = await import('@codemirror/lang-markdown');
       const { GFM } = await import('@lezer/markdown');
       // 启用 GFM 扩展，使语法树识别任务列表（- [x]）、删除线（~~）、表格等，
-      // 供 Typora 式实时预览渲染使用。
+      // 供代码模式高亮与预览模式解析保持一致。
       return () => markdown({
         extensions: [GFM],
         codeLanguages: (info) => {

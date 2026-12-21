@@ -1,12 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, Plus, FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
 import { listDirectory, renamePath, revealInFileManager } from '../utils/fileOps';
-import { getTabDropPlacement, hasExceededTabDragThreshold } from '../utils/tabOrder';
+import {
+  getInitialTabGapIndex,
+  getTabGapIndex,
+  hasExceededTabDragThreshold,
+  resolveTabGapDrop,
+} from '../utils/tabOrder';
 import { formatAccel } from '../utils/shortcuts';
-import type { TabDropPlacement } from '../utils/tabOrder';
 import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import Tooltip from './ui/Tooltip';
@@ -30,8 +34,30 @@ interface TabPointerDrag {
   tabId: string;
   startX: number;
   startY: number;
+  grabOffsetX: number;
+  grabOffsetY: number;
+  width: number;
+  height: number;
+  originLeft: number;
+  originTop: number;
   dragging: boolean;
 }
+
+interface TabDragVisual {
+  tabId: string;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  gapIndex: number;
+  phase: 'drag' | 'settling';
+  settleX: number;
+  settleY: number;
+  outOfBounds: boolean;
+}
+
+const TAB_AUTOSCROLL_EDGE = 24;
+const TAB_DRAG_CANCEL_MARGIN = 32;
 
 function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   const tabs = useEditorStore((s) => s.tabs);
@@ -47,8 +73,272 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   const [pendingRename, setPendingRename] = useState<{ tabId: string; path: string; name: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<{ tabId: string; placement: TabDropPlacement } | null>(null);
+  const [dragVisual, setDragVisual] = useState<TabDragVisual | null>(null);
   const pointerDragRef = useRef<TabPointerDrag | null>(null);
+  const tabBarRef = useRef<HTMLDivElement>(null);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const gapRef = useRef<HTMLDivElement>(null);
+  const settleTimerRef = useRef<number | null>(null);
+  const autoScrollRafRef = useRef<number | null>(null);
+  const pointerPosRef = useRef({ x: 0, y: 0 });
+  const layoutRectsRef = useRef<Map<string, DOMRect>>(new Map());
+  const layoutKeyRef = useRef('');
+  const cancelDragRef = useRef<() => void>(() => undefined);
+
+  const stopAutoScroll = () => {
+    if (autoScrollRafRef.current !== null) {
+      cancelAnimationFrame(autoScrollRafRef.current);
+      autoScrollRafRef.current = null;
+    }
+  };
+
+  const clearSettleTimer = () => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+  };
+
+  const scheduleSettle = (targetX: number, targetY: number) => {
+    clearSettleTimer();
+    setDragVisual((prev) => (
+      prev ? { ...prev, phase: 'settling', settleX: targetX, settleY: targetY, outOfBounds: false } : null
+    ));
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null;
+      setDragVisual(null);
+    }, 170);
+  };
+
+  const computeGapIndex = (clientX: number): number => {
+    const list = tabListRef.current;
+    if (!list) return 0;
+    const rects = Array.from(list.querySelectorAll<HTMLElement>('[data-tab-id]')).map((element) => {
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left, width: rect.width };
+    });
+    return getTabGapIndex(clientX, rects);
+  };
+
+  const isPointerOutsideBar = (clientY: number): boolean => {
+    const bar = tabBarRef.current;
+    if (!bar) return false;
+    const rect = bar.getBoundingClientRect();
+    return clientY < rect.top - TAB_DRAG_CANCEL_MARGIN || clientY > rect.bottom + TAB_DRAG_CANCEL_MARGIN;
+  };
+
+  const updateDragFromPointer = (clientX: number, clientY: number) => {
+    const drag = pointerDragRef.current;
+    if (!drag?.dragging) return;
+    pointerPosRef.current = { x: clientX, y: clientY };
+    const gapIndex = computeGapIndex(clientX);
+    const outOfBounds = isPointerOutsideBar(clientY);
+    const x = clientX - drag.grabOffsetX;
+    const y = clientY - drag.grabOffsetY;
+    setDragVisual((prev) => {
+      if (!prev || prev.phase !== 'drag') return prev;
+      if (prev.x === x && prev.y === y && prev.gapIndex === gapIndex && prev.outOfBounds === outOfBounds) {
+        return prev;
+      }
+      return { ...prev, x, y, gapIndex, outOfBounds };
+    });
+  };
+
+  const updateAutoScroll = (clientX: number) => {
+    const list = tabListRef.current;
+    if (!list) return;
+    const rect = list.getBoundingClientRect();
+    const maxScroll = Math.max(0, list.scrollWidth - list.clientWidth);
+    const nearLeft = list.scrollLeft > 0 && clientX < rect.left + TAB_AUTOSCROLL_EDGE;
+    const nearRight = list.scrollLeft < maxScroll && clientX > rect.right - TAB_AUTOSCROLL_EDGE;
+    if (!nearLeft && !nearRight) {
+      stopAutoScroll();
+      return;
+    }
+    if (autoScrollRafRef.current !== null) return;
+
+    const step = () => {
+      autoScrollRafRef.current = null;
+      const drag = pointerDragRef.current;
+      const el = tabListRef.current;
+      if (!drag?.dragging || !el) return;
+      const bounds = el.getBoundingClientRect();
+      const { x, y } = pointerPosRef.current;
+      const limit = Math.max(0, el.scrollWidth - el.clientWidth);
+      let delta = 0;
+      if (x < bounds.left + TAB_AUTOSCROLL_EDGE) {
+        delta = -Math.ceil(((bounds.left + TAB_AUTOSCROLL_EDGE - x) / TAB_AUTOSCROLL_EDGE) * 12);
+      } else if (x > bounds.right - TAB_AUTOSCROLL_EDGE) {
+        delta = Math.ceil(((x - (bounds.right - TAB_AUTOSCROLL_EDGE)) / TAB_AUTOSCROLL_EDGE) * 12);
+      }
+      if (delta === 0) return;
+      const before = el.scrollLeft;
+      el.scrollLeft = Math.max(0, Math.min(limit, before + delta));
+      if (el.scrollLeft !== before) {
+        updateDragFromPointer(x, y);
+        autoScrollRafRef.current = requestAnimationFrame(step);
+      }
+    };
+    autoScrollRafRef.current = requestAnimationFrame(step);
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>, tabId: string) => {
+    if (event.button !== 0) return;
+    const tabElement = event.currentTarget.closest<HTMLElement>('[data-tab-id]');
+    const rect = tabElement?.getBoundingClientRect();
+    if (!rect) return;
+    clearSettleTimer();
+    setDragVisual(null);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointerDragRef.current = {
+      pointerId: event.pointerId,
+      tabId,
+      startX: event.clientX,
+      startY: event.clientY,
+      grabOffsetX: event.clientX - rect.left,
+      grabOffsetY: event.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+      originLeft: rect.left,
+      originTop: rect.top,
+      dragging: false,
+    };
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = pointerDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.dragging) {
+      if (!hasExceededTabDragThreshold(drag.startX, drag.startY, event.clientX, event.clientY)) return;
+      drag.dragging = true;
+      try {
+        tabBarRef.current?.setPointerCapture(event.pointerId);
+      } catch {
+        /* capture transfer is best-effort; events still bubble to the tab bar */
+      }
+      document.body.style.cursor = 'grabbing';
+      setDragVisual({
+        tabId: drag.tabId,
+        width: drag.width,
+        height: drag.height,
+        x: event.clientX - drag.grabOffsetX,
+        y: event.clientY - drag.grabOffsetY,
+        gapIndex: getInitialTabGapIndex(tabs, drag.tabId),
+        phase: 'drag',
+        settleX: 0,
+        settleY: 0,
+        outOfBounds: false,
+      });
+    }
+    event.preventDefault();
+    updateDragFromPointer(event.clientX, event.clientY);
+    updateAutoScroll(event.clientX);
+  };
+
+  const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = pointerDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    pointerDragRef.current = null;
+    if (!drag.dragging) return;
+
+    event.preventDefault();
+    stopAutoScroll();
+    document.body.style.cursor = '';
+    if (tabBarRef.current?.hasPointerCapture(event.pointerId)) {
+      tabBarRef.current.releasePointerCapture(event.pointerId);
+    }
+    const remainingIds = tabs.filter((tab) => tab.id !== drag.tabId).map((tab) => tab.id);
+    const drop = isPointerOutsideBar(event.clientY)
+      ? null
+      : resolveTabGapDrop(remainingIds, computeGapIndex(event.clientX));
+    if (drop) {
+      const gapRect = gapRef.current?.getBoundingClientRect();
+      reorderTab(drag.tabId, drop.targetId, drop.placement);
+      scheduleSettle(gapRect?.left ?? drag.originLeft, gapRect?.top ?? drag.originTop);
+    } else {
+      scheduleSettle(drag.originLeft, drag.originTop);
+    }
+  };
+
+  const handlePointerCancel = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = pointerDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    pointerDragRef.current = null;
+    if (!drag.dragging) return;
+    stopAutoScroll();
+    document.body.style.cursor = '';
+    if (tabBarRef.current?.hasPointerCapture(event.pointerId)) {
+      tabBarRef.current.releasePointerCapture(event.pointerId);
+    }
+    scheduleSettle(drag.originLeft, drag.originTop);
+  };
+
+  cancelDragRef.current = () => {
+    const drag = pointerDragRef.current;
+    if (!drag?.dragging) return;
+    pointerDragRef.current = null;
+    stopAutoScroll();
+    document.body.style.cursor = '';
+    if (tabBarRef.current?.hasPointerCapture(drag.pointerId)) {
+      tabBarRef.current.releasePointerCapture(drag.pointerId);
+    }
+    scheduleSettle(drag.originLeft, drag.originTop);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (!pointerDragRef.current?.dragging) return;
+      event.preventDefault();
+      cancelDragRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
+  useEffect(() => () => {
+    stopAutoScroll();
+    clearSettleTimer();
+    document.body.style.cursor = '';
+  }, []);
+
+  const layoutKey = `${tabs.map((tab) => tab.id).join(',')}|${
+    dragVisual?.phase === 'drag' ? `${dragVisual.tabId}:${dragVisual.gapIndex}` : ''
+  }`;
+
+  // FLIP：空隙变化时让其余标签用 transform 120ms 平移让位（只动 transform，不触发布局过渡）。
+  useLayoutEffect(() => {
+    const list = tabListRef.current;
+    if (!list) return;
+    const elements = Array.from(list.querySelectorAll<HTMLElement>('[data-tab-id]'));
+    const current = new Map<string, DOMRect>();
+    for (const element of elements) {
+      const id = element.dataset.tabId;
+      if (id) current.set(id, element.getBoundingClientRect());
+    }
+    const previous = layoutRectsRef.current;
+    const changed = layoutKeyRef.current !== layoutKey;
+    const reduceMotion = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (changed && !reduceMotion) {
+      for (const element of elements) {
+        const id = element.dataset.tabId;
+        if (!id) continue;
+        const before = previous.get(id);
+        const after = current.get(id);
+        if (!before || !after) continue;
+        const dx = before.left - after.left;
+        if (Math.abs(dx) > 0.5 && typeof element.animate === 'function') {
+          element.animate(
+            [{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }],
+            { duration: 120, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+          );
+        }
+      }
+    }
+    layoutRectsRef.current = current;
+    layoutKeyRef.current = layoutKey;
+  });
 
   const handleContextMenu = (e: React.MouseEvent, tabId: string) => {
     e.preventDefault();
@@ -108,79 +398,6 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
     ];
   };
 
-  const clearPointerDrag = () => {
-    pointerDragRef.current = null;
-    setDropTarget(null);
-  };
-
-  const getPointerDropTarget = (event: React.PointerEvent<HTMLButtonElement>) => {
-    const targetElement = document
-      .elementFromPoint(event.clientX, event.clientY)
-      ?.closest<HTMLElement>('[data-tab-id]');
-    const targetTabId = targetElement?.dataset.tabId;
-    const draggedTab = pointerDragRef.current;
-    if (!draggedTab || !targetElement || !targetTabId || targetTabId === draggedTab.tabId) {
-      return null;
-    }
-
-    const bounds = targetElement.getBoundingClientRect();
-    return {
-      tabId: targetTabId,
-      placement: getTabDropPlacement(event.clientX, bounds.left, bounds.width),
-    } satisfies { tabId: string; placement: TabDropPlacement };
-  };
-
-  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>, tabId: string) => {
-    if (event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    pointerDragRef.current = {
-      pointerId: event.pointerId,
-      tabId,
-      startX: event.clientX,
-      startY: event.clientY,
-      dragging: false,
-    };
-    setDropTarget(null);
-  };
-
-  const handlePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
-    const pointerDrag = pointerDragRef.current;
-    if (!pointerDrag || pointerDrag.pointerId !== event.pointerId) return;
-    if (!pointerDrag.dragging) {
-      if (!hasExceededTabDragThreshold(
-        pointerDrag.startX,
-        pointerDrag.startY,
-        event.clientX,
-        event.clientY,
-      )) return;
-      pointerDrag.dragging = true;
-    }
-
-    setDropTarget(getPointerDropTarget(event));
-  };
-
-  const handlePointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
-    const pointerDrag = pointerDragRef.current;
-    if (!pointerDrag || pointerDrag.pointerId !== event.pointerId) return;
-    const target = pointerDrag.dragging ? getPointerDropTarget(event) : null;
-    pointerDragRef.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    if (!pointerDrag.dragging) return;
-    event.preventDefault();
-    if (target) reorderTab(pointerDrag.tabId, target.tabId, target.placement);
-    setDropTarget(null);
-  };
-
-  const handlePointerCancel = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (pointerDragRef.current?.pointerId !== event.pointerId) return;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    clearPointerDrag();
-  };
-
   const handleRename = async (newName: string) => {
     if (!pendingRename || renaming) return;
     if (newName === pendingRename.name) {
@@ -218,15 +435,53 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
     ? pendingRename.path.replace(/[\\/][^\\/]+$/, '')
     : '';
 
+  const dragTab = dragVisual?.phase === 'drag'
+    ? tabs.find((tab) => tab.id === dragVisual.tabId)
+    : undefined;
+  const remainingTabs = dragTab ? tabs.filter((tab) => tab.id !== dragTab.id) : tabs;
+  const renderedTabs: Array<{ kind: 'tab'; tab: (typeof tabs)[number] } | { kind: 'gap' }> = [];
+  if (dragVisual && dragTab) {
+    remainingTabs.forEach((tab, index) => {
+      if (index === dragVisual.gapIndex) renderedTabs.push({ kind: 'gap' });
+      renderedTabs.push({ kind: 'tab', tab });
+    });
+    if (dragVisual.gapIndex >= remainingTabs.length) renderedTabs.push({ kind: 'gap' });
+  } else {
+    for (const tab of tabs) renderedTabs.push({ kind: 'tab', tab });
+  }
+
+  const ghostTab = dragVisual ? tabs.find((tab) => tab.id === dragVisual.tabId) : undefined;
+  const GhostIcon = ghostTab ? getFileIcon(ghostTab.name).Icon : null;
+
   return (
-    <div className="flex items-end h-10 bg-card border-b border-border select-none px-2">
+    <div
+      ref={tabBarRef}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      className="flex items-end h-10 bg-card border-b border-border select-none px-2"
+    >
       {/* 标签：直边；当前 = 与画布同底 + 顶部 2px 绿线 */}
       <div
+        ref={tabListRef}
         role="tablist"
         aria-label="打开的文件标签"
         className="flex items-end h-full overflow-x-auto scrollbar-none"
       >
-        {tabs.map((tab) => {
+        {renderedTabs.map((item) => {
+          if (item.kind === 'gap') {
+            return (
+              <div
+                key="__tab-gap__"
+                ref={gapRef}
+                data-tab-gap
+                aria-hidden="true"
+                style={{ width: dragVisual?.width ?? 0 }}
+                className="relative h-[34px] shrink-0 rounded-t-[4px] border border-b-0 border-dashed border-input bg-foreground/[0.02] before:absolute before:left-0 before:top-[6px] before:h-[22px] before:w-0.5 before:rounded-full before:bg-primary before:shadow-[var(--glow)]"
+              />
+            );
+          }
+          const tab = item.tab;
           const isActive = tab.id === activeTabId;
           const { Icon: FileIcon } = getFileIcon(tab.name);
           return (
@@ -240,14 +495,6 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              {dropTarget?.tabId === tab.id && (
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute inset-y-1.5 z-20 w-0.5 rounded-full bg-primary shadow-[var(--glow)] ${
-                    dropTarget.placement === 'before' ? 'left-0' : 'right-0'
-                  }`}
-                />
-              )}
               <FocusSafeNavigationItem
                 role="tab"
                 aria-selected={isActive}
@@ -255,10 +502,6 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                 title={tab.isMissing ? `文件已删除：${tab.path || tab.name}` : (tab.path || tab.name)}
                 activationMode="pointerup"
                 onPointerDown={(event) => handlePointerDown(event, tab.id)}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerCancel={handlePointerCancel}
-                onLostPointerCapture={handlePointerCancel}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(event) => {
                   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -326,6 +569,43 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
 
       {/* Remaining draggable area */}
       <div data-tauri-drag-region className="flex-1 min-w-[40px] h-full" />
+
+      {/* 拖动 ghost：跟随指针，松手 / 取消时 160ms 吸附回空隙或原位 */}
+      {dragVisual && ghostTab && GhostIcon && (() => {
+        const settling = dragVisual.phase === 'settling';
+        const x = settling ? dragVisual.settleX : dragVisual.x;
+        const y = settling ? dragVisual.settleY : dragVisual.y;
+        return (
+          <div
+            aria-hidden="true"
+            data-tab-ghost
+            className={`pointer-events-none fixed left-0 top-0 z-50 flex items-center gap-1.5 rounded-[4px] border border-input bg-card px-3 text-xs text-foreground shadow-[var(--floating-shadow)] ${
+              settling
+                ? 'opacity-100 transition-transform duration-[var(--motion-panel)] ease-[var(--ease-out)]'
+                : `transition-opacity duration-[var(--motion-base)] ease-[var(--ease-in-out)] ${
+                  dragVisual.outOfBounds ? 'opacity-50' : 'opacity-100'
+                }`
+            }`}
+            style={{
+              width: dragVisual.width,
+              height: dragVisual.height,
+              transform: `translate3d(${x}px, ${y}px, 0)`,
+            }}
+          >
+            {ghostTab.isMissing ? (
+              <FileWarning className="shrink-0 w-3.5 h-3.5 text-destructive" />
+            ) : (
+              <GhostIcon className="shrink-0 w-3.5 h-3.5 text-foreground" />
+            )}
+            <span className={`min-w-0 flex-1 truncate ${ghostTab.isMissing ? 'text-destructive' : ''}`}>
+              {ghostTab.name}
+            </span>
+            {ghostTab.isDirty && (
+              <span className="w-[7px] h-[7px] shrink-0 rounded-full border-[1.5px] border-current" />
+            )}
+          </div>
+        );
+      })()}
 
       {/* 右键上下文菜单 */}
       {contextMenu && (

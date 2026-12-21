@@ -5,12 +5,45 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BinBot Editor</title>
     <link rel="icon" type="image/svg+xml" href="./icon-source.svg" />
+    <script>
+      // 在首帧前按已保存主题设置 html[data-theme]，避免启动层与主界面闪黑 / 闪白。
+      (function () {
+        var theme = 'dark'
+        try {
+          theme = localStorage.getItem('binbot-theme') === 'light' ? 'light' : 'dark'
+        } catch (e) {}
+        var root = document.documentElement
+        root.classList.toggle('dark', theme === 'dark')
+        root.dataset.theme = theme
+        root.style.colorScheme = theme
+      })()
+    </script>
     <style>
+      :root {
+        --boot-bg: #101113;
+        --boot-fg: #f2f3f5;
+        --boot-muted: #9ba1ab;
+        --boot-dim: #6b717b;
+        --boot-track: #1f2125;
+        --boot-accent: #3ddc84;
+        --boot-glow: 0 0 8px rgba(61, 220, 132, 0.35);
+      }
+
+      html[data-theme="light"] {
+        --boot-bg: #f6f7f9;
+        --boot-fg: #171a1f;
+        --boot-muted: #59616d;
+        --boot-dim: #858d99;
+        --boot-track: #e5e8ec;
+        --boot-accent: #0e855c;
+        --boot-glow: 0 0 6px rgba(14, 133, 92, 0.28);
+      }
+
       html,
       body {
         margin: 0;
         height: 100%;
-        background: #101113;
+        background: var(--boot-bg);
         overflow: hidden;
       }
 
@@ -22,8 +55,8 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #101113;
-        color: #f2f3f5;
+        background: var(--boot-bg);
+        color: var(--boot-fg);
         font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
         -webkit-font-smoothing: antialiased;
       }
@@ -53,7 +86,7 @@
       #boot .boot-status {
         margin-top: 13px;
         font-size: 12.5px;
-        color: #9ba1ab;
+        color: var(--boot-muted);
         min-height: 18px;
       }
 
@@ -63,7 +96,7 @@
         right: 0;
         bottom: 0;
         height: 2px;
-        background: #1f2125;
+        background: var(--boot-track);
         overflow: hidden;
       }
 
@@ -74,8 +107,8 @@
         bottom: 0;
         width: 34%;
         border-radius: 1px;
-        background: #3ddc84;
-        box-shadow: 0 0 8px rgba(61, 220, 132, 0.35);
+        background: var(--boot-accent);
+        box-shadow: var(--boot-glow);
         animation: boot-indeterminate 1100ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
       }
 
@@ -94,7 +127,7 @@
         bottom: 14px;
         font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 10px;
-        color: #6b717b;
+        color: var(--boot-dim);
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -109,8 +142,8 @@
         box-sizing: border-box;
         min-height: 100vh;
         padding: 48px;
-        color: #f2f3f5;
-        background: #101113;
+        color: var(--boot-fg);
+        background: var(--boot-bg);
         font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
       }
 
@@ -123,7 +156,7 @@
       #startup-fallback p {
         margin: 0;
         font-size: 13px;
-        color: #9ba1ab;
+        color: var(--boot-muted);
       }
 
       #startup-fallback[hidden] {
@@ -151,7 +184,7 @@
         <div class="boot-status">正在启动…</div>
       </div>
       <div class="boot-progress" role="progressbar" aria-label="启动进度"><i></i></div>
-      <div class="boot-version">v0.16.0</div>
+      <div class="boot-version">v0.17.0</div>
     </div>
     <main id="startup-fallback" hidden role="alert">
       <h1>BinBot Editor 未能加载界面</h1>

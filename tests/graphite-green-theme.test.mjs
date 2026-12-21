@@ -59,9 +59,15 @@ test('central tokens define the A′ graphite palette, syntax colors, and effect
   assert.match(tokensSource, /'floating-shadow': '0 24px 60px rgba\(0, 0, 0, 0\.55\)'/);
   assert.match(tokensSource, /'glow': '0 0 8px rgba\(61, 220, 132, 0\.35\)'/);
   assert.match(tokensSource, /'scrim': 'rgba\(2, 6, 23, 0\.62\)'/);
-  assert.match(tokensSource, /export function applyTheme\(\): void/);
-  assert.match(tokensSource, /root\.classList\.add\('dark'\)/);
-  assert.doesNotMatch(tokensSource, /ThemeMode|readInitialTheme|light:/);
+  assert.match(tokensSource, /export type ThemeMode = 'dark' \| 'light'/);
+  assert.match(tokensSource, /export const THEME_STORAGE_KEY = 'binbot-theme'/);
+  assert.match(tokensSource, /export function getStoredTheme\(\): ThemeMode/);
+  assert.match(tokensSource, /export function setStoredTheme\(theme: ThemeMode\): void/);
+  assert.match(tokensSource, /export function applyTheme\(theme: ThemeMode = getStoredTheme\(\)\): void/);
+  assert.match(tokensSource, /root\.classList\.toggle\('dark', theme === 'dark'\)/);
+  assert.match(tokensSource, /export const LIGHT_COLOR_TOKENS = \{[\s\S]*?background: '#F6F7F9',[\s\S]*?foreground: '#171A1F',[\s\S]*?primary: '#0E855C',[\s\S]*?ring: '#2563EB',[\s\S]*?'active-line-bg': '#E9ECF0'/);
+  assert.match(tokensSource, /export const LIGHT_DIM_TOKEN = '#858D99'/);
+  assert.match(tokensSource, /export const LIGHT_SYNTAX_TOKENS = \{[\s\S]*?'syn-kw': '#6440BC',[\s\S]*?'syn-str': '#1D7552'/);
   const main = read('src/main.tsx');
   assert.match(main, /applyTheme\(\);/);
   for (const weight of ['400', '500', '600']) {
@@ -105,7 +111,8 @@ test('index.css consumes tokens and follows the motion constraints', () => {
   assert.doesNotMatch(css, /#7047e8|#6038d9|112,\s*71,\s*232|#2563eb|#60a5fa|#d0d7de/i);
   assert.match(css, /\.press-key\s*\{[\s\S]*?transform var\(--motion-fast\) var\(--ease-out\)/);
   assert.match(css, /\.press-key:active:not\(:disabled\)\s*\{\s*transform: translateY\(1px\);\s*\}/);
-  assert.match(css, /\.cm-activeLine\s*\{\s*box-shadow: inset 2px 0 0 rgb\(var\(--primary\)\);\s*\}/);
+  assert.doesNotMatch(css, /\.cm-activeLine\s*\{[^}]*box-shadow/);
+  assert.match(read('src/theme/tokens.ts'), /'active-line-bg': '#1F2125'/);
   assert.match(css, /\.cm-cursor\s*\{[\s\S]*?border-left-color: rgb\(var\(--primary\)\);[\s\S]*?box-shadow: var\(--glow\);/);
   assert.match(css, /\.cm-searchMatch \{[\s\S]*?rgb\(var\(--ring\) \/ 0\.22\)/);
   assert.match(css, /\.cm-searchMatch-selected \{[\s\S]*?rgb\(var\(--ring\)\)/);
@@ -114,15 +121,30 @@ test('index.css consumes tokens and follows the motion constraints', () => {
   assert.doesNotMatch(css, /view-transition|backdrop-blur|theme-fade|surface-well|surface-key|animate-pulse-dot/);
 });
 
-test('the light theme toggle is removed from stores, menus, and settings', () => {
-  assert.doesNotMatch(read('src/store/editorStore.ts'), /toggleTheme|theme: 'light'|theme: 'dark'|ThemeMode/);
+test('dark and light themes switch from a single persisted toolbar button', () => {
+  assert.doesNotMatch(read('src/store/editorStore.ts'), /toggleTheme|ThemeMode/);
   const app = read('src/App.tsx');
-  assert.doesNotMatch(app, /menu-toggle-theme|applyTheme|toggleThemeAnimated|toggleTheme/);
+  assert.match(app, /const \[theme, setTheme\] = useState<ThemeMode>\(\(\) => getStoredTheme\(\)\)/);
+  assert.match(app, /applyTheme\(theme\);[\s\S]*?setStoredTheme\(theme\);/);
+  assert.match(app, /setTheme\(\(current\) => \(current === 'dark' \? 'light' : 'dark'\)\)/);
+  assert.match(app, /<Toolbar[\s\S]*?theme=\{theme\}[\s\S]*?onToggleTheme=\{handleToggleTheme\}/);
+  assert.match(app, /<Editor[\s\S]*?theme=\{theme\}/);
+  assert.match(app, /<WelcomeScreen[\s\S]*?theme=\{theme\}/);
+  assert.match(app, /<Settings theme=\{theme\} \/>/);
+  const toolbar = read('src/components/Toolbar.tsx');
+  assert.match(toolbar, /import \{ Moon, PanelLeft, Search, Settings, Sun \} from 'lucide-react';/);
+  assert.match(toolbar, /theme === 'dark' \? '切换亮色模式' : '切换暗色模式'/);
+  assert.match(toolbar, /theme === 'dark' \? <Sun className="w-4 h-4" \/> : <Moon className="w-4 h-4" \/>/);
+  assert.match(toolbar, /onToggleTheme/);
   assert.doesNotMatch(read('src/utils/shortcuts.ts'), /toggle-theme|切换主题/);
   assert.doesNotMatch(read('src-tauri/src/lib.rs'), /toggle-theme|切换主题/);
-  assert.doesNotMatch(read('src/components/Settings.tsx'), /toggleTheme|RadioGroup|浅色/);
-  assert.doesNotMatch(read('src/components/Toolbar.tsx'), /切换主题|toggleTheme/);
-  assert.match(read('src/components/Settings.tsx'), /深色 · OLED/);
+  assert.match(read('src/components/Settings.tsx'), /theme === 'light' \? '浅色 · 日光' : '深色 · OLED'/);
+  assert.match(read('src/components/Settings.tsx'), /theme === 'light' \? LIGHT_COLOR_TOKENS : COLOR_TOKENS/);
+  assert.match(read('src/components/WelcomeScreen.tsx'), /theme === 'light' \? '浅色 · 日光' : '深色 · OLED'/);
+  const bootHtml = read('index.html');
+  assert.match(bootHtml, /localStorage\.getItem\('binbot-theme'\) === 'light' \? 'light' : 'dark'/);
+  assert.match(bootHtml, /html\[data-theme="light"\]/);
+  assert.match(bootHtml, /--boot-bg: #f6f7f9/);
 });
 
 test('components no longer hardcode palette colors or carry the old violet theme', () => {
@@ -143,7 +165,7 @@ test('components no longer hardcode palette colors or carry the old violet theme
 test('editor chrome uses hairline panels, signal-green current markers, and focus-blue hits', () => {
   assert.match(tabSource, /shadow-\[inset_0_2px_0_rgb\(var\(--primary\)\)\]/);
   assert.match(tabSource, /'text-muted-foreground hover:text-foreground'/);
-  assert.match(tabSource, /bg-primary shadow-\[var\(--glow\)\]/);
+  assert.match(tabSource, /before:bg-primary before:shadow-\[var\(--glow\)\]/);
   assert.match(tabSource, /w-\[7px\] h-7|w-\[7px\] h-\[7px\] rounded-full border-\[1\.5px\] border-current/);
   assert.match(fileTreeSource, /isActive[\s\S]*?'bg-accent text-accent-foreground before:absolute before:left-0 before:top-1\.5 before:bottom-1\.5 before:w-0\.5 before:rounded before:bg-primary'/);
   assert.match(fileTreeSource, /bg-card border-r border-border/);
@@ -162,13 +184,13 @@ test('CodeMirror highlight and theme consume the syntax tokens', () => {
   for (const token of ['syn-kw', 'syn-typ', 'syn-str', 'syn-num', 'syn-com', 'syn-fn', 'syn-pn']) {
     assert.match(editorSource, new RegExp(`rgb\\(var\\(--${token}\\)\\)`), token);
   }
-  assert.match(editorSource, /function buildBrandTheme\(\)/);
+  assert.match(editorSource, /function buildBrandTheme\(theme: ThemeMode\)/);
   assert.match(editorSource, /backgroundColor: 'var\(--selection-bg\)'/);
   assert.match(editorSource, /backgroundColor: 'var\(--active-line-bg\)'/);
   assert.match(editorSource, /borderLeftColor: 'rgb\(var\(--primary\)\)'/);
-  assert.match(editorSource, /\{ dark: true \}/);
-  assert.match(editorSource, /themeComp\.current\.of\(\[buildBrandTheme\(\), syntaxHighlighting\(brandHighlightStyle\)\]\)/);
-  assert.doesNotMatch(editorSource, /theme === 'dark'/);
+  assert.match(editorSource, /\{ dark: theme === 'dark' \}/);
+  assert.match(editorSource, /themeComp\.current\.of\(\[buildBrandTheme\(theme\), syntaxHighlighting\(brandHighlightStyle\)\]\)/);
+  assert.match(editorSource, /themeComp\.current\.reconfigure\(\[buildBrandTheme\(theme\), syntaxHighlighting\(brandHighlightStyle\)\]\)/);
   assert.match(editorSource, /overflow-hidden bg-background/);
 });
 

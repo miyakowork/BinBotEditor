@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useSettingsStore, EditorSettings } from '../store/settingsStore';
 import { useEditorStore } from '../store/editorStore';
-import { COLOR_TOKENS } from '../theme/tokens';
+import { COLOR_TOKENS, LIGHT_COLOR_TOKENS, type ThemeMode } from '../theme/tokens';
 import { listSystemFonts, pickFolder, listDirectory } from '../utils/fileOps';
 import CustomSelect from './ui/CustomSelect';
 import CustomSlider from './ui/CustomSlider';
@@ -212,7 +212,7 @@ function ColorRoleRow({
   );
 }
 
-function Settings() {
+function Settings({ theme = 'dark' }: { theme?: ThemeMode }) {
   const settings = useSettingsStore((s) => s.settings);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const updateShortcut = useSettingsStore((s) => s.updateShortcut);
@@ -225,6 +225,7 @@ function Settings() {
   const openFolder = useEditorStore((s) => s.openFolder);
   const catalogStatus = useAiCatalogStore((s) => s.status);
   const providers = useAiCatalogStore((s) => s.providers);
+  const palette = theme === 'light' ? LIGHT_COLOR_TOKENS : COLOR_TOKENS;
   const loadAiCatalog = useAiCatalogStore((s) => s.load);
   const vaultStatus = useAiVaultStore((s) => s.status);
   const vaultBusy = useAiVaultStore((s) => s.busy);
@@ -670,26 +671,26 @@ function Settings() {
             <>
               <ColorRoleRow
                 label="主题"
-                description="当前版本只提供深色"
-                value="深色 · OLED"
+                description="顶栏按钮切换深色 / 亮色"
+                value={theme === 'light' ? '浅色 · 日光' : '深色 · OLED'}
               />
               <ColorRoleRow
                 label="强调色"
                 description="当前、主按钮、状态点"
-                value={`信号绿 ${COLOR_TOKENS.primary}`}
-                color={COLOR_TOKENS.primary}
+                value={`信号绿 ${palette.primary}`}
+                color={palette.primary}
               />
               <ColorRoleRow
                 label="焦点色"
                 description="焦点环、选区、搜索命中"
-                value={`蓝 ${COLOR_TOKENS.ring}`}
-                color={COLOR_TOKENS.ring}
+                value={`蓝 ${palette.ring}`}
+                color={palette.ring}
               />
               <ColorRoleRow
                 label="破坏性操作"
                 description="仅删除等不可撤销动作"
-                value={`红 ${COLOR_TOKENS.destructive}`}
-                color={COLOR_TOKENS.destructive}
+                value={`红 ${palette.destructive}`}
+                color={palette.destructive}
               />
             </>
           )}
@@ -1055,7 +1056,7 @@ function Settings() {
                 id="about-title"
                 className="text-[15px] font-semibold tracking-[-0.1px] text-foreground"
               >BinBot Editor</h2>
-              <p className="mt-1 font-mono text-[11px] text-muted-foreground">版本 0.16.0</p>
+              <p className="mt-1 font-mono text-[11px] text-muted-foreground">版本 0.17.0</p>
               <p className="mt-5 max-w-sm text-[13px] leading-6 text-muted-foreground">
                 一款支持语法高亮与多标签页的现代代码编辑器
               </p>

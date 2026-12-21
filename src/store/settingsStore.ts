@@ -17,7 +17,6 @@ export interface EditorSettings {
   lineNumbers: boolean;     // default true
   bracketMatching: boolean; // default true
   autoSave: 'off' | '1s' | '5s'; // default 'off'
-  markdownLivePreview: boolean;  // Typora 式 Markdown 实时预览，default true
   aiAutoFilename: boolean;
   aiFilenameMaxChars: number;
   aiProviderId: string;
@@ -80,7 +79,6 @@ const DEFAULT_SETTINGS: EditorSettings = {
   lineNumbers: true,
   bracketMatching: true,
   autoSave: 'off',
-  markdownLivePreview: true,
   aiAutoFilename: false,
   aiFilenameMaxChars: DEFAULT_AI_FILENAME_MAX_CHARS,
   aiProviderId: DEFAULT_AI_PROVIDER_ID,

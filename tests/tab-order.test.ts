@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  getInitialTabGapIndex,
   getTabDropPlacement,
+  getTabGapIndex,
   hasExceededTabDragThreshold,
   reorderTabItems,
+  resolveTabGapDrop,
 } from '../src/utils/tabOrder.ts';
 
 interface TestTab {
@@ -67,4 +70,34 @@ test('starts pointer dragging only after meaningful movement', () => {
   assert.equal(hasExceededTabDragThreshold(100, 100, 103, 103), false);
   assert.equal(hasExceededTabDragThreshold(100, 100, 104, 103), true);
   assert.equal(hasExceededTabDragThreshold(100, 100, 96, 97), true);
+});
+
+test('live gap index follows the midpoint of the remaining tabs', () => {
+  const rects = [
+    { left: 0, width: 100 },
+    { left: 100, width: 100 },
+    { left: 200, width: 100 },
+  ];
+  assert.equal(getTabGapIndex(10, rects), 0);
+  assert.equal(getTabGapIndex(49, rects), 0);
+  assert.equal(getTabGapIndex(51, rects), 1);
+  assert.equal(getTabGapIndex(150, rects), 2);
+  assert.equal(getTabGapIndex(260, rects), 3);
+  assert.equal(getTabGapIndex(999, []), 0);
+});
+
+test('live gap drop resolves to the matching target and placement', () => {
+  assert.deepEqual(resolveTabGapDrop(['a', 'b', 'c'], 0), { targetId: 'a', placement: 'before' });
+  assert.deepEqual(resolveTabGapDrop(['a', 'b', 'c'], 1), { targetId: 'b', placement: 'before' });
+  assert.deepEqual(resolveTabGapDrop(['a', 'b', 'c'], 2), { targetId: 'c', placement: 'before' });
+  assert.deepEqual(resolveTabGapDrop(['a', 'b', 'c'], 3), { targetId: 'c', placement: 'after' });
+  assert.equal(resolveTabGapDrop([], 0), null);
+});
+
+test('dragging starts from a gap at the tab original position', () => {
+  const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  assert.equal(getInitialTabGapIndex(items, 'a'), 0);
+  assert.equal(getInitialTabGapIndex(items, 'c'), 2);
+  assert.equal(getInitialTabGapIndex(items, 'd'), 3);
+  assert.equal(getInitialTabGapIndex(items, 'missing'), 0);
 });

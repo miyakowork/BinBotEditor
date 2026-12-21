@@ -1,7 +1,8 @@
-import { PanelLeft, Search, Settings } from 'lucide-react';
+import { Moon, PanelLeft, Search, Settings, Sun } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { formatAccel, isMac } from '../utils/shortcuts';
+import type { ThemeMode } from '../theme/tokens';
 import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
 
@@ -10,9 +11,11 @@ const appIcon = new URL('../../icon-source.svg', import.meta.url).href;
 interface ToolbarProps {
   onOpenSearch: () => void;
   onToggleSidebar: () => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
 }
 
-function Toolbar({ onOpenSearch, onToggleSidebar }: ToolbarProps) {
+function Toolbar({ onOpenSearch, onToggleSidebar, theme, onToggleTheme }: ToolbarProps) {
   const tabs = useEditorStore((s) => s.tabs);
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const folderPath = useEditorStore((s) => s.folderPath);
@@ -82,6 +85,15 @@ function Toolbar({ onOpenSearch, onToggleSidebar }: ToolbarProps) {
           variant="ghost" size="icon"
         >
           <PanelLeft className="w-4 h-4" />
+        </FocusSafeButton>
+      </Tooltip>
+      <Tooltip content={theme === 'dark' ? '切换亮色模式' : '切换暗色模式'}>
+        <FocusSafeButton
+          aria-label={theme === 'dark' ? '切换亮色模式' : '切换暗色模式'}
+          onClick={onToggleTheme}
+          variant="ghost" size="icon"
+        >
+          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </FocusSafeButton>
       </Tooltip>
       <Tooltip content="设置">
