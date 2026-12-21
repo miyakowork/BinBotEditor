@@ -179,11 +179,29 @@ svg.lucide {
   background: rgb(var(--background));
   border: none;
   color: rgb(var(--dim));
+  /* 行号栏默认隐藏（保留宽度占位，正文不位移），鼠标悬停编辑区时淡入。 */
+  opacity: 0;
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+
+.cm-editor:hover .cm-gutters {
+  opacity: 1;
 }
 
 .cm-editor .cm-activeLineGutter {
   background: var(--active-line-bg);
   color: rgb(var(--foreground));
+}
+
+/* 选区按每行实际文本范围绘制（见 src/editor/selectionHighlight.ts），
+   隐藏 CodeMirror selectionLayer 的整行通栏矩形；光标层保留。 */
+.cm-editor .cm-selectionLayer {
+  display: none;
+}
+
+.cm-editor .cm-selected-text {
+  background-color: var(--selection-bg);
+  border-radius: 2px;
 }
 
 .cm-editor .cm-cursor {
@@ -298,6 +316,37 @@ svg.lucide {
   .animate-spin {
     animation: spin 800ms linear infinite !important;
   }
+}
+
+/* ============================================================
+   CodeMirror 空白点与缩进参考线（仿 IntelliJ Show Whitespaces）
+   ============================================================ */
+.cm-ws-space {
+  background-image: none;
+}
+
+.cm-editor:hover .cm-ws-space {
+  background-image: radial-gradient(circle, rgb(var(--dim) / 0.6) 0.9px, transparent 1.2px);
+  background-position: 50% 68%;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+.cm-editor .cm-line[data-indent-guides] {
+  background-image: none;
+}
+
+.cm-editor:hover .cm-line[data-indent-guides] {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgb(var(--dim) / 0.3) 0,
+    rgb(var(--dim) / 0.3) 1px,
+    transparent 1px,
+    transparent calc(var(--cm-guide-unit) * 1ch)
+  );
+  background-size: calc(var(--cm-guide-width) * 1ch) 100%;
+  background-repeat: no-repeat;
+  background-position: 6px 0;
 }
 
 /* ============================================================

@@ -13,39 +13,38 @@ const toolbarSource = readSource('src/components/MarkdownToolbar.tsx');
 
 test('editor shows the Markdown toolbar only for Markdown tabs and wires code/preview mode', () => {
   assert.match(editorSource, /import MarkdownToolbar from '\.\/MarkdownToolbar';/);
-  assert.match(editorSource, /interface EditorProps[\s\S]*?markdownSidebarMode: 'files' \| 'outline'/);
   assert.match(editorSource, /const showMarkdownToolbar = activeTab\?\.language === 'markdown';/);
-  assert.match(editorSource, /showMarkdownToolbar\s*&&\s*\([\s\S]*?<MarkdownToolbar/);
-  assert.match(editorSource, /sidebarMode=\{markdownSidebarMode\}/);
-  assert.match(editorSource, /onSidebarModeChange=\{onMarkdownSidebarModeChange\}/);
+  assert.match(editorSource, /showMarkdownToolbar\s*&&\s*<MarkdownToolbar/);
   assert.match(editorSource, /const \[markdownViewMode, setMarkdownViewMode\] = useState<'code' \| 'preview'>/);
-  assert.match(editorSource, /viewMode=\{markdownViewMode\}/);
-  assert.match(editorSource, /onViewModeChange=\{handleMarkdownViewModeChange\}/);
+  assert.match(editorSource, /import MarkdownViewSwitch from '\.\/MarkdownViewSwitch';/);
   assert.match(editorSource, /localStorage\.setItem\('markdownViewMode', mode\)/);
+  assert.match(editorSource, /<MarkdownToolbar content=\{activeTab\?\.content \?\? ''\} \/>/);
   assert.match(editorSource, /markdownPreviewMode && <MarkdownPreview content=\{activeTab\?\.content \?\? ''\} \/>/);
-  assert.doesNotMatch(editorSource, /markdownLivePreview|livePreviewEnabled|实时预览/);
+  assert.match(editorSource, /<MarkdownViewSwitch[\s\S]*?preview=\{markdownPreviewMode\}[\s\S]*?onChange=\{\(preview\) => handleMarkdownViewModeChange\(preview \? 'preview' : 'code'\)\}/);
+  assert.doesNotMatch(editorSource, /markdownLivePreview|livePreviewEnabled|实时预览|markdownSidebarMode|onMarkdownSidebarModeChange/);
   assert.equal(existsSync(new URL('../src/utils/markdownLivePreview.ts', import.meta.url)), false);
 });
 
-test('Markdown toolbar exposes sidebar modes and code/preview toggle', () => {
-  assert.match(toolbarSource, /import FocusSafeButton from '\.\/ui\/FocusSafeButton';/);
+test('Markdown toolbar keeps only the plate and word count', () => {
   assert.match(toolbarSource, />\s*MARKDOWN\s*</);
-  assert.equal((toolbarSource.match(/<FocusSafeButton\b/g) ?? []).length, 4);
-  assert.equal((toolbarSource.match(/restoreFocus="editor"/g) ?? []).length, 4);
-  assert.match(toolbarSource, /onSidebarModeChange\('files'\)/);
-  assert.match(toolbarSource, /onSidebarModeChange\('outline'\)/);
-  assert.match(toolbarSource, /onViewModeChange\('code'\)/);
-  assert.match(toolbarSource, /onViewModeChange\('preview'\)/);
-  assert.match(toolbarSource, /aria-pressed=\{sidebarMode === 'files'\}/);
-  assert.match(toolbarSource, /aria-pressed=\{sidebarMode === 'outline'\}/);
-  assert.match(toolbarSource, /aria-pressed=\{viewMode === 'code'\}/);
-  assert.match(toolbarSource, /aria-pressed=\{viewMode === 'preview'\}/);
-  assert.match(toolbarSource, />文件树</);
-  assert.match(toolbarSource, />Outline</);
-  assert.match(toolbarSource, />代码</);
-  assert.match(toolbarSource, />预览</);
-  assert.match(toolbarSource, />\s*MARKDOWN\s*<[\s\S]*?>文件树<[\s\S]*?>Outline<[\s\S]*?>代码<[\s\S]*?>预览</);
-  assert.doesNotMatch(toolbarSource, /实时预览|全屏|分栏/);
+  assert.match(toolbarSource, /词 · \{chars\.toLocaleString\('en-US'\)\} 字符/);
+  assert.equal((toolbarSource.match(/<FocusSafeButton\b/g) ?? []).length, 0);
+  assert.doesNotMatch(toolbarSource, /文件树|Outline|代码|预览|viewMode|onViewModeChange|onSidebarModeChange|sidebarMode|实时预览|全屏|分栏/);
+});
+
+test('Markdown view switch is a content-area preview switch', () => {
+  const switchSource = readSource('src/components/MarkdownViewSwitch.tsx');
+  assert.match(switchSource, /import FocusSafeButton from '\.\/ui\/FocusSafeButton';/);
+  assert.match(switchSource, /role="switch"/);
+  assert.match(switchSource, /aria-checked=\{preview\}/);
+  assert.match(switchSource, /aria-label="预览模式"/);
+  assert.match(switchSource, /onClick=\{\(\) => onChange\(!preview\)\}/);
+  assert.match(switchSource, />预览</);
+  assert.match(switchSource, /absolute right-3 top-2\.5 z-20/);
+  assert.match(switchSource, /duration-\[140ms\] ease-\[var\(--ease-spring\)\]/);
+  assert.match(switchSource, /border-primary bg-primary/);
+  assert.match(switchSource, /translate-x-\[15px\] bg-primary-foreground/);
+  assert.doesNotMatch(switchSource, /<button\b|onFocus|autoFocus/);
 });
 
 test('status bar no longer owns the Markdown live-preview action', () => {

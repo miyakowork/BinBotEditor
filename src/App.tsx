@@ -45,6 +45,7 @@ import DefaultFolderDialog from './components/DefaultFolderDialog';
 import NewFileDialog from './components/NewFileDialog';
 import SaveChangesDialog from './components/SaveChangesDialog';
 import MarkdownOutline from './components/MarkdownOutline';
+import MarkdownSidebarModeToggle from './components/MarkdownSidebarModeToggle';
 import AiVaultDialog from './components/AiVaultDialog';
 import { loadAiVaultStatus } from './ai/vaultStore';
 import { applyTheme, getStoredTheme, setStoredTheme, type ThemeMode } from './theme/tokens';
@@ -520,7 +521,13 @@ function App() {
 
   // 切换侧边栏：若当前没有打开文件夹，则打开默认工作目录（未配置时回退到 ~/binbot_editor）。
   const handleToggleSidebar = async () => {
-    const { folderPath: currentFolder, toggleSidebar } = useEditorStore.getState();
+    const state = useEditorStore.getState();
+    const currentTab = state.tabs.find((tab) => tab.id === state.activeTabId);
+    if (currentTab?.language === 'markdown') {
+      state.toggleSidebar();
+      return;
+    }
+    const { folderPath: currentFolder, toggleSidebar } = state;
     if (!currentFolder) {
       const target = await prepareDefaultFolder();
       if (target) {
@@ -838,9 +845,23 @@ function App() {
                 width={sidebarWidth}
                 content={activeTab.content}
                 documentName={activeTab.name}
+                modeToggle={activeIsMarkdown ? (
+                  <MarkdownSidebarModeToggle
+                    mode={markdownSidebarMode}
+                    onModeChange={handleMarkdownSidebarMode}
+                  />
+                ) : null}
               />
             ) : (
-              <FileTree width={sidebarWidth} />
+              <FileTree
+                width={sidebarWidth}
+                modeToggle={activeIsMarkdown ? (
+                  <MarkdownSidebarModeToggle
+                    mode={markdownSidebarMode}
+                    onModeChange={handleMarkdownSidebarMode}
+                  />
+                ) : null}
+              />
             )}
             {/* 可拖拽的分隔条：1px 发丝线 + 两侧各 4px 透明命中区，双击恢复默认宽度 */}
             <div
@@ -865,11 +886,7 @@ function App() {
 
           <div className="flex-1 min-h-0 flex flex-col">
             {activeTab ? (
-              <Editor
-                markdownSidebarMode={markdownSidebarMode}
-                onMarkdownSidebarModeChange={handleMarkdownSidebarMode}
-                theme={theme}
-              />
+              <Editor theme={theme} />
             ) : (
               <WelcomeScreen
                 onOpenFile={handleOpenFile}

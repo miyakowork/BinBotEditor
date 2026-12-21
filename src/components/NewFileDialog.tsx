@@ -400,11 +400,11 @@ function NewFileDialog({
                   </ComboboxEmpty>
                   <ComboboxList>
                     {(lang: LanguageConfig) => {
-                      const { Icon, color } = getLanguageIcon(lang.id);
+                      const { Icon } = getLanguageIcon(lang.id);
                       return (
                         <ComboboxItem key={lang.id} value={lang}>
                           <span className="flex items-center justify-start gap-2 text-left">
-                            <Icon size={16} className={`shrink-0 ${color}`} />
+                            <Icon size={16} className="shrink-0" />
                             <span className="truncate">{lang.name}</span>
                           </span>
                         </ComboboxItem>

@@ -14,5 +14,5 @@ test('language option icons and labels share a left-aligned content row', () => 
 
   assert.match(option, /className=\{`[^`]*\btext-left\b[^`]*`\}/);
   assert.match(option, /<span className="[^"]*\btext-left\b[^"]*">\{lang\.name\}<\/span>/);
-  assert.match(option, /<Icon size=\{16\} className=\{`shrink-0/);
+  assert.match(option, /<Icon size=\{16\} className="shrink-0" \/>/);
 });

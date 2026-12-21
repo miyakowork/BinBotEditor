@@ -31,7 +31,7 @@ test('language search matches names and ids and highlights the first match for E
 test('language options keep each icon next to its left-aligned label', () => {
   const option = source.match(/<ComboboxItem[\s\S]*?<\/ComboboxItem>/)?.[0] ?? '';
   assert.match(option, /className="[^"]*\bjustify-start\b[^"]*\btext-left\b[^"]*"/);
-  assert.match(option, /<Icon size=\{16\} className=\{`shrink-0/);
+  assert.match(option, /<Icon size=\{16\} className="shrink-0" \/>/);
   assert.match(option, /<span className="truncate">\{lang\.name\}<\/span>/);
 });
 

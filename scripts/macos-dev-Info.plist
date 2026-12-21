@@ -32,9 +32,9 @@
     </dict>
   </array>
   <key>CFBundleShortVersionString</key>
-  <string>0.17.1</string>
+  <string>0.18.0</string>
   <key>CFBundleVersion</key>
-  <string>7</string>
+  <string>8</string>
   <key>LSMinimumSystemVersion</key>
   <string>10.15</string>
   <key>NSPrincipalClass</key>

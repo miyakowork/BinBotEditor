@@ -10,12 +10,18 @@ try {
 } catch {
   // Missing components produce ordinary RED assertions.
 }
+const sidebarToggleSource = readFileSync(
+  new URL('../src/components/MarkdownSidebarModeToggle.tsx', import.meta.url),
+  'utf8',
+);
 
 test('Markdown Outline derives live items from active tab content and jumps by line', () => {
   assert.match(outlineSource, /parseMarkdownOutline\(content\)/);
   assert.match(outlineSource, /setPendingGoToLine\(item\.line\)/);
   assert.match(outlineSource, /paddingLeft:[\s\S]*?item\.level/);
   assert.match(outlineSource, /当前文档没有标题/);
+  assert.match(outlineSource, /modeToggle\?: ReactNode/);
+  assert.match(outlineSource, /\{modeToggle\}/);
 });
 
 test('App defaults Markdown to persisted Outline while non-Markdown falls back to files', () => {
@@ -26,7 +32,7 @@ test('App defaults Markdown to persisted Outline while non-Markdown falls back t
   assert.match(appSource, /effectiveSidebarMode === 'outline'[\s\S]*?<MarkdownOutline/);
 });
 
-test('Markdown toolbar mode selection persists and reopens a hidden sidebar directly', () => {
+test('sidebar mode toggle lives in the sidebar header and persists the choice', () => {
   const handler = appSource.match(
     /const handleMarkdownSidebarMode = useCallback\([\s\S]*?\n  \}, \[\]\);/,
   )?.[0] ?? '';
@@ -34,10 +40,27 @@ test('Markdown toolbar mode selection persists and reopens a hidden sidebar dire
   assert.match(handler, /const \{ sidebarVisible, toggleSidebar \} = useEditorStore\.getState\(\);/);
   assert.match(handler, /if \(!sidebarVisible\) toggleSidebar\(\);/);
   assert.doesNotMatch(handler, /prepareDefaultFolder|handleToggleSidebar/);
-  assert.match(
-    appSource,
-    /<Editor[\s\S]*?markdownSidebarMode=\{markdownSidebarMode\}[\s\S]*?onMarkdownSidebarModeChange=\{handleMarkdownSidebarMode\}/,
+
+  assert.match(appSource, /<MarkdownOutline[\s\S]*?modeToggle=\{activeIsMarkdown \? \([\s\S]*?<MarkdownSidebarModeToggle[\s\S]*?mode=\{markdownSidebarMode\}[\s\S]*?onModeChange=\{handleMarkdownSidebarMode\}/);
+  assert.match(appSource, /<FileTree[\s\S]*?modeToggle=\{activeIsMarkdown \? \([\s\S]*?<MarkdownSidebarModeToggle/);
+  assert.doesNotMatch(appSource, /<Editor[\s\S]*?onMarkdownSidebarModeChange=/);
+
+  assert.match(sidebarToggleSource, /aria-label="Markdown 侧栏视图"/);
+  assert.match(sidebarToggleSource, /onModeChange\('files'\)/);
+  assert.match(sidebarToggleSource, /onModeChange\('outline'\)/);
+  assert.match(sidebarToggleSource, /aria-pressed=\{mode === 'files'\}/);
+  assert.match(sidebarToggleSource, /aria-pressed=\{mode === 'outline'\}/);
+  assert.match(sidebarToggleSource, />文件树</);
+  assert.match(sidebarToggleSource, />Outline</);
+  assert.equal((sidebarToggleSource.match(/<FocusSafeButton\b/g) ?? []).length, 2);
+});
+
+test('toolbar sidebar toggle shows or hides the Markdown sidebar without opening a folder', () => {
+  const handler = appSource.slice(
+    appSource.indexOf('const handleToggleSidebar ='),
+    appSource.indexOf('// 引导弹窗'),
   );
+  assert.match(handler, /currentTab\?\.language === 'markdown'[\s\S]*?toggleSidebar\(\);[\s\S]*?return;/);
 });
 
 test('Markdown can show the sidebar without a folder and files mode has an empty state', () => {
@@ -46,6 +69,6 @@ test('Markdown can show the sidebar without a folder and files mode has an empty
     /sidebarVisible && \(activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)\)/,
   );
   assert.match(fileTreeSource, /未打开文件夹/);
-  assert.doesNotMatch(fileTreeSource, /SidebarModeToggle/);
-  assert.doesNotMatch(outlineSource, /SidebarModeToggle/);
+  assert.match(fileTreeSource, /modeToggle\?: ReactNode/);
+  assert.match(fileTreeSource, /\{modeToggle\}/);
 });

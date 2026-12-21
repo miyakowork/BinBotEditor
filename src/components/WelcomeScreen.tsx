@@ -68,7 +68,7 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile, theme = 'dark' }: 
       </div>
 
       <div className="flex shrink-0 items-center justify-between px-6 pb-6 sm:px-12 lg:px-[150px] font-mono text-[10.5px] text-dim">
-        <span>v0.17.1</span>
+        <span>v0.18.0</span>
         <span>{theme === 'light' ? '浅色 · 日光' : '深色 · OLED'}</span>
       </div>
     </div>

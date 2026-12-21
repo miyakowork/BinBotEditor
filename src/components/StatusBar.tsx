@@ -138,7 +138,7 @@ function StatusBar() {
                 <li className="px-3 py-2 text-sm text-muted-foreground italic">无匹配语言</li>
               ) : (
                 filteredLanguages.map((lang) => {
-                  const { Icon, color } = getLanguageIcon(lang.id);
+                  const { Icon } = getLanguageIcon(lang.id);
                   return (
                     <li key={lang.id}>
                       <FocusSafeButton
@@ -151,7 +151,7 @@ function StatusBar() {
                             : 'text-foreground hover:bg-muted'
                         }`}
                       >
-                        <Icon size={16} className={`shrink-0 ${color}`} />
+                        <Icon size={16} className="shrink-0" />
                         <span className="min-w-0 flex-1 text-left">{lang.name}</span>
                         {lang.id === activeTab.language && (
                           <span className="text-primary">✓</span>

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ListTree } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
@@ -9,9 +9,10 @@ interface MarkdownOutlineProps {
   width?: number;
   content: string;
   documentName: string;
+  modeToggle?: ReactNode;
 }
 
-function MarkdownOutline({ width, content, documentName }: MarkdownOutlineProps) {
+function MarkdownOutline({ width, content, documentName, modeToggle }: MarkdownOutlineProps) {
   const setPendingGoToLine = useEditorStore((state) => state.setPendingGoToLine);
   const fontSize = useSettingsStore((state) => state.settings.sidebarFontSize);
   const fontFamily = useSettingsStore((state) => state.settings.sidebarFontFamily);
@@ -21,6 +22,7 @@ function MarkdownOutline({ width, content, documentName }: MarkdownOutlineProps)
 
   return (
     <aside style={{ width: width ?? 256, fontFamily }} className="flex h-full shrink-0 flex-col overflow-hidden bg-card border-r border-border">
+      {modeToggle}
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 px-4">
         <span title={documentName} className="truncate text-[13px] font-semibold tracking-[-0.1px] text-foreground">
           {documentName}

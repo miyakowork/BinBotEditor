@@ -10,6 +10,7 @@ const editorSource = read('src/components/Editor.tsx');
 const tabSource = read('src/components/TabBar.tsx');
 const fileTreeSource = read('src/components/FileTree.tsx');
 const markdownToolbarSource = read('src/components/MarkdownToolbar.tsx');
+const sidebarModeToggleSource = read('src/components/MarkdownSidebarModeToggle.tsx');
 const jsonToolbarSource = read('src/components/JsonToolbar.tsx');
 const fileIconsSource = read('src/utils/fileIcons.ts');
 
@@ -112,7 +113,8 @@ test('index.css consumes tokens and follows the motion constraints', () => {
   assert.match(css, /\.press-key\s*\{[\s\S]*?transform var\(--motion-fast\) var\(--ease-out\)/);
   assert.match(css, /\.press-key:active:not\(:disabled\)\s*\{\s*transform: translateY\(1px\);\s*\}/);
   assert.doesNotMatch(css, /\.cm-activeLine\s*\{[^}]*box-shadow/);
-  assert.match(css, /\.cm-editor \.cm-gutters \{\s*(?:\/\*[\s\S]*?\*\/\s*)?background: rgb\(var\(--background\)\);/);
+  assert.match(css, /\.cm-editor \.cm-gutters \{[\s\S]*?background: rgb\(var\(--background\)\);[\)\s\S]*?opacity: 0;[\s\S]*?\}/);
+  assert.match(css, /\.cm-editor:hover \.cm-gutters \{\s*opacity: 1;\s*\}/);
   assert.match(css, /\.cm-editor \.cm-activeLineGutter \{\s*background: var\(--active-line-bg\);/);
   assert.match(editorSource, /'\.cm-activeLineGutter': \{\s*backgroundColor: 'var\(--active-line-bg\)'/);
   assert.match(read('src/theme/tokens.ts'), /'active-line-bg': '#1F2125'/);
@@ -160,7 +162,7 @@ test('components no longer hardcode palette colors or carry the old violet theme
     assert.deepEqual(paletteMatches, [], `${file} hardcodes palette classes: ${paletteMatches.join(', ')}`);
   }
   assert.doesNotMatch(editorSource, /oneDark|defaultHighlightStyle/);
-  assert.match(markdownToolbarSource, /after:bg-primary/);
+  assert.match(sidebarModeToggleSource, /after:bg-primary/);
   assert.doesNotMatch(markdownToolbarSource, /sky-|blue-/);
   assert.doesNotMatch(jsonToolbarSource, /amber-|emerald-|red-/);
 });
@@ -176,8 +178,10 @@ test('editor chrome uses hairline panels, signal-green current markers, and focu
   assert.match(read('src/App.tsx'), /flex-1 min-h-0 flex/);
   assert.match(read('src/components/StatusBar.tsx'), /shadow-\[var\(--glow\)\] animate-save-pulse/);
   assert.match(read('src/editor/searchPanel.tsx'), /rounded-xl border border-input bg-card/);
-  assert.match(markdownToolbarSource, /after:origin-left after:scale-x-0 after:bg-primary/);
-  assert.match(fileIconsSource, /color: 'text-muted-foreground'/);
+  assert.match(sidebarModeToggleSource, /after:origin-left after:scale-x-0 after:bg-primary/);
+  assert.match(fileIconsSource, /BRAND_COLORS/);
+  assert.match(read('src/utils/brandIconPaths.ts'), /BRAND_ICON_PATHS/);
+  assert.match(fileIconsSource, /javascript: '#F7DF1E'/);
   assert.doesNotMatch(fileIconsSource, /text-(?:yellow|blue|green|red|orange|pink|indigo|cyan|purple|gray)-\d/);
 });
 

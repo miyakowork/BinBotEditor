@@ -44,6 +44,7 @@ import ContextMenu, { type MenuItem } from './ContextMenu';
 import JsonToolbar, { type JsonToolStatus } from './JsonToolbar';
 import MarkdownToolbar from './MarkdownToolbar';
 import MarkdownPreview from './MarkdownPreview';
+import MarkdownViewSwitch from './MarkdownViewSwitch';
 import {
   cursorTargetForContextMenu,
   getContextMenuAvailability,
@@ -73,6 +74,8 @@ import {
   unescapeJsonContent,
 } from '../editor/jsonTools';
 import { createBinBotSearchPanel } from '../editor/searchPanel';
+import { editorWhitespace } from '../editor/whitespace';
+import { editorSelectionHighlight } from '../editor/selectionHighlight';
 
 const jsonLintSource = (view: EditorView) => {
   const doc = view.state.doc;
@@ -101,14 +104,13 @@ const brandHighlightStyle = HighlightStyle.define([
   { tag: [tags.definition(tags.variableName), tags.definition(tags.propertyName), tags.propertyName, tags.variableName], color: 'rgb(var(--foreground))' },
   { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], color: 'rgb(var(--syn-com))', fontStyle: 'normal' },
   { tag: [tags.operator, tags.punctuation, tags.separator, tags.bracket, tags.angleBracket, tags.squareBracket, tags.paren, tags.brace, tags.contentSeparator, tags.processingInstruction, tags.documentMeta, tags.annotation, tags.meta], color: 'rgb(var(--syn-pn))' },
-  { tag: [tags.heading, tags.heading1, tags.heading2, tags.heading3, tags.heading4, tags.heading5, tags.heading6], color: 'rgb(var(--foreground))', fontWeight: '600', textDecoration: 'none' },
-  { tag: [tags.strong], fontWeight: '600', color: 'rgb(var(--foreground))' },
-  { tag: [tags.emphasis], fontStyle: 'italic' },
-  { tag: [tags.strikethrough], textDecoration: 'line-through' },
+  { tag: [tags.heading, tags.heading1, tags.heading2, tags.heading3, tags.heading4, tags.heading5, tags.heading6], color: 'rgb(var(--syn-typ))', fontWeight: '600', textDecoration: 'none' },
+  { tag: [tags.strong], fontWeight: '600', color: 'rgb(var(--syn-num))' },
+  { tag: [tags.emphasis], fontStyle: 'italic', color: 'rgb(var(--syn-fn))' },
+  { tag: [tags.strikethrough], textDecoration: 'line-through', color: 'rgb(var(--muted-foreground))' },
   { tag: [tags.link, tags.url], color: 'rgb(var(--syn-typ))', textDecoration: 'underline' },
   { tag: [tags.monospace], color: 'rgb(var(--syn-str))' },
   { tag: [tags.quote], color: 'rgb(var(--muted-foreground))', fontStyle: 'italic' },
-  { tag: [tags.list], color: 'rgb(var(--dim))' },
   { tag: [tags.inserted], color: 'rgb(var(--syn-str))' },
   { tag: [tags.deleted], color: 'rgb(var(--destructive))' },
   { tag: [tags.changed], color: 'rgb(var(--syn-num))' },
@@ -194,12 +196,10 @@ function buildBrandTheme(theme: ThemeMode) {
  * - Uses compartments to reconfigure language / theme / settings without rebuilding state.
  */
 interface EditorProps {
-  markdownSidebarMode: 'files' | 'outline';
-  onMarkdownSidebarModeChange: (mode: 'files' | 'outline') => void;
   theme: ThemeMode;
 }
 
-function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange, theme }: EditorProps) {
+function Editor({ theme }: EditorProps) {
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const tabs = useEditorStore((s) => s.tabs);
   const updateContent = useEditorStore((s) => s.updateContent);
@@ -403,6 +403,8 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange, theme }: Edi
           activeTab.language === 'markdown' ? markdownInput() : [],
         ),
         jsonLintComp.current.of(activeTab.language === 'json' ? [jsonLinterExtension] : []),
+        editorWhitespace(),
+        editorSelectionHighlight(),
         themeComp.current.of([buildBrandTheme(theme), syntaxHighlighting(brandHighlightStyle)]),
         settingsThemeComp.current.of(buildSettingsTheme(s.fontSize, s.fontFamily, s.editorLineHeight)),
         updateListener,
@@ -908,22 +910,22 @@ function Editor({ markdownSidebarMode, onMarkdownSidebarModeChange, theme }: Edi
           onCompactCopy={() => void handleCompactCopy()}
         />
       )}
-      {showMarkdownToolbar && (
-        <MarkdownToolbar
-          sidebarMode={markdownSidebarMode}
-          onSidebarModeChange={onMarkdownSidebarModeChange}
-          viewMode={markdownViewMode}
-          onViewModeChange={handleMarkdownViewModeChange}
-          content={activeTab?.content ?? ''}
+      {showMarkdownToolbar && <MarkdownToolbar content={activeTab?.content ?? ''} />}
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        {markdownPreviewMode && <MarkdownPreview content={activeTab?.content ?? ''} />}
+        <div
+          ref={hostRef}
+          onPointerDownCapture={handleEditorPointerDownCapture}
+          onContextMenu={handleContextMenu}
+          className={markdownPreviewMode ? 'hidden' : 'flex-1 min-h-0 overflow-hidden bg-background'}
         />
-      )}
-      {markdownPreviewMode && <MarkdownPreview content={activeTab?.content ?? ''} />}
-      <div
-        ref={hostRef}
-        onPointerDownCapture={handleEditorPointerDownCapture}
-        onContextMenu={handleContextMenu}
-        className={markdownPreviewMode ? 'hidden' : 'flex-1 min-h-0 overflow-hidden bg-background'}
-      />
+        {showMarkdownToolbar && (
+          <MarkdownViewSwitch
+            preview={markdownPreviewMode}
+            onChange={(preview) => handleMarkdownViewModeChange(preview ? 'preview' : 'code')}
+          />
+        )}
+      </div>
       {contextMenu && (
         <ContextMenu
           x={contextMenu.x}

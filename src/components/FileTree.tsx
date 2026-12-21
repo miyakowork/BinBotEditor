@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MouseEvent as ReactMouseEvent } from 'react';
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import {
   ChevronRight,
   ChevronDown,
@@ -269,8 +269,8 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
             )
           ) : (
             (() => {
-              const { Icon, color } = getFileIcon(entry.name);
-              return <Icon className={`w-4 h-4 ${isActive ? 'text-foreground' : color}`} />;
+              const { Icon } = getFileIcon(entry.name);
+              return <Icon className="w-4 h-4" />;
             })()
           )}
         </span>
@@ -376,9 +376,10 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
 
 interface FileTreeProps {
   width?: number;
+  modeToggle?: ReactNode;
 }
 
-function FileTree({ width }: FileTreeProps) {
+function FileTree({ width, modeToggle }: FileTreeProps) {
   const folderPath = useEditorStore((s) => s.folderPath);
   const folderTree = useEditorStore((s) => s.folderTree);
   const folderTreeVersion = useEditorStore((s) => s.folderTreeVersion);
@@ -421,6 +422,7 @@ function FileTree({ width }: FileTreeProps) {
       style={{ width: width ?? 256 }}
       className="shrink-0 h-full flex flex-col overflow-hidden bg-card border-r border-border select-none"
     >
+      {modeToggle}
       {/* 标题 = 文件夹名 */}
       <div className="flex items-center justify-between h-11 px-4 shrink-0">
         <span

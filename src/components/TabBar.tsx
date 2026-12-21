@@ -521,7 +521,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
                 {tab.isMissing ? (
                   <FileWarning className="shrink-0 w-3.5 h-3.5 text-destructive" />
                 ) : (
-                  <FileIcon className={`shrink-0 w-3.5 h-3.5 ${isActive ? 'text-foreground' : 'text-muted-foreground'}`} />
+                  <FileIcon className="shrink-0 w-3.5 h-3.5" />
                 )}
 
                 <span className={`truncate flex-1 ${tab.isMissing ? 'text-destructive' : ''}`}>
@@ -595,7 +595,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
             {ghostTab.isMissing ? (
               <FileWarning className="shrink-0 w-3.5 h-3.5 text-destructive" />
             ) : (
-              <GhostIcon className="shrink-0 w-3.5 h-3.5 text-foreground" />
+              <GhostIcon className="shrink-0 w-3.5 h-3.5" />
             )}
             <span className={`min-w-0 flex-1 truncate ${ghostTab.isMissing ? 'text-destructive' : ''}`}>
               {ghostTab.name}
