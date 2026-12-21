@@ -24,9 +24,9 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.17.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.17.1 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.17.0/BinBotEditor-0.17.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.17.1/BinBotEditor-0.17.1-macOS-arm64.dmg',
 } as const
 
 export const navigationItems = [
@@ -67,9 +67,21 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.17.0',
+    version: 'v0.17.1',
     date: '2026-12-21',
     latest: true,
+    summary: '细节修复与视觉调整：应用图标占比调整、行号栏不透明修复、Markdown 预览全宽与顶栏精简。',
+    highlights: [
+      '应用图标调整为方案 2：机身 864×864、内部内容放大、提亮顶部边缘高光并收紧阴影，重新生成全平台图标。',
+      '修复编辑器行号栏透明导致横向滚动时正文与行号重叠：行号栏改为不透明画布底色，当前行号格与当前行高亮一致。',
+      'Markdown 预览模式改为全宽展示，代码块 / 表格 / 图片铺满主内容区；移除顶栏左侧的应用图标与软件名称，仅保留当前路径。',
+      '版本升级至 0.17.1 · build 7。',
+    ],
+  },
+  {
+    version: 'v0.17.0',
+    date: '2026-12-21',
+    latest: false,
     summary: '新增亮色模式与多项编辑体验改进：冷灰日光主题单按钮切换、Markdown 代码 / 预览两态、Tab 实时让位拖动与侧边栏拖动调整。',
     highlights: [
       '新增方案 B「冷灰日光」亮色主题：顶栏单个图标按钮切换深色 / 亮色并记忆（localStorage binbot-theme），启动加载层按主题渲染避免闪黑闪白；CodeMirror、Markdown 预览、设置与欢迎页全部适配。',
@@ -329,12 +341,12 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.17.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
+    answer: 'v0.17.1 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.17.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
+    answer: 'v0.17.1 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
   },
   {
     id: 'local-files',
