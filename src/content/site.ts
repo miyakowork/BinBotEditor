@@ -24,9 +24,9 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.17.1 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.18.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.17.1/BinBotEditor-0.17.1-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.18.0/BinBotEditor-0.18.0-macOS-arm64.dmg',
 } as const
 
 export const navigationItems = [
@@ -67,9 +67,22 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.17.1',
+    version: 'v0.18.0',
     date: '2026-12-21',
     latest: true,
+    summary: '编辑器体验更新：悬停显示行号与缩进参考线、按文本高亮选区、Markdown 语法高亮与侧栏/预览开关调整、全语言品牌色文件图标。',
+    highlights: [
+      '行号栏、空白点与缩进参考线默认隐藏，鼠标悬停编辑区时淡入显示（行号栏保留宽度占位不位移）；空格渲染为低调小点并按 tabSize 绘制缩进参考线。',
+      '选区改为只高亮每行实际选中的文本，不再出现整行通栏蓝色块，空白行与行尾不涂色；保留独立光标与辉光。',
+      'Markdown：代码模式补齐语法配色（标题青、加粗橙、斜体蓝、链接蓝、代码绿）；「文件树 / Outline」分段移到侧边栏顶部；「代码 / 预览」改为内容区右上角悬浮的「预览」开关。',
+      '30 种语言全部使用独立品牌色文件图标（文件树、标签页、状态栏与新建文件语言选择统一映射），补齐 C/C++、SQL、TOML、Properties、Nginx、Dockerfile、Diff、Makefile、.env 等类型。',
+      '版本升级至 0.18.0 · build 8。',
+    ],
+  },
+  {
+    version: 'v0.17.1',
+    date: '2026-12-21',
+    latest: false,
     summary: '细节修复与视觉调整：应用图标占比调整、行号栏不透明修复、Markdown 预览全宽与顶栏精简。',
     highlights: [
       '应用图标调整为方案 2：机身 864×864、内部内容放大、提亮顶部边缘高光并收紧阴影，重新生成全平台图标。',
@@ -341,12 +354,12 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.17.1 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
+    answer: 'v0.18.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.17.1 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
+    answer: 'v0.18.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
   },
   {
     id: 'local-files',
