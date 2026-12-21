@@ -6,7 +6,7 @@ import { useMotionPreferences } from '../hooks/useMotionPreferences'
 const demoSteps = [
   { id: 'open', label: '打开文件' },
   { id: 'edit', label: '专注编辑' },
-  { id: 'preview', label: '实时预览' },
+  { id: 'preview', label: '预览模式' },
 ] as const
 
 export function ProductDemo() {
@@ -55,7 +55,7 @@ export function ProductDemo() {
               <span className="code-line"><span className="code-line-number">06</span><span>  search: {'{'} scope: <span className="code-string">'folder'</span> {'}'},</span></span>
               <span className="code-line"><span className="code-line-number">07</span><span>{'}'})</span></span>
               <span className="code-line"><span className="code-line-number">08</span><span>{' '}</span></span>
-              <span className="code-line"><span className="code-line-number">09</span><span>  <span className="code-comment">// 跨文件搜索、语法高亮、实时预览</span></span></span>
+              <span className="code-line"><span className="code-line-number">09</span><span>  <span className="code-comment">// 跨文件搜索、语法高亮、预览模式</span></span></span>
               <span className="code-line"><span className="code-line-number">10</span><span>  <span className="code-comment">// 都在本机完成，不依赖云端。</span></span></span>
               <span className="code-line"><span className="code-line-number">11</span><span><span className="code-keyword">const</span> files = <span className="code-keyword">await</span> workspace.<span className="code-function">openFolder</span>()</span></span>
               <span className="code-line"><span className="code-line-number">12</span><span><span className="code-keyword">await</span> files.<span className="code-function">restoreSession</span>()</span></span>
@@ -63,16 +63,16 @@ export function ProductDemo() {
           </div>
           <aside
             className="preview-pane"
-            aria-label="Markdown 实时预览"
+            aria-label="Markdown 预览"
             data-demo-active={previewActive}
           >
-            <span className="preview-k">实时预览</span>
+            <span className="preview-k">预览模式</span>
             <h3>本地优先的工作流</h3>
             <p>无需离开工作区，即可完成编写、预览与搜索。</p>
             <ul>
               <li>30+ 语言高亮</li>
               <li>跨文件搜索</li>
-              <li>Markdown 实时预览</li>
+              <li>Markdown 预览模式</li>
             </ul>
           </aside>
         </div>

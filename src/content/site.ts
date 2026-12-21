@@ -24,9 +24,9 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.16.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.17.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.16.0/BinBotEditor-0.16.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.17.0/BinBotEditor-0.17.0-macOS-arm64.dmg',
 } as const
 
 export const navigationItems = [
@@ -54,7 +54,7 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
   {
     id: 'markdown', index: '02', eyebrow: 'Markdown 工作流',
     title: '写作与预览，不必来回切换。',
-    description: '实时预览、文档大纲、GFM 和代码块高亮，让技术文档与代码处于同一工作区。',
+    description: '代码 / 预览两态切换、文档大纲、GFM 和代码块高亮，让技术文档与代码处于同一工作区。',
     metric: 'MD',
   },
   {
@@ -67,9 +67,21 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.16.0',
+    version: 'v0.17.0',
     date: '2026-12-21',
     latest: true,
+    summary: '新增亮色模式与多项编辑体验改进：冷灰日光主题单按钮切换、Markdown 代码 / 预览两态、Tab 实时让位拖动与侧边栏拖动调整。',
+    highlights: [
+      '新增方案 B「冷灰日光」亮色主题：顶栏单个图标按钮切换深色 / 亮色并记忆（localStorage binbot-theme），启动加载层按主题渲染避免闪黑闪白；CodeMirror、Markdown 预览、设置与欢迎页全部适配。',
+      'Markdown 取消行内实时预览：工具条改为「代码 / 预览」两态切换，预览模式安全渲染标题、列表、任务项、代码块、表格、引用与图片。',
+      '文件 Tab 拖动改为实时让位：ghost 跟随指针、其余标签 120ms 平移让出空隙，支持拖到末尾空白、Esc / 拖出取消与边缘自动滚动；侧边栏分隔线加宽命中区并可拖动 / 双击复位宽度。',
+      '编辑器当前行改为灰白背景高亮并去掉绿色左边框，避免与绿色光标互相干扰；版本升级至 0.17.0 · build 6。',
+    ],
+  },
+  {
+    version: 'v0.16.0',
+    date: '2026-12-21',
+    latest: false,
     summary: '重新加入 JSON 格式化：支持带注释的 JSON（JSONC）、容错格式化与错误位置提示，保持安装包轻量。',
     highlights: [
       'JSON 工具栏新增「格式化」按钮：基于 jsonc-parser 的 token 级重排，保留注释、尾逗号、重复 key 与原始大整数字面量。',
@@ -317,12 +329,12 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.16.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
+    answer: 'v0.17.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.16.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
+    answer: 'v0.17.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
   },
   {
     id: 'local-files',

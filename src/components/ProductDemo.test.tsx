@@ -75,13 +75,13 @@ describe('ProductDemo', () => {
     const user = userEvent.setup()
     render(<ProductDemo />)
     const demo = screen.getByRole('region', { name: 'BinBotEditor 编辑工作流演示' })
-    const previewStep = screen.getByRole('button', { name: '实时预览' })
+    const previewStep = screen.getByRole('button', { name: '预览模式' })
 
     await user.click(previewStep)
 
     expect(demo).toHaveAttribute('data-demo-step', 'preview')
     expect(previewStep).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('complementary', { name: 'Markdown 实时预览' })).toHaveAttribute('data-demo-active', 'true')
+    expect(screen.getByRole('complementary', { name: 'Markdown 预览' })).toHaveAttribute('data-demo-active', 'true')
   })
 
   it('uses neutral spans for code syntax instead of semantic text elements', () => {

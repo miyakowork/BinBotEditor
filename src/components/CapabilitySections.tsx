@@ -16,7 +16,7 @@ function renderCapabilityVisual(id: CapabilityChapter['id']) {
       return (
         <div className="document-outline">
           <div className="document-outline__preview">
-            <span>实时预览</span>
+            <span>代码 / 预览</span>
             <strong>文档大纲</strong>
             <span>GFM</span>
           </div>
