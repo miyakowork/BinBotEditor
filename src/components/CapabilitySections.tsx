@@ -26,7 +26,7 @@ function renderCapabilityVisual(id: CapabilityChapter['id']) {
     case 'json':
       return (
         <div className="json-tools">
-          {['深度解析', '全部折叠', '转义', '压缩复制'].map((tool) => <span key={tool}>{tool}</span>)}
+          {['格式化', '深度解析', '全部折叠', '转义', '压缩复制'].map((tool) => <span key={tool}>{tool}</span>)}
         </div>
       )
     default: {

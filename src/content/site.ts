@@ -24,9 +24,9 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.15.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.16.0 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.15.0/BinBotEditor-0.15.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.16.0/BinBotEditor-0.16.0-macOS-arm64.dmg',
 } as const
 
 export const navigationItems = [
@@ -60,16 +60,28 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
   {
     id: 'json', index: '03', eyebrow: 'JSON 编辑',
     title: 'JSON 不只是纯文本。',
-    description: '深度解析、折叠与展开、转义与反转义、压缩复制集中完成。',
+    description: '格式化、深度解析、折叠与展开、转义与反转义、压缩复制集中完成。',
     metric: '{}',
   },
 ]
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.15.0',
+    version: 'v0.16.0',
     date: '2026-12-21',
     latest: true,
+    summary: '重新加入 JSON 格式化：支持带注释的 JSON（JSONC）、容错格式化与错误位置提示，保持安装包轻量。',
+    highlights: [
+      'JSON 工具栏新增「格式化」按钮：基于 jsonc-parser 的 token 级重排，保留注释、尾逗号、重复 key 与原始大整数字面量。',
+      '支持带注释和尾逗号的 JSON / JSONC，.json 与 .jsonc 文件都会显示 JSON 工具栏；不把内容转换成 JS 对象，避免大整数精度丢失。',
+      '局部语法错误也能格式化：仍会重排可识别内容，并在工具栏和编辑器内联波浪线提示行列与中文错误说明（缺少逗号、括号未闭合等 16 类）。',
+      '保持轻量：仅新增约 9KB 的 jsonc-parser 依赖，安装包体积基本不变；版本升级至 0.16.0 · build 5。',
+    ],
+  },
+  {
+    version: 'v0.15.0',
+    date: '2026-12-21',
+    latest: false,
     summary: '移除全部离线格式化功能，只保留语法高亮、搜索、Markdown 预览与 JSON 工具，安装包大幅瘦身。',
     highlights: [
       '移除 Prettier、Ruff、ktfmt 等 14 种离线格式化引擎，以及编辑器内的格式化入口（右键菜单、Alt+Shift+F、JSON 工具栏格式化按钮）。',
@@ -305,12 +317,12 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.15.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
+    answer: 'v0.16.0 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.15.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
+    answer: 'v0.16.0 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
   },
   {
     id: 'local-files',
