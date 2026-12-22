@@ -179,12 +179,15 @@ svg.lucide {
   background: rgb(var(--background));
   border: none;
   color: rgb(var(--dim));
-  /* 行号栏默认隐藏（保留宽度占位，正文不位移），鼠标悬停编辑区时淡入。 */
+}
+
+/* 行号常驻；仅折叠箭头所在的 fold gutter 默认隐藏（保留列宽占位），鼠标悬停行号栏时淡入。 */
+.cm-editor .cm-foldGutter {
   opacity: 0;
   transition: opacity var(--motion-base) var(--ease-out);
 }
 
-.cm-editor:hover .cm-gutters {
+.cm-editor .cm-gutters:hover .cm-foldGutter {
   opacity: 1;
 }
 
@@ -202,6 +205,11 @@ svg.lucide {
 .cm-editor .cm-selected-text {
   background-color: var(--selection-bg);
   border-radius: 2px;
+  /* 背景向文字四周外扩一点（负 margin 抵消 padding，不影响布局与光标位置）。 */
+  padding: 1px 2px;
+  margin: -1px -2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .cm-editor .cm-cursor {
@@ -322,10 +330,6 @@ svg.lucide {
    CodeMirror 空白点与缩进参考线（仿 IntelliJ Show Whitespaces）
    ============================================================ */
 .cm-ws-space {
-  background-image: none;
-}
-
-.cm-editor:hover .cm-ws-space {
   background-image: radial-gradient(circle, rgb(var(--dim) / 0.6) 0.9px, transparent 1.2px);
   background-position: 50% 68%;
   background-repeat: no-repeat;
@@ -333,10 +337,6 @@ svg.lucide {
 }
 
 .cm-editor .cm-line[data-indent-guides] {
-  background-image: none;
-}
-
-.cm-editor:hover .cm-line[data-indent-guides] {
   background-image: repeating-linear-gradient(
     to right,
     rgb(var(--dim) / 0.3) 0,

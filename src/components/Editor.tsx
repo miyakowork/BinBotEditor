@@ -76,6 +76,7 @@ import {
 import { createBinBotSearchPanel } from '../editor/searchPanel';
 import { editorWhitespace } from '../editor/whitespace';
 import { editorSelectionHighlight } from '../editor/selectionHighlight';
+import { planBlankUntitledPaste } from '../utils/pasteToFile';
 
 const jsonLintSource = (view: EditorView) => {
   const doc = view.state.doc;
@@ -204,6 +205,7 @@ function Editor({ theme }: EditorProps) {
   const tabs = useEditorStore((s) => s.tabs);
   const updateContent = useEditorStore((s) => s.updateContent);
   const updateCursor = useEditorStore((s) => s.updateCursor);
+  const setLanguage = useEditorStore((s) => s.setLanguage);
   const pendingGoToLine = useEditorStore((s) => s.pendingGoToLine);
   const setPendingGoToLine = useEditorStore((s) => s.setPendingGoToLine);
   const renameUnsavedTab = useEditorStore((s) => s.renameUnsavedTab);
@@ -378,7 +380,18 @@ function Editor({ theme }: EditorProps) {
       const currentId = mountedTabId.current;
       if (!currentId) return;
       if (update.docChanged) {
-        updateContent(currentId, update.state.doc.toString());
+        const nextContent = update.state.doc.toString();
+        updateContent(currentId, nextContent);
+        if (update.transactions.some((tr) => tr.isUserEvent('input.paste'))) {
+          const tab = useEditorStore.getState().tabs.find((item) => item.id === currentId);
+          const plan = tab
+            ? planBlankUntitledPaste(tab, update.startState.doc.toString(), nextContent)
+            : null;
+          if (plan) {
+            setLanguage(currentId, plan.language);
+            renameUnsavedTab(currentId, plan.name);
+          }
+        }
       }
       if (update.selectionSet || update.docChanged) {
         const pos = update.state.selection.main.head;

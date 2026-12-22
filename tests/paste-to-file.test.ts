@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { detectPastedFile, isEditablePasteTarget } from '../src/utils/pasteToFile.ts';
+import {
+  detectPastedFile,
+  isEditablePasteTarget,
+  planBlankUntitledPaste,
+  pastedUntitledName,
+} from '../src/utils/pasteToFile.ts';
 
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const editorSource = readFileSync(new URL('../src/components/Editor.tsx', import.meta.url), 'utf8');
 
 test('detects strict JSON objects and arrays', () => {
   assert.deepEqual(detectPastedFile('{"ok":true,"items":[1,2]}'), {
@@ -110,7 +116,7 @@ test('allows paste-to-file handling for non-editable or missing targets', () => 
   assert.equal(isEditablePasteTarget(null), false);
 });
 
-test('App opens supported plain-text paste directly as an extensionless untitled tab', () => {
+test('App opens supported plain-text paste as an untitled tab with the detected extension', () => {
   const pasteHandler = appSource.match(
     /const handlePaste = [\s\S]*?window\.addEventListener\('paste', handlePaste\)/,
   )?.[0] ?? '';
@@ -123,7 +129,93 @@ test('App opens supported plain-text paste directly as an extensionless untitled
   assert.doesNotMatch(pasteHandler, /pickFileToSave/);
   assert.match(
     pasteHandler,
-    /addTab\(\{ name: createUntitledName\(\), path: null, content: text, language: detected\.language \}\)/,
+    /addTab\(\{ name: pastedUntitledName\(createUntitledName\(\), detected\.language\), path: null, content: text, language: detected\.language \}\)/,
   );
   assert.doesNotMatch(pasteHandler, /setPendingPastedFile|setNewFileOpen|prepareDefaultFolder/);
+});
+
+test('extends detection to common programming, markup, config, and prose languages', () => {
+  const samples: Array<[string, string, string]> = [
+    ['TypeScript', 'interface User {\n  name: string;\n}\nconst u: User = { name: "a" };', 'typescript'],
+    ['Python', 'def greet(name):\n    print(f"Hello {name}")\n\nif __name__ == "__main__":\n    greet("Ada")', 'python'],
+    ['HTML', '<div class="app">\n  <h1>Hello</h1>\n</div>', 'html'],
+    ['CSS', 'body {\n  color: red;\n  background: #fff;\n}', 'css'],
+    ['SCSS', '$primary: #0e855c;\n.btn {\n  color: $primary;\n  &:hover { color: blue; }\n}', 'scss'],
+    ['Less', '@base: #f938ab;\n.box { color: @base; }', 'less'],
+    ['C/C++', '#include <iostream>\nusing namespace std;\nint main() { cout << "hi"; }', 'cpp'],
+    ['Rust', 'fn main() {\n    let mut x = 1;\n    println!("{}", x);\n}', 'rust'],
+    ['PHP', '<?php\n$name = "Ada";\necho $name;', 'php'],
+    ['SQL', 'SELECT id, name FROM users WHERE active = 1;', 'sql'],
+    ['XML', '<?xml version="1.0"?>\n<root><item>1</item></root>', 'xml'],
+    ['YAML', 'name: demo\nversion: 1.0\nitems:\n  - one\n  - two', 'yaml'],
+    ['TOML', '[package]\nname = "demo"\nversion = "0.1.0"', 'toml'],
+    ['Properties', 'APP_NAME=binbot\nPORT=3000\nDEBUG=true', 'properties'],
+    ['Go', 'package main\n\nimport "fmt"\n\nfunc main() {\n\tfmt.Println("hi")\n}', 'go'],
+    ['Ruby', 'def greet(name)\n  puts "Hello #{name}"\nend', 'ruby'],
+    ['Swift', 'import Foundation\n\nstruct User {\n  let name: String\n}', 'swift'],
+    ['Kotlin', 'data class User(val name: String, val age: Int)\nfun main() { println("hi") }', 'kotlin'],
+    ['Nginx', 'server {\n  listen 80;\n  location / {\n    proxy_pass http://localhost:3000;\n  }\n}', 'nginx'],
+    ['Dockerfile', 'FROM node:20-alpine\nWORKDIR /app\nCOPY . .\nRUN npm ci', 'dockerfile'],
+    ['Makefile', 'build:\n\tgcc main.c -o app\n\nclean:\n\trm -f app', 'makefile'],
+    ['Diff', 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new', 'diff'],
+    ['Shell commands', 'cd project\nnpm install\nnpm run dev', 'shell'],
+  ];
+
+  for (const [label, sample, language] of samples) {
+    assert.equal(detectPastedFile(sample)?.language, language, label);
+  }
+  assert.equal(detectPastedFile('{\n  // comment\n  "a": 1,\n}')?.language, 'json');
+});
+
+test('rejects prose and ambiguous config-like text in the expanded detectors', () => {
+  for (const text of [
+    'Select an option from the menu.',
+    'Update the docs and select an option from the menu',
+    'name: string\nage: number',
+    'a = 1\nb = 2',
+    '# just a single comment',
+    "const x = { color: 'red' };",
+  ]) {
+    assert.equal(detectPastedFile(text), null, JSON.stringify(text));
+  }
+});
+
+test('plans language and filename suffix updates only for blank untitled plaintext tabs', () => {
+  const baseTab = { path: null, name: '未命名20261222120000', language: 'plaintext' };
+
+  assert.deepEqual(planBlankUntitledPaste(baseTab, '', 'export const answer = () => 42;'), {
+    language: 'javascript',
+    name: '未命名20261222120000.js',
+  });
+  assert.deepEqual(planBlankUntitledPaste(baseTab, '  \n', '{\n  "ok": true\n}'), {
+    language: 'json',
+    name: '未命名20261222120000.json',
+  });
+  assert.equal(pastedUntitledName('未命名20261222120000', 'markdown'), '未命名20261222120000.md');
+  assert.equal(pastedUntitledName('untitled', 'makefile'), 'untitled');
+
+  const plainProse = 'This is an ordinary sentence.';
+  assert.equal(planBlankUntitledPaste(baseTab, '', plainProse), null);
+  assert.equal(
+    planBlankUntitledPaste({ ...baseTab, language: 'javascript' }, '', 'const a = 1;'),
+    null,
+  );
+  assert.equal(
+    planBlankUntitledPaste({ ...baseTab, path: '/tmp/a.js', name: 'a.js' }, '', 'const a = 1;'),
+    null,
+  );
+  assert.equal(
+    planBlankUntitledPaste({ ...baseTab, name: 'notes' }, '', 'const a = 1;'),
+    null,
+  );
+  assert.equal(planBlankUntitledPaste(baseTab, 'existing', 'const a = 1;'), null);
+  assert.equal(planBlankUntitledPaste(baseTab, '', 'plain prose'), null);
+});
+
+test('Editor applies the language and filename plan on paste', () => {
+  assert.match(editorSource, /planBlankUntitledPaste/);
+  assert.match(editorSource, /tr\.isUserEvent\('input\.paste'\)/);
+  assert.match(editorSource, /planBlankUntitledPaste\(tab, update\.startState\.doc\.toString\(\), nextContent\)/);
+  assert.match(editorSource, /setLanguage\(currentId, plan\.language\)/);
+  assert.match(editorSource, /renameUnsavedTab\(currentId, plan\.name\)/);
 });

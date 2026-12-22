@@ -16,5 +16,5 @@ test('selection highlights only selected text per line instead of full-width row
   assert.match(pluginSource, /builder\.add\(pos, segmentEnd, selectedMark\)/);
   assert.match(pluginSource, /update\.selectionSet \|\| update\.docChanged \|\| update\.viewportChanged/);
   assert.match(css, /\.cm-editor \.cm-selectionLayer \{\s*display: none;\s*\}/);
-  assert.match(css, /\.cm-editor \.cm-selected-text \{\s*background-color: var\(--selection-bg\);\s*border-radius: 2px;\s*\}/);
+  assert.match(css, /\.cm-editor \.cm-selected-text \{[\s\S]*?background-color: var\(--selection-bg\);[\s\S]*?padding: 1px 2px;[\s\S]*?margin: -1px -2px;[\s\S]*?box-decoration-break: clone;[\s\S]*?\}/);
 });

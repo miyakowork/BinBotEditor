@@ -11,7 +11,7 @@ import BootScreen from './components/BootScreen';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { syncMenuShortcuts } from './utils/shortcuts';
 import { detectLanguage } from './utils/languages';
-import { detectPastedFile, isEditablePasteTarget } from './utils/pasteToFile';
+import { detectPastedFile, isEditablePasteTarget, pastedUntitledName } from './utils/pasteToFile';
 import { createUntitledName } from './utils/untitledName';
 import { createAsyncListenerRegistry } from './utils/asyncListenerRegistry';
 import { openSystemPaths } from './utils/systemOpenFiles';
@@ -329,7 +329,7 @@ function App() {
       if (!detected) return;
 
       event.preventDefault();
-      addTab({ name: createUntitledName(), path: null, content: text, language: detected.language });
+      addTab({ name: pastedUntitledName(createUntitledName(), detected.language), path: null, content: text, language: detected.language });
     };
 
     window.addEventListener('paste', handlePaste);

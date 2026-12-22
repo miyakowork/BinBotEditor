@@ -113,8 +113,10 @@ test('index.css consumes tokens and follows the motion constraints', () => {
   assert.match(css, /\.press-key\s*\{[\s\S]*?transform var\(--motion-fast\) var\(--ease-out\)/);
   assert.match(css, /\.press-key:active:not\(:disabled\)\s*\{\s*transform: translateY\(1px\);\s*\}/);
   assert.doesNotMatch(css, /\.cm-activeLine\s*\{[^}]*box-shadow/);
-  assert.match(css, /\.cm-editor \.cm-gutters \{[\s\S]*?background: rgb\(var\(--background\)\);[\)\s\S]*?opacity: 0;[\s\S]*?\}/);
-  assert.match(css, /\.cm-editor:hover \.cm-gutters \{\s*opacity: 1;\s*\}/);
+  assert.match(css, /\.cm-editor \.cm-gutters \{[\s\S]*?background: rgb\(var\(--background\)\);[\s\S]*?\}/);
+  assert.doesNotMatch(css, /\.cm-editor \.cm-gutters \{[^}]*opacity: 0/);
+  assert.match(css, /\.cm-editor \.cm-foldGutter \{[^}]*opacity: 0;[^}]*transition: opacity var\(--motion-base\)/);
+  assert.match(css, /\.cm-editor \.cm-gutters:hover \.cm-foldGutter \{\s*opacity: 1;\s*\}/);
   assert.match(css, /\.cm-editor \.cm-activeLineGutter \{\s*background: var\(--active-line-bg\);/);
   assert.match(editorSource, /'\.cm-activeLineGutter': \{\s*backgroundColor: 'var\(--active-line-bg\)'/);
   assert.match(read('src/theme/tokens.ts'), /'active-line-bg': '#1F2125'/);
