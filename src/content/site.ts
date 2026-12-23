@@ -24,9 +24,9 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.18.1 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.18.2 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.18.1/BinBotEditor-0.18.1-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.18.2/BinBotEditor-0.18.2-macOS-arm64.dmg',
 } as const
 
 export const navigationItems = [
@@ -67,9 +67,20 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
+    version: 'v0.18.2',
+    date: '2026-12-23',
+    latest: true,
+    summary: '侧边栏细节更新：移除无实际效果的「显示隐藏文件夹」眼睛按钮及相关设置，文件夹标题前新增文件夹图标并支持悬停查看完整路径。',
+    highlights: [
+      '移除侧边栏标题区的「显示隐藏文件夹」眼睛按钮，并移除设置面板同名开关及对应设置项；以 . 开头的隐藏目录仍保持默认不显示。',
+      '侧边栏文件夹标题前新增 14px 文件夹图标，鼠标悬停标题可查看完整路径。',
+      '版本升级至 0.18.2 · build 10。',
+    ],
+  },
+  {
     version: 'v0.18.1',
     date: '2026-12-22',
-    latest: true,
+    latest: false,
     summary: '粘贴识别与编辑器细节更新：空白未命名标签粘贴自动识别语言并更新后缀、行号常驻仅折叠箭头悬停显示、选区背景留白。',
     highlights: [
       '空白未命名标签中粘贴文本时自动识别语言并切换语法高亮，同时更新标签文件名后缀（支持 JS/TS、Python、Java、Kotlin、Go、Rust、C/C++、PHP、Ruby、Swift、Shell、SQL、HTML/XML、CSS/SCSS/Less、JSON/JSONC、YAML、TOML、Properties/INI、Nginx、Dockerfile、Makefile、Diff、Markdown 等）；已有内容的标签与已保存文件不受影响，从欢迎页粘贴新建标签同样带上识别出的后缀。',
@@ -366,12 +377,12 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.18.1 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
+    answer: 'v0.18.2 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.18.1 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
+    answer: 'v0.18.2 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
   },
   {
     id: 'local-files',
