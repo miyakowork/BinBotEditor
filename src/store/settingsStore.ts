@@ -28,9 +28,6 @@ export interface EditorSettings {
   sidebarLineHeight: number;   // 1.0-2.0, default 1.4
   sidebarIndent: number;       // 8-24 px, default 12
 
-  // 文件树
-  showHidden: boolean;         // 是否显示以 . 开头的隐藏文件夹，默认 false
-
   // 工作目录
   defaultFolder: string | null; // 默认工作目录（启动时自动打开），null 表示未设置
 
@@ -89,7 +86,6 @@ const DEFAULT_SETTINGS: EditorSettings = {
   sidebarIndent: 12,
   uiFontSize: 16,
   uiFontFamily: UI_FONT_STACK,
-  showHidden: false,
   defaultFolder: null,
   shortcuts: defaultShortcuts(),
 };
@@ -111,7 +107,9 @@ function loadSettings(): EditorSettings {
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const safeParsed = Object.fromEntries(
-      Object.entries(parsed).filter(([key]) => key !== 'maxToolTabs' && !/api_?key/i.test(key)),
+      Object.entries(parsed).filter(([key]) => (
+        key !== 'maxToolTabs' && key !== 'showHidden' && !/api_?key/i.test(key)
+      )),
     );
     const savedModels = parsed.aiModelByProvider;
     const safeSavedModels = savedModels && typeof savedModels === 'object' && !Array.isArray(savedModels)

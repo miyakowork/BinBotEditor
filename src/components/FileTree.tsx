@@ -6,8 +6,6 @@ import {
   Folder,
   FolderOpen,
   X,
-  Eye,
-  EyeOff,
 } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
@@ -35,11 +33,10 @@ interface TreeNodeProps {
   entry: DirEntry;
   depth: number;
   style: SidebarStyleProps;
-  showHidden: boolean;
   refreshVersion: number;
 }
 
-function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeProps) {
+function TreeNode({ entry, depth, style, refreshVersion }: TreeNodeProps) {
   const [expanded, setExpanded] = useState(false);
   const [children, setChildren] = useState<DirEntry[] | null>(
     entry.children && entry.children.length > 0 ? entry.children : null
@@ -63,7 +60,6 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
   const isActive = !entry.is_dir && activeTab?.path === entry.path;
-  const isHidden = entry.is_dir && entry.name.startsWith('.');
   const isCompact = !!entry.compact_name;
   // 紧凑包显示名（com.example.project），普通目录显示 name
   const displayName = entry.compact_name || entry.name;
@@ -78,7 +74,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
 
     let cancelled = false;
     setLoading(true);
-    listDirectory(loadPath, showHidden)
+    listDirectory(loadPath)
       .then((loaded) => {
         if (!cancelled) setChildren(loaded);
       })
@@ -92,7 +88,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
     return () => {
       cancelled = true;
     };
-  }, [entry.is_dir, expanded, loadPath, refreshVersion, showHidden]);
+  }, [entry.is_dir, expanded, loadPath, refreshVersion]);
 
   const handleClick = async () => {
     if (entry.is_dir) {
@@ -100,7 +96,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
         // 懒加载子级
         setLoading(true);
         try {
-          const loaded = await listDirectory(loadPath, showHidden);
+          const loaded = await listDirectory(loadPath);
           setChildren(loaded);
         } catch (err) {
           console.error('Failed to load directory:', err);
@@ -175,7 +171,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
       renameOpenPaths(pendingRename.path, newPath, pendingRename.is_dir);
       setPendingRename(null);
       try {
-        const tree = await listDirectory(folderPath, showHidden);
+        const tree = await listDirectory(folderPath);
         refreshFolderTree(tree);
       } catch (refreshError) {
         console.error('Renamed path but failed to refresh folder tree:', refreshError);
@@ -204,7 +200,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
       affectedTabs.forEach((tab) => closeTab(tab.id));
       setPendingDelete(null);
       try {
-        const tree = await listDirectory(folderPath, showHidden);
+        const tree = await listDirectory(folderPath);
         refreshFolderTree(tree);
       } catch (refreshError) {
         console.error('Deleted path but failed to refresh folder tree:', refreshError);
@@ -243,9 +239,7 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
         className={`group relative flex min-h-7 w-full min-w-0 items-center gap-1.5 rounded py-1.5 pr-2 text-left cursor-pointer select-none transition-colors duration-[var(--motion-base)] ease-[var(--ease-in-out)] ${
           isActive
             ? 'bg-accent text-accent-foreground before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded before:bg-primary'
-            : isHidden
-              ? 'text-muted-foreground hover:bg-muted hover:text-foreground'
-              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
         }`}
       >
         {/* 展开/折叠箭头（仅目录） */}
@@ -308,7 +302,6 @@ function TreeNode({ entry, depth, style, showHidden, refreshVersion }: TreeNodeP
               entry={child}
               depth={depth + 1}
               style={style}
-              showHidden={showHidden}
               refreshVersion={refreshVersion}
             />
           ))}
@@ -384,33 +377,18 @@ function FileTree({ width, modeToggle }: FileTreeProps) {
   const folderTree = useEditorStore((s) => s.folderTree);
   const folderTreeVersion = useEditorStore((s) => s.folderTreeVersion);
   const closeFolder = useEditorStore((s) => s.closeFolder);
-  const openFolder = useEditorStore((s) => s.openFolder);
 
   // 在顶层读取侧边栏设置，通过 props 传递给 TreeNode，避免每个节点都订阅 store。
   const sidebarFontSize = useSettingsStore((s) => s.settings.sidebarFontSize);
   const sidebarFontFamily = useSettingsStore((s) => s.settings.sidebarFontFamily);
   const sidebarLineHeight = useSettingsStore((s) => s.settings.sidebarLineHeight);
   const sidebarIndent = useSettingsStore((s) => s.settings.sidebarIndent);
-  const showHidden = useSettingsStore((s) => s.settings.showHidden);
-  const updateSetting = useSettingsStore((s) => s.updateSetting);
 
   const sidebarStyle: SidebarStyleProps = {
     fontSize: sidebarFontSize,
     fontFamily: sidebarFontFamily,
     lineHeight: sidebarLineHeight,
     indent: sidebarIndent,
-  };
-
-  const handleToggleHidden = async () => {
-    if (!folderPath) return;
-    const nextValue = !showHidden;
-    updateSetting('showHidden', nextValue);
-    try {
-      const tree = await listDirectory(folderPath, nextValue);
-      openFolder(folderPath, tree);
-    } catch (err) {
-      console.error('Failed to refresh folder tree:', err);
-    }
   };
 
   const folderName = folderPath
@@ -425,39 +403,25 @@ function FileTree({ width, modeToggle }: FileTreeProps) {
       {modeToggle}
       {/* 标题 = 文件夹名 */}
       <div className="flex items-center justify-between h-11 px-4 shrink-0">
-        <span
-          title={folderPath || '文件树'}
-          className="truncate text-[13px] font-semibold tracking-[-0.1px] text-foreground"
-        >
-          {folderName}
-        </span>
+        <Tooltip content={folderPath || '文件树'}>
+          <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold tracking-[-0.1px] text-foreground">
+            <Folder className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="truncate">{folderName}</span>
+          </span>
+        </Tooltip>
         <div className="flex items-center gap-1">
           {folderPath && (
-            <>
-              <Tooltip content={showHidden ? '隐藏隐藏文件夹' : '显示隐藏文件夹'}>
-                <FocusSafeButton
-                  aria-label="显示隐藏文件夹"
-                  aria-pressed={showHidden}
-                  onClick={handleToggleHidden}
-                  variant="ghost"
-                  size="icon"
-                  className="size-6 aria-pressed:text-foreground"
-                >
-                  {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                </FocusSafeButton>
-              </Tooltip>
-              <Tooltip content="关闭文件夹">
-                <FocusSafeButton
-                  aria-label="关闭文件夹"
-                  onClick={closeFolder}
-                  variant="ghost"
-                  size="icon"
-                  className="size-6"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </FocusSafeButton>
-              </Tooltip>
-            </>
+            <Tooltip content="关闭文件夹">
+              <FocusSafeButton
+                aria-label="关闭文件夹"
+                onClick={closeFolder}
+                variant="ghost"
+                size="icon"
+                className="size-6"
+              >
+                <X className="w-3.5 h-3.5" />
+              </FocusSafeButton>
+            </Tooltip>
           )}
         </div>
       </div>
@@ -475,7 +439,6 @@ function FileTree({ width, modeToggle }: FileTreeProps) {
               entry={entry}
               depth={0}
               style={sidebarStyle}
-              showHidden={showHidden}
               refreshVersion={folderTreeVersion}
             />
           ))

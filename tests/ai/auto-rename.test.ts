@@ -39,7 +39,6 @@ function harness(overrides: Record<string, unknown> = {}) {
     },
     renameOpenPaths: (oldPath: string, newPath: string, directory: boolean) => migrated.push([oldPath, newPath, directory]),
     getOpenedFolder: () => '/work',
-    getShowHidden: () => false,
     listDirectory: async (path: string) => { refreshed.push(path); return [{ name: 'x' }]; },
     refreshFolderTree: () => {},
     notify: (message: string) => notices.push(message),
@@ -290,7 +289,7 @@ test('rename and save interleaving keeps content and dirty state attached to the
       const next = `/work/${name}`; disk.set(next, disk.get(path)!); disk.delete(path); return next;
     },
     renameOpenPaths: (_old: string, next: string) => { tab = { ...tab, path: next, name: 'user-service.ts' }; },
-    getOpenedFolder: () => null, getShowHidden: () => false,
+    getOpenedFolder: () => null,
     listDirectory: async () => [], refreshFolderTree: () => {}, notify: () => {},
   });
   const naming = auto.afterSuccessfulSave({ tabId: tab.id, path: tab.path, name: tab.name, content: tab.content, language: 'typescript' });

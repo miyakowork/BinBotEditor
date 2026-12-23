@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, Plus, FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
-import { useSettingsStore } from '../store/settingsStore';
 import { getFileIcon } from '../utils/fileIcons';
 import { listDirectory, renamePath, revealInFileManager } from '../utils/fileOps';
 import {
@@ -67,7 +66,6 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
   const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
   const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
   const reorderTab = useEditorStore((s) => s.reorderTab);
-  const showHidden = useSettingsStore((s) => s.settings.showHidden);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [pendingRename, setPendingRename] = useState<{ tabId: string; path: string; name: string } | null>(null);
@@ -418,7 +416,7 @@ function TabBar({ onNewFile, onCloseTabs }: TabBarProps) {
       setPendingRename(null);
       if (folderPath) {
         try {
-          const tree = await listDirectory(folderPath, showHidden);
+          const tree = await listDirectory(folderPath);
           refreshFolderTree(tree);
         } catch (refreshError) {
           console.error('Renamed path but failed to refresh folder tree:', refreshError);

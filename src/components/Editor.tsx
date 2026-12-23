@@ -223,7 +223,6 @@ function Editor({ theme }: EditorProps) {
   const editorLineHeight = useSettingsStore((s) => s.settings.editorLineHeight);
   const aiFilenameMaxChars = useSettingsStore((s) => s.settings.aiFilenameMaxChars);
   const catalogStatus = useAiCatalogStore((s) => s.status);
-  const showHidden = useSettingsStore((s) => s.settings.showHidden);
   const openSettings = useSettingsStore((s) => s.openSettings);
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
@@ -782,7 +781,7 @@ function Editor({ theme }: EditorProps) {
   const handleRefreshFolderTree = async () => {
     if (!folderPath) return;
     try {
-      const tree = await listDirectory(folderPath, showHidden);
+      const tree = await listDirectory(folderPath);
       refreshFolderTree(tree);
       setFilenameNotice(null);
     } catch {
@@ -827,7 +826,7 @@ function Editor({ theme }: EditorProps) {
       setPendingFilenameRename(null);
       if (folderPath) {
         try {
-          const tree = await listDirectory(folderPath, showHidden);
+          const tree = await listDirectory(folderPath);
           refreshFolderTree(tree);
         } catch {
           setFilenameNotice({

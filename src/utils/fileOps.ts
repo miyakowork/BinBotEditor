@@ -118,8 +118,8 @@ export async function pickFolder(): Promise<string | null> {
 /**
  * List directory tree structure via Tauri command
  */
-export async function listDirectory(path: string, showHidden: boolean = false): Promise<DirEntry[]> {
-  return await invoke<DirEntry[]>('list_directory', { path, showHidden });
+export async function listDirectory(path: string): Promise<DirEntry[]> {
+  return await invoke<DirEntry[]>('list_directory', { path });
 }
 
 /**

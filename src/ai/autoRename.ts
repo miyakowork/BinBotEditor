@@ -39,8 +39,7 @@ export interface AutoFilenameDependencies<Tree = unknown> {
   renamePath(path: string, newName: string): Promise<string>;
   renameOpenPaths(oldPath: string, newPath: string, renamedDirectory: boolean): void;
   getOpenedFolder(): string | null;
-  getShowHidden(): boolean;
-  listDirectory(path: string, showHidden: boolean): Promise<Tree>;
+  listDirectory(path: string): Promise<Tree>;
   refreshFolderTree(tree: Tree): void;
   notify(message: string, error?: unknown): void;
 }
@@ -141,7 +140,7 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
 
         const folder = dependencies.getOpenedFolder();
         if (folder && belongsToFolder(newPath, folder)) {
-          const tree = await dependencies.listDirectory(folder, dependencies.getShowHidden());
+          const tree = await dependencies.listDirectory(folder);
           dependencies.refreshFolderTree(tree);
         }
       } catch (error) {

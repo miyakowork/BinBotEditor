@@ -120,7 +120,6 @@ function App() {
   const autoSave = useSettingsStore((s) => s.settings.autoSave);
   const uiFontSize = useSettingsStore((s) => s.settings.uiFontSize);
   const uiFontFamily = useSettingsStore((s) => s.settings.uiFontFamily);
-  const showHidden = useSettingsStore((s) => s.settings.showHidden);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const settingsOpen = useSettingsStore((s) => s.isOpen);
 
@@ -169,7 +168,6 @@ function App() {
       renamePath,
       renameOpenPaths,
       getOpenedFolder: () => useEditorStore.getState().folderPath,
-      getShowHidden: () => useSettingsStore.getState().settings.showHidden,
       listDirectory,
       refreshFolderTree,
       notify: (text, error) => {
@@ -358,17 +356,16 @@ function App() {
       }
 
       setBootStatus('正在打开工作目录…');
-      const hidden = useSettingsStore.getState().settings.showHidden;
       const target = criticalSession.folderPath ?? await prepareDefaultFolder();
       if (target) {
         try {
-          const tree = await listDirectory(target, hidden);
+          const tree = await listDirectory(target);
           useEditorStore.getState().restoreFolder(target, tree);
         } catch {
           try {
             const recreated = await ensureDefaultFolder();
             useSettingsStore.getState().updateSetting('defaultFolder', recreated);
-            const tree = await listDirectory(recreated, hidden);
+            const tree = await listDirectory(recreated);
             useEditorStore.getState().restoreFolder(recreated, tree);
           } catch {
             setDefaultFolderGuideOpen(true);
@@ -436,8 +433,7 @@ function App() {
         const currentFolder = useEditorStore.getState().folderPath;
         if (currentFolder) {
           try {
-            const showHidden = useSettingsStore.getState().settings.showHidden;
-            const tree = await listDirectory(currentFolder, showHidden);
+            const tree = await listDirectory(currentFolder);
             if (!disposed && useEditorStore.getState().folderPath === currentFolder) {
               useEditorStore.getState().refreshFolderTree(tree);
             }
@@ -512,7 +508,7 @@ function App() {
     const path = await pickFolder();
     if (!path) return;
     try {
-      const tree = await listDirectory(path, showHidden);
+      const tree = await listDirectory(path);
       openFolderState(path, tree);
     } catch (err) {
       console.error('Failed to open folder:', err);
@@ -532,7 +528,7 @@ function App() {
       const target = await prepareDefaultFolder();
       if (target) {
         try {
-          const tree = await listDirectory(target, showHidden);
+          const tree = await listDirectory(target);
           openFolderState(target, tree); // openFolder 会同时将侧边栏置为可见
           return;
         } catch {
@@ -553,7 +549,7 @@ function App() {
     if (!path) return; // 用户取消选择，保持弹窗以便重试
     updateSetting('defaultFolder', path);
     try {
-      const tree = await listDirectory(path, showHidden);
+      const tree = await listDirectory(path);
       openFolderState(path, tree);
     } catch (err) {
       console.error('Failed to open default folder:', err);
@@ -654,7 +650,7 @@ function App() {
       const openedFolder = useEditorStore.getState().folderPath;
       if (openedFolder && (path === openedFolder || path.startsWith(`${openedFolder.replace(/[\\/]$/, '')}/`))) {
         try {
-          const tree = await listDirectory(openedFolder, showHidden);
+          const tree = await listDirectory(openedFolder);
           refreshFolderTree(tree);
         } catch (refreshError) {
           console.error('Saved new file but failed to refresh folder tree:', refreshError);
@@ -715,8 +711,7 @@ function App() {
           openFile,
           addTab,
           openFolder: async (path) => {
-            const currentShowHidden = useSettingsStore.getState().settings.showHidden;
-            const tree = await listDirectory(path, currentShowHidden);
+            const tree = await listDirectory(path);
             useEditorStore.getState().openFolder(path, tree);
           },
           onError: (path, error) => {

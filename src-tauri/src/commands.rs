@@ -76,7 +76,7 @@ fn is_inside_java_project(dir: &Path) -> bool {
 }
 
 /// 探测目录的直接子项（仅1级），用于紧凑链检测
-fn probe_children(path: &Path, show_hidden: bool) -> Vec<DirEntry> {
+fn probe_children(path: &Path) -> Vec<DirEntry> {
     let mut entries = Vec::new();
     let read = match fs::read_dir(path) {
         Ok(r) => r,
@@ -87,7 +87,7 @@ fn probe_children(path: &Path, show_hidden: bool) -> Vec<DirEntry> {
         let name = entry.file_name().to_string_lossy().to_string();
         let is_dir = entry_path.is_dir();
         if EXCLUDED_DIRS.contains(&name.as_str()) { continue; }
-        if !show_hidden && is_dir && name.starts_with('.') { continue; }
+        if is_dir && name.starts_with('.') { continue; }
         let children = if is_dir { Some(Vec::new()) } else { None };
         entries.push(DirEntry {
             name,
@@ -114,16 +114,16 @@ fn sort_entries(entries: &mut Vec<DirEntry>) {
 /// 解析单子目录链（Compact Middle Packages）。
 /// 如果目录仅有1个子目录且无文件，则加载该子目录的 children 以继续链式检测。
 /// 这样 compact_dirs 可以检测到多层的紧凑链（如 com/example/project）。
-fn resolve_single_child_dirs(mut entries: Vec<DirEntry>, show_hidden: bool) -> Vec<DirEntry> {
+fn resolve_single_child_dirs(mut entries: Vec<DirEntry>) -> Vec<DirEntry> {
     let dir_count = entries.iter().filter(|e| e.is_dir).count();
     let file_count = entries.len() - dir_count;
 
     if dir_count == 1 && file_count == 0 {
         // 唯一子目录的 children 为空（未加载），探测其子级以支持更长的紧凑链
         let dir = entries.remove(0);
-        let children = probe_children(Path::new(&dir.path), show_hidden);
+        let children = probe_children(Path::new(&dir.path));
         // 递归解析子级中的单子目录链
-        let resolved_children = resolve_single_child_dirs(children, show_hidden);
+        let resolved_children = resolve_single_child_dirs(children);
         dir_with_children(dir, resolved_children)
     } else {
         // 多子目录或含文件，无需解析
@@ -186,7 +186,7 @@ fn merge_compact_chain(mut dir: DirEntry) -> Vec<DirEntry> {
 
 /// 读取指定目录的直接子项（仅1级，不递归）。
 /// 目录的 children 为 Some(vec![])，表示尚未加载。
-fn read_dir_flat(path: &Path, show_hidden: bool) -> Vec<DirEntry> {
+fn read_dir_flat(path: &Path) -> Vec<DirEntry> {
     let mut entries: Vec<DirEntry> = Vec::new();
 
     let read = match fs::read_dir(path) {
@@ -205,8 +205,8 @@ fn read_dir_flat(path: &Path, show_hidden: bool) -> Vec<DirEntry> {
             continue;
         }
 
-        // 当 show_hidden=false 时，过滤以 . 开头的目录
-        if !show_hidden && is_dir && name.starts_with('.') {
+        // 过滤以 . 开头的隐藏目录
+        if is_dir && name.starts_with('.') {
             continue;
         }
 
@@ -230,18 +230,17 @@ fn read_dir_flat(path: &Path, show_hidden: bool) -> Vec<DirEntry> {
 }
 
 #[tauri::command]
-pub fn list_directory(path: String, show_hidden: Option<bool>) -> Result<Vec<DirEntry>, String> {
+pub fn list_directory(path: String) -> Result<Vec<DirEntry>, String> {
     let p = Path::new(&path);
     if !p.is_dir() {
         return Err(format!("Not a directory: {}", path));
     }
-    let show = show_hidden.unwrap_or(false);
-    let entries = read_dir_flat(p, show);
+    let entries = read_dir_flat(p);
 
     // Java 工程启用 Compact Middle Packages（向上查找祖先确认）
     if is_inside_java_project(p) {
         // 先解析单子目录链（探测深层子级），再执行紧凑合并
-        let resolved = resolve_single_child_dirs(entries, show);
+        let resolved = resolve_single_child_dirs(entries);
         Ok(compact_dirs(resolved))
     } else {
         Ok(entries)
@@ -660,7 +659,7 @@ mod tests {
         let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
         let project_root = Path::new(&manifest_dir).parent().unwrap();
 
-        let tree = read_dir_flat(project_root, false);
+        let tree = read_dir_flat(project_root);
         assert!(!tree.is_empty(), "根目录不应为空");
 
         // src 目录应存在，children 为空（未加载）
@@ -674,7 +673,7 @@ mod tests {
     fn test_excluded_dirs_filtered() {
         let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
         let project_root = Path::new(&manifest_dir).parent().unwrap();
-        let tree = read_dir_flat(project_root, false);
+        let tree = read_dir_flat(project_root);
         assert!(
             tree.iter().find(|e| e.is_dir && e.name == "node_modules").is_none(),
             "node_modules 应被排除"

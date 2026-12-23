@@ -22,6 +22,6 @@ test('refocus refreshes the open folder tree without changing sidebar visibility
     /refreshFolderTree: \(tree\) => \{\s*set\(\(state\) => \(\{\s*folderTree: tree,[\s\S]*?folderTreeVersion: state\.folderTreeVersion \+ 1,/,
   );
   assert.match(appSource, /const currentFolder = useEditorStore\.getState\(\)\.folderPath/);
-  assert.match(appSource, /const tree = await listDirectory\(currentFolder, showHidden\)/);
+  assert.match(appSource, /const tree = await listDirectory\(currentFolder\)/);
   assert.match(appSource, /refreshFolderTree\(tree\)/);
 });
