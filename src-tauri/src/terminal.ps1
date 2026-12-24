@@ -48,8 +48,12 @@ if (Get-Module PSReadLine) {
                         $line -match '^(git|cargo|npm|pnpm|yarn|bun|go|rustup|node|python3?|make|cmake|ls|pwd|cd|tree|which|find|rg|cat|head|tail|mkdir|clear|Get-ChildItem|Set-Location|Get-Command)( [\w./~\\-]+)+$' -and
                         $line -notmatch '(auth|token|secret|pass|key|private|credential|cookie|login|\.env|\.npmrc|\.ssh|\.aws|\.config|\.netrc|[\w-]{32})'
                 } -ErrorAction SilentlyContinue
-                if ($isolated -or ($current.PredictionSource -eq 'None' -and $defaults.PredictionSource -eq 'None')) {
-                    PSReadLine\Set-PSReadLineOption -PredictionSource History -ErrorAction SilentlyContinue
+                if (![Console]::IsOutputRedirected -and
+                    ($isolated -or ($current.PredictionSource -eq 'None' -and $defaults.PredictionSource -eq 'None'))) {
+                    # PSReadLine can throw even with SilentlyContinue on a host
+                    # without VT support. Keep editing and prompt integration.
+                    try { PSReadLine\Set-PSReadLineOption -PredictionSource History -ErrorAction Stop }
+                    catch { }
                 }
             }
         }
