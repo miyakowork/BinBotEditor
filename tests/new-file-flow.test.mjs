@@ -38,7 +38,7 @@ test('first save of an untitled tab opens the app NewFileDialog instead of the s
   );
   assert.match(
     appSource,
-    /const handleNewFileSaveConfirm = async[\s\S]*?pathMutationCoordinator\.create\(path, \(currentPath\) => createFile\(currentPath, tab\.content\)\)[\s\S]*?markSaved\(tab\.id, path\)/,
+    /const handleNewFileSaveConfirm = async[\s\S]*?joinPath\(dir, name\)[\s\S]*?documents\.save\(tab, \{ kind: 'create', path \}\)/,
   );
 });
 

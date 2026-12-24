@@ -2,6 +2,7 @@ import { Moon, PanelLeft, Search, Settings, Sun } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { formatAccel, isMac } from '../utils/shortcuts';
+import { relativeToFolder } from '../utils/filePath';
 import type { ThemeMode } from '../theme/tokens';
 import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
@@ -22,11 +23,7 @@ function Toolbar({ onOpenSearch, onToggleSidebar, theme, onToggleTheme }: Toolba
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
   let pathText = activeTab?.name ?? '';
   if (activeTab?.path && folderPath) {
-    const normalizedPath = activeTab.path.replace(/\\/g, '/');
-    const base = folderPath.replace(/\\/g, '/').replace(/\/$/, '');
-    const relative = normalizedPath.startsWith(`${base}/`)
-      ? normalizedPath.slice(base.length + 1)
-      : activeTab.path;
+    const relative = relativeToFolder(activeTab.path, folderPath) ?? activeTab.path;
     pathText = relative.split(/[\\/]/).join(' / ');
   }
 

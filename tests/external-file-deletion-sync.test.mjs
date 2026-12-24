@@ -12,7 +12,8 @@ test('refocus warns once for files newly deleted outside the app', () => {
   assert.match(appSource, /import \{ message \} from '@tauri-apps\/plugin-dialog'/);
   assert.match(appSource, /const isFocusSyncing = useRef\(false\)/);
   assert.match(appSource, /if \(isFocusSyncing\.current\) return/);
-  assert.match(appSource, /const newlyMissingTabs = currentTabs\.filter\([\s\S]*?!tab\.isMissing/);
+  assert.match(appSource, /samePath\(tab\.path, result\.path\)/);
+  assert.match(appSource, /const newlyMissingTabs = liveTabs\.filter\([\s\S]*?!tab\.isMissing/);
   assert.match(appSource, /await message\([\s\S]*?title: '文件已删除'/);
 });
 

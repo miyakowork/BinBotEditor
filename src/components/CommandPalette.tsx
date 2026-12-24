@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FilePlus, FileText, FolderOpen, PanelLeft, Save, Search, Settings, type LucideIcon,
+  Plus, SquareTerminal, FilePlus, FileText, FolderOpen, PanelLeft, Save, Search, Settings, type LucideIcon,
 } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { openFile, searchFiles } from '../utils/fileOps';
+import { relativeToFolder } from '../utils/filePath';
+import { previewFiles, scheduleSearch } from '../utils/globalSearch';
+import { toolNames, type ToolId } from '../utils/workspaceTabs';
+import { toolIcons } from './workspaceIcons';
 import { formatAccel } from '../utils/shortcuts';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import FocusSafeButton from './ui/FocusSafeButton';
 
 interface CommandPaletteProps {
   onClose: () => void;
+  onNewTab: () => void;
+  onNewTerminal: () => void;
   onNewFile: () => void;
   onOpenFile: () => void;
   onOpenFolder: () => void;
@@ -33,55 +39,47 @@ interface PaletteRow {
 
 const KBD = 'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-input px-1 font-mono text-[10px] text-muted-foreground';
 
-function CommandPalette({ onClose, onNewFile, onOpenFile, onOpenFolder, onSave }: CommandPaletteProps) {
+function CommandPalette({ onClose, onNewTab, onNewTerminal, onNewFile, onOpenFile, onOpenFolder, onSave }: CommandPaletteProps) {
   const folderPath = useEditorStore((s) => s.folderPath);
   const addTab = useEditorStore((s) => s.addTab);
   const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
   const toggleSidebar = useEditorStore((s) => s.toggleSidebar);
+  const shortcuts = useSettingsStore(s => s.settings.shortcuts);
   const openSettings = useSettingsStore((s) => s.openSettings);
 
   const [query, setQuery] = useState('');
   const [fileHits, setFileHits] = useState<FileHit[]>([]);
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [limited, setLimited] = useState(false);
 
-  // 文件：输入防抖 150ms 后按文件名搜索当前文件夹（每个文件取一条）。
+  // 预览当前文件夹中正文命中的文件，每个文件只显示一次。
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
     const q = query.trim();
-    if (!q || !folderPath) {
-      setFileHits([]);
-      return;
-    }
-    debounceRef.current = setTimeout(async () => {
-      try {
-        const results = await searchFiles(folderPath, q, false);
-        const seen = new Set<string>();
-        const files: FileHit[] = [];
-        for (const result of results) {
-          if (seen.has(result.file_path)) continue;
-          seen.add(result.file_path);
-          files.push({ path: result.file_path, name: result.file_name });
-          if (files.length >= 6) break;
-        }
+    setFileHits([]);
+    setLimited(false);
+    if (!q || !folderPath) return;
+    return scheduleSearch(
+      150,
+      () => searchFiles(folderPath, q, false),
+      (page) => {
+        const { files, limited } = previewFiles(page);
         setFileHits(files);
-      } catch {
-        setFileHits([]);
-      }
-    }, 150);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
+        setLimited(limited);
+      },
+      () => setFileHits([]),
+    );
   }, [query, folderPath]);
 
   const commands = useMemo<PaletteRow[]>(() => [
-    { id: 'cmd-new', label: '新建文件', meta: formatAccel('CmdOrCtrl+N'), icon: FilePlus, run: () => onNewFile() },
-    { id: 'cmd-open', label: '打开文件', meta: formatAccel('CmdOrCtrl+O'), icon: FileText, run: () => onOpenFile() },
-    { id: 'cmd-folder', label: '打开文件夹', meta: formatAccel('CmdOrCtrl+Shift+O'), icon: FolderOpen, run: () => onOpenFolder() },
-    { id: 'cmd-save', label: '保存文件', meta: formatAccel('CmdOrCtrl+S'), icon: Save, run: () => onSave() },
+    { id: 'cmd-new-tab', label: '新建标签页', meta: formatAccel(shortcuts['new-tab']), icon: Plus, run: () => { onClose(); onNewTab(); } },
+    { id: 'cmd-new-terminal', label: '新建终端', meta: formatAccel(shortcuts['new-terminal']), icon: SquareTerminal, run: () => { onClose(); onNewTerminal(); } },
+    { id: 'cmd-new', label: '新建文件', meta: formatAccel(shortcuts['new-file']), icon: FilePlus, run: () => { onClose(); onNewFile(); } },
+    { id: 'cmd-open', label: '打开文件', meta: formatAccel(shortcuts['open-file']), icon: FileText, run: () => onOpenFile() },
+    { id: 'cmd-folder', label: '打开文件夹', meta: formatAccel(shortcuts['open-folder']), icon: FolderOpen, run: () => onOpenFolder() },
+    { id: 'cmd-save', label: '保存文件', meta: formatAccel(shortcuts['save-file']), icon: Save, run: () => onSave() },
     {
-      id: 'cmd-find', label: '在文件中查找', meta: formatAccel('CmdOrCtrl+Shift+F'), icon: Search,
+      id: 'cmd-find', label: '在文件中查找', meta: formatAccel(shortcuts['find-in-files']), icon: Search,
       run: () => { onClose(); openGlobalSearch(); },
     },
     {
@@ -92,7 +90,11 @@ function CommandPalette({ onClose, onNewFile, onOpenFile, onOpenFolder, onSave }
       id: 'cmd-settings', label: '打开设置', meta: formatAccel('CmdOrCtrl+,'), icon: Settings,
       run: () => { onClose(); openSettings(); },
     },
-  ], [onClose, onNewFile, onOpenFile, onOpenFolder, onSave, openGlobalSearch, toggleSidebar, openSettings]);
+    ...(Object.keys(toolNames) as ToolId[]).map(tool => ({
+      id: `tool-${tool}`, label: toolNames[tool], meta: '工具', icon: toolIcons[tool],
+      run: () => { onClose(); useEditorStore.getState().openWorkspaceTab(tool); },
+    })),
+  ], [shortcuts, onClose, onNewTab, onNewTerminal, onNewFile, onOpenFile, onOpenFolder, onSave, openGlobalSearch, toggleSidebar, openSettings]);
 
   const trimmed = query.trim().toLowerCase();
   const filteredCommands = trimmed
@@ -102,9 +104,7 @@ function CommandPalette({ onClose, onNewFile, onOpenFile, onOpenFolder, onSave }
   const fileRows = useMemo<PaletteRow[]>(() => fileHits.map((hit) => ({
     id: `file:${hit.path}`,
     label: hit.name,
-    detail: folderPath && hit.path.startsWith(folderPath)
-      ? hit.path.slice(folderPath.length).replace(/^[\\/]/, '')
-      : hit.path,
+    detail: folderPath ? relativeToFolder(hit.path, folderPath) ?? hit.path : hit.path,
     icon: FileText,
     run: async () => {
       try {
@@ -122,6 +122,10 @@ function CommandPalette({ onClose, onNewFile, onOpenFile, onOpenFolder, onSave }
   useEffect(() => {
     setIndex(0);
   }, [query]);
+
+  useEffect(() => {
+    document.querySelector('[data-palette-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [index, fileRows]);
 
   const runRow = (row: PaletteRow | undefined) => {
     if (!row) return;
@@ -148,6 +152,7 @@ function CommandPalette({ onClose, onNewFile, onOpenFile, onOpenFolder, onSave }
     return (
       <FocusSafeButton
         key={row.id}
+        data-palette-selected={selected}
         type="button"
         variant="plain"
         size="plain"
@@ -195,7 +200,9 @@ function CommandPalette({ onClose, onNewFile, onOpenFile, onOpenFolder, onSave }
         <div className="max-h-[340px] overflow-y-auto py-1.5">
           {fileRows.length > 0 && (
             <>
-              <div className="px-4 pb-1 pt-1.5 text-[11.5px] text-dim">文件</div>
+              <div className="px-4 pb-1 pt-1.5 text-[11.5px] text-dim">
+                文件{limited && ' · 仅预览部分结果，可在「在文件中查找」中缩小搜索范围'}
+              </div>
               {fileRows.map((row, i) => renderRow(row, i))}
             </>
           )}

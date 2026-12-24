@@ -1,5 +1,6 @@
 import { conflictCandidate, splitFileName } from './filename.ts';
 import { createPathMutationCoordinator, pathMutationCoordinator } from './pathMutationCoordinator.ts';
+import { belongsToFolder, directoryOf, joinPath, pathKey, samePath } from '../utils/filePath.ts';
 
 export interface AutoFilenameSnapshot {
   tabId: string;
@@ -44,21 +45,6 @@ export interface AutoFilenameDependencies<Tree = unknown> {
   notify(message: string, error?: unknown): void;
 }
 
-function directoryOf(path: string): string {
-  const separator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-  return separator < 0 ? '' : path.slice(0, separator);
-}
-
-function joinPath(directory: string, name: string): string {
-  const separator = directory.includes('\\') && !directory.includes('/') ? '\\' : '/';
-  return directory ? `${directory}${separator}${name}` : name;
-}
-
-function belongsToFolder(path: string, folder: string): boolean {
-  const normalizedFolder = folder.replace(/[\\/]+$/, '');
-  return path === normalizedFolder || path.startsWith(`${normalizedFolder}/`) || path.startsWith(`${normalizedFolder}\\`);
-}
-
 function isUntitledName(name: string): boolean {
   const base = splitFileName(name).base;
   return base === 'untitled' || base === '未命名' || /^未命名\d{14}$/.test(base);
@@ -73,7 +59,7 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
     token: symbol,
     selection?: Pick<AutoFilenameSettings, 'providerId' | 'modelId'> | null,
   ): boolean => {
-    if (!snapshot.path || inFlight.get(`${snapshot.tabId}:${snapshot.path}`) !== token) return false;
+    if (!snapshot.path || inFlight.get(`${snapshot.tabId}:${pathKey(snapshot.path)}`) !== token) return false;
     if (selection && !dependencies.isSelectionCurrent(selection.providerId, selection.modelId)) {
       return false;
     }
@@ -81,7 +67,7 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
     return Boolean(
       tab
       && tab.id === snapshot.tabId
-      && tab.path === snapshot.path
+      && samePath(tab.path, snapshot.path)
       && isUntitledName(tab.name)
     );
   };
@@ -90,7 +76,7 @@ export function createAutoFilenameCoordinator<Tree = unknown>(dependencies: Auto
     async afterSuccessfulSave(snapshot: AutoFilenameSnapshot): Promise<void> {
       if (!snapshot.path || !isUntitledName(snapshot.name)) return;
 
-      const key = `${snapshot.tabId}:${snapshot.path}`;
+      const key = `${snapshot.tabId}:${pathKey(snapshot.path)}`;
       if (inFlight.has(key)) return;
       const token = Symbol(key);
       inFlight.set(key, token);

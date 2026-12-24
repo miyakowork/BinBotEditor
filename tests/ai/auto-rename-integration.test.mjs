@@ -5,6 +5,8 @@ import test from 'node:test';
 const appSource = readFileSync(new URL('../../src/App.tsx', import.meta.url), 'utf8');
 const storeSource = readFileSync(new URL('../../src/store/editorStore.ts', import.meta.url), 'utf8');
 
+const saver = readFileSync(new URL('../../src/utils/documentSave.ts', import.meta.url), 'utf8');
+
 test('App loads the catalog once at startup and Settings only exposes a manual retry', () => {
   const settingsSource = readFileSync(new URL('../../src/components/Settings.tsx', import.meta.url), 'utf8');
   assert.equal((appSource.match(/useAiCatalogStore\.getState\(\)\.load\(\)/g) ?? []).length, 1);
@@ -25,10 +27,9 @@ test('automatic naming snapshots catalog-gated provider/model settings without a
 });
 
 test('auto-save marks and names only the exact tab content and path written to disk', () => {
-  const start = appSource.indexOf('// 自动保存：');
-  const end = appSource.indexOf('// ---- Menu action handlers ----', start);
-  const body = appSource.slice(start, end);
-  assert.match(body, /await pathMutationCoordinator\.write\(t\.path, t\.content, saveFile\)[\s\S]*?useEditorStore\.getState\(\)\.tabs\.find[\s\S]*?current\.path !== t\.path[\s\S]*?current\.content !== t\.content[\s\S]*?markSaved\(t\.id\)[\s\S]*?afterSuccessfulSave/);
+  assert.match(appSource, /nameAfterSave\(await documents\.save\(tab\)\)/);
+  assert.match(appSource, /if \(!saved \|\| exiting\.current [^;]+return;[\s\S]*?afterSuccessfulSave/);
+  assert.match(saver, /saved && !saved\.isDirty && saved\.content === tab\.content/);
 });
 
 test('Save As derives a Windows basename that can trigger automatic naming', () => {
@@ -39,10 +40,8 @@ test('Save As derives a Windows basename that can trigger automatic naming', () 
 });
 
 test('App routes existing writes and first-time creation through the shared disk mutation singleton', () => {
-  assert.match(appSource, /await pathMutationCoordinator\.write\(tab\.path, tab\.content, saveFile\)/);
-  assert.match(appSource, /await pathMutationCoordinator\.write\(path, tab\.content, saveFile\)/);
-  assert.match(
-    appSource,
-    /await pathMutationCoordinator\.create\(path, \(currentPath\) => createFile\(currentPath, tab\.content\)\)/,
-  );
+  assert.match(appSource, /const documents = createDocumentSaver/);
+  assert.match(saver, /pathMutationCoordinator\.write\(path, tab\.content, target => commit\(target\)\)/);
+  assert.match(saver, /pathMutationCoordinator\.write\(path, tab\.content, target => commit\(target, expected\)\)/);
+  assert.match(saver, /pathMutationCoordinator\.create\(path, target => commit\(target\)\)/);
 });

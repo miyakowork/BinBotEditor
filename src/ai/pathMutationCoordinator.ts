@@ -1,6 +1,7 @@
+import { belongsToFolder, directoryOf, joinPath, pathKey, relativeToFolder } from '../utils/filePath.ts';
+
 export function renameDestinationPath(sourcePath: string, newName: string): string {
-  const separatorIndex = Math.max(sourcePath.lastIndexOf('/'), sourcePath.lastIndexOf('\\'));
-  return separatorIndex < 0 ? newName : `${sourcePath.slice(0, separatorIndex + 1)}${newName}`;
+  return joinPath(directoryOf(sourcePath), newName);
 }
 
 export function createPathMutationCoordinator() {
@@ -26,8 +27,6 @@ export function createPathMutationCoordinator() {
   const deletes = new Set<DeleteReservation>();
   let diskTail = Promise.resolve();
 
-  const pathKey = (path: string) => path.replace(/\\/g, '/');
-
   const acquire = (path: string): Lineage => {
     const active = activePaths.get(pathKey(path));
     if (active) {
@@ -44,35 +43,30 @@ export function createPathMutationCoordinator() {
     activePaths.set(pathKey(path), lineage);
   };
 
-  const isSameOrDescendant = (path: string, ancestor: string) => {
-    const candidate = pathKey(path);
-    const root = pathKey(ancestor);
-    return candidate === root || candidate.startsWith(`${root}/`);
-  };
-
   const overlapsReservation = (reservation: DestinationReservation, path: string, subtree: boolean) => (
-    (reservation.subtree && isSameOrDescendant(path, reservation.path))
-    || (subtree && isSameOrDescendant(reservation.path, path))
+    (reservation.subtree && belongsToFolder(path, reservation.path))
+    || (subtree && belongsToFolder(reservation.path, path))
     || pathKey(reservation.path) === pathKey(path)
   );
 
   const activeDestinationConflict = (path: string, subtree: boolean, lineage?: Lineage) => (
     [...activePaths.entries()].some(([activePath, activeLineage]) => (
       activeLineage !== lineage
-      && (subtree ? isSameOrDescendant(activePath, path) : pathKey(activePath) === pathKey(path))
+      && (subtree ? belongsToFolder(activePath, path) : activePath === pathKey(path))
     ))
   );
 
   const pendingDeleteFor = (path: string) => (
-    [...deletes].find((reservation) => isSameOrDescendant(path, reservation.path))
+    [...deletes].find((reservation) => belongsToFolder(path, reservation.path))
   );
 
   const migrateDescendantLineages = (sourcePath: string, destinationPath: string) => {
     const lineages = new Set(activePaths.values());
     for (const descendant of lineages) {
       const oldPath = descendant.currentPath;
-      if (!isSameOrDescendant(oldPath, sourcePath) || oldPath === sourcePath) continue;
-      const migratedPath = `${destinationPath}${oldPath.slice(sourcePath.length)}`;
+      const suffix = relativeToFolder(oldPath, sourcePath);
+      if (!suffix) continue;
+      const migratedPath = joinPath(destinationPath, suffix);
       descendant.currentPath = migratedPath;
       bind(descendant, oldPath);
       bind(descendant, migratedPath);
@@ -161,7 +155,7 @@ export function createPathMutationCoordinator() {
       for (const existing of existingReservations) {
         if (existing.kind === 'rename'
           && existing.subtree
-          && isSameOrDescendant(destinationPath, existing.path)
+          && belongsToFolder(destinationPath, existing.path)
           && pathKey(destinationPath) !== pathKey(existing.path)) {
           existing.conflicted = true;
         }

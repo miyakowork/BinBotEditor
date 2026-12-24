@@ -22,6 +22,36 @@ test('detects strict JSON objects and arrays', () => {
   });
 });
 
+test('recognizes JSONC with leading comments in both paste entry points', () => {
+  const tab = { path: null, name: '未命名20261222120000', language: 'plaintext' };
+  for (const input of [
+    '\uFEFF  // settings\r\n{"id":9007199254740993,}',
+    '/* first */\n// second\n[1, /* last */ 2,]',
+    '/* header */{"url":"https://example.org"} // end',
+  ]) {
+    assert.deepEqual(detectPastedFile(input), { language: 'json', defaultName: 'untitled.json' });
+    assert.deepEqual(planBlankUntitledPaste(tab, '', input), {
+      language: 'json', name: '未命名20261222120000.json',
+    });
+  }
+});
+
+test('leading comments cannot turn code, malformed documents or scalars into pasted JSON', () => {
+  for (const input of [
+    '// {"a": 1}',
+    '/* comment */ true',
+    '// note\n"hello"',
+    '/* note */ [1,,2]',
+    '/* note */ {"x": 1} more',
+    '// note\n{a: 1}',
+    '/* unclosed \n [1, 2]',
+  ]) {
+    assert.notEqual(detectPastedFile(input)?.language, 'json', input);
+  }
+  assert.equal(detectPastedFile('// header\nexport const answer = () => 42;')?.language, 'javascript');
+  assert.equal(detectPastedFile('/* header */\nexport type Demo = { value: number };')?.language, 'typescript');
+});
+
 test('detects high-confidence Java source', () => {
   assert.deepEqual(
     detectPastedFile('package demo;\n\npublic class Demo {\n  public static void main(String[] args) {}\n}'),

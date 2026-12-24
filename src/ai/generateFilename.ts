@@ -1,4 +1,5 @@
 import { completeAi } from './client.ts';
+import { sameTabPath } from '../utils/filePath.ts';
 import {
   buildGeneratedFileName,
   clampFilenameMaxChars,
@@ -38,7 +39,7 @@ export function isManualFilenameRequestCurrent(
 ): boolean {
   return start.requestId === current.requestId
     && start.tabId === current.tabId
-    && start.path === current.path
+    && sameTabPath(start.path, current.path)
     && start.providerId === current.providerId
     && start.modelId === current.modelId;
 }

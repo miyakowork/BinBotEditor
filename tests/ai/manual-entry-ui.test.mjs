@@ -68,7 +68,7 @@ test('tab and editor rename dialogs provide the latest in-memory file content', 
 
 test('file-tree rename uses open content first and reads closed files lazily', () => {
   assert.match(fileTreeSource, /pendingRename\.is_dir \? undefined : \{/);
-  assert.match(fileTreeSource, /useEditorStore\.getState\(\)\.tabs\.find[\s\S]*?tab\.path === pendingRename\.path/);
+  assert.match(fileTreeSource, /useEditorStore\.getState\(\)\.tabs\.find[\s\S]*?samePath\(tab\.path, pendingRename\.path\)/);
   assert.match(fileTreeSource, /return \{ content: openTab\.content, language: openTab\.language \}/);
   assert.match(fileTreeSource, /const content = await readFile\(pendingRename\.path\)/);
   assert.match(fileTreeSource, /language: detectLanguage\(pendingRename\.path, content\)/);

@@ -30,6 +30,6 @@ test('native Command+, menu action opens the existing settings dialog', () => {
 
   assert.match(
     app,
-    /listen\('menu-settings', \(\) => useSettingsStore\.getState\(\)\.openSettings\(\)\)/,
+    /listen\('menu-settings', \(\) => \{ if \(!busy\(\)\) useSettingsStore\.getState\(\)\.openSettings\(\); \}\)/,
   );
 });

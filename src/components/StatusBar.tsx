@@ -13,31 +13,22 @@ function formatSavedTime(timestamp: number): string {
 }
 
 function StatusBar() {
+  const workspace = useEditorStore(s => s.tabs.find(tab => tab.id === s.activeTabId));
   const activeTab = useEditorStore((s) => s.getActiveTab());
   const setLanguage = useEditorStore((s) => s.setLanguage);
   const [langDialogOpen, setLangDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [savedAt, setSavedAt] = useState<number | null>(null);
-  const wasDirty = useRef(false);
-  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [expired, setExpired] = useState<number>();
+  const savedAt = activeTab?.savedAt;
   const inputRef = useRef<HTMLInputElement>(null);
   const closeLanguageDialog = () => { setLangDialogOpen(false); setSearchTerm(''); };
 
-  // 未保存 → 已保存：状态栏显示「已保存 HH:MM」2 秒（绿点脉冲 1 次）。
+  // 只有当前文档的写入回执可以触发提示，切换标签或继续输入不会触发。
   useEffect(() => {
-    const dirty = Boolean(activeTab?.isDirty);
-    if (wasDirty.current && !dirty && activeTab) {
-      const now = Date.now();
-      setSavedAt(now);
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-      savedTimer.current = setTimeout(() => setSavedAt(null), 2000);
-    }
-    wasDirty.current = dirty;
-  }, [activeTab?.id, activeTab?.isDirty]);
-
-  useEffect(() => () => {
-    if (savedTimer.current) clearTimeout(savedTimer.current);
-  }, []);
+    if (!savedAt) return;
+    const timer = setTimeout(() => setExpired(savedAt), Math.max(0, savedAt + 2000 - Date.now()));
+    return () => clearTimeout(timer);
+  }, [savedAt]);
 
   const filteredLanguages = useMemo(() => {
     if (!searchTerm) return languages;
@@ -56,8 +47,17 @@ function StatusBar() {
   };
 
   if (!activeTab) {
+    const status = workspace?.kind === 'terminal' ? workspace.status : undefined;
+    const label = status ? { starting: '正在启动', running: '运行中', exited: '已退出', error: '终端异常' }[status] : '就绪';
     return (
-      <div className="flex items-center justify-between h-7 px-3 text-[11.5px] bg-card text-muted-foreground border-t border-border select-none" />
+      <div className="flex items-center justify-between h-7 px-3 text-[11.5px] bg-card text-muted-foreground border-t border-border select-none">
+        {workspace && (
+          <span className="inline-flex items-center gap-1.5 text-foreground">
+            <i className={`h-[7px] w-[7px] rounded-full ${status === 'error' ? 'bg-destructive' : status === 'exited' ? 'bg-muted-foreground' : 'bg-primary'}`} />
+            {label}
+          </span>
+        )}
+      </div>
     );
   }
 
@@ -66,7 +66,12 @@ function StatusBar() {
       <FileWarning className="w-3.5 h-3.5" />
       文件已删除
     </span>
-  ) : savedAt ? (
+  ) : activeTab.saveError ? (
+    <span className="inline-flex items-center gap-1.5 text-destructive" title={activeTab.saveError}>
+      <FileWarning className="h-3 w-3" />
+      保存失败
+    </span>
+  ) : !activeTab.isDirty && savedAt && savedAt !== expired && Date.now() - savedAt < 2000 ? (
     <span className="inline-flex items-center gap-1.5 text-foreground">
       <i className="h-[7px] w-[7px] rounded-full bg-primary shadow-[var(--glow)] animate-save-pulse" />
       已保存 {formatSavedTime(savedAt)}

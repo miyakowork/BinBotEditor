@@ -1,11 +1,16 @@
+import { isFileTab, shellName, toolNames, type TerminalStatus, type WorkspaceTab, type WorkspaceTarget } from '../utils/workspaceTabs.ts';
+import { createUntitledName } from '../utils/untitledName.ts';
+import { detectPastedFile, pastedUntitledName } from '../utils/pasteToFile.ts';
 import { create } from 'zustand';
 import type { DirEntry, FileTab } from '../types.ts';
 import { detectLanguage } from '../utils/languages.ts';
 import { migrateRenamedPath } from '../utils/pathRename.ts';
+import { samePath } from '../utils/filePath.ts';
 import { reorderTabItems } from '../utils/tabOrder.ts';
 import type { TabDropPlacement } from '../utils/tabOrder.ts';
 
 export interface SearchResultItem {
+  tabId?: string;
   file_path: string;
   file_name: string;
   line_number: number;
@@ -17,7 +22,7 @@ type RestoredFileTab = Omit<FileTab, 'id' | 'isDirty' | 'isMissing'>;
 
 interface EditorState {
   // State
-  tabs: FileTab[];
+  tabs: WorkspaceTab[];
   activeTabId: string | null;
   folderPath: string | null;        // 当前打开的文件夹路径
   folderTree: DirEntry[] | null;    // 文件夹树结构
@@ -25,13 +30,17 @@ interface EditorState {
   sidebarVisible: boolean;          // 侧边栏是否可见
 
   // Tab actions
+  openWorkspaceTab: (target: WorkspaceTarget, replaceId?: string) => void;
+  startTextTab: (launcherId: string, content?: string, paste?: boolean) => void;
+  setTerminalStatus: (id: string, status: TerminalStatus) => void;
   addTab: (tab: NewFileTab) => void;
   insertRestoredTab: (index: number, tab: RestoredFileTab, activate: boolean) => void;
   reorderTab: (draggedId: string, targetId: string, placement: TabDropPlacement) => void;
   closeTab: (id: string) => void;
   setActiveTab: (id: string) => void;
   updateContent: (id: string, content: string) => void;
-  markSaved: (id: string, path?: string) => void;
+  markSaved: (id: string, written: string, path?: string) => void;
+  setSaveError: (id: string, reason: string) => void;
   updateCursor: (id: string, line: number, col: number) => void;
   setLanguage: (id: string, language: string) => void;
   setMissingFiles: (results: Array<{ id: string; isMissing: boolean }>) => void;
@@ -50,6 +59,7 @@ interface EditorState {
   globalSearchQuery: string;
   globalSearchResults: SearchResultItem[];
   globalSearchLoading: boolean;
+  pendingGoToTabId: string | null;
   pendingGoToLine: number | null;  // 跳转到指定行号（搜索结果点击后）
   openGlobalSearch: () => void;
   closeGlobalSearch: () => void;
@@ -59,9 +69,11 @@ interface EditorState {
   setPendingGoToLine: (line: number | null) => void;
 
   // Helpers
+  getFileTab: (id: string) => FileTab | undefined;
   getActiveTab: () => FileTab | undefined;
 }
 
+let nextTerminal = 1;
 let nextId = 1;
 const generateId = () => `tab-${nextId++}-${Date.now()}`;
 
@@ -71,9 +83,10 @@ const generateId = () => `tab-${nextId++}-${Date.now()}`;
  */
 export function saveSession(state: EditorState) {
   try {
-    const activeTabIndex = state.tabs.findIndex((tab) => tab.id === state.activeTabId);
+    const files = state.tabs.filter(isFileTab);
+    const activeTabIndex = files.findIndex((tab) => tab.id === state.activeTabId);
     const session = {
-      tabs: state.tabs.map(t => ({
+      tabs: files.map(t => ({
         name: t.name,
         path: t.path,
         language: t.language,
@@ -81,12 +94,13 @@ export function saveSession(state: EditorState) {
         cursorCol: t.cursorCol,
         ...(t.path ? {} : { content: t.content }), // 仅无路径的文件保存内容
       })),
-      activeTabIndex: activeTabIndex >= 0 ? activeTabIndex : (state.tabs.length > 0 ? 0 : -1),
+      activeTabIndex: activeTabIndex >= 0 ? activeTabIndex : (files.length > 0 ? 0 : -1),
       folderPath: state.folderPath,
     };
     localStorage.setItem('editorSession', JSON.stringify(session));
+    return true;
   } catch {
-    // localStorage 写入失败，忽略
+    return false;
   }
 }
 
@@ -104,19 +118,56 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   globalSearchResults: [],
   globalSearchLoading: false,
   pendingGoToLine: null,
+  pendingGoToTabId: null,
   openGlobalSearch: () => set({ globalSearchOpen: true }),
   closeGlobalSearch: () => set({ globalSearchOpen: false, globalSearchResults: [], globalSearchQuery: '' }),
   setGlobalSearchQuery: (q) => set({ globalSearchQuery: q }),
   setGlobalSearchResults: (results) => set({ globalSearchResults: results }),
   setGlobalSearchLoading: (loading) => set({ globalSearchLoading: loading }),
-  setPendingGoToLine: (line) => set({ pendingGoToLine: line }),
+  setPendingGoToLine: (line) => set({
+    pendingGoToLine: line,
+    pendingGoToTabId: line === null ? null : get().activeTabId,
+  }),
+
+  openWorkspaceTab: (target, replaceId) => {
+    const { tabs, folderPath, activeTabId } = get();
+    if (replaceId && (replaceId !== activeTabId || !tabs.some(t => t.id === replaceId && t.kind === 'launcher'))) return;
+    if (!replaceId && get().getActiveTab()) saveSession(get());
+    const id = replaceId ?? generateId();
+    const tab: WorkspaceTab = target === 'launcher'
+      ? { id, path: null, kind: 'launcher', name: '新建标签' }
+      : target === 'terminal'
+        ? { id, path: null, kind: 'terminal', directory: folderPath, status: 'starting', name: `${shellName} · ${nextTerminal++}` }
+        : { id, path: null, kind: 'tool', tool: target, name: toolNames[target] };
+    set({ tabs: replaceId ? tabs.map(t => t.id === id ? tab : t) : [...tabs, tab], activeTabId: id });
+  },
+
+  startTextTab: (id, content = '', paste = false) => {
+    const { tabs, activeTabId } = get();
+    if (activeTabId !== id || !tabs.some(t => t.id === id && t.kind === 'launcher')) return;
+    const detected = paste ? detectPastedFile(content) : null;
+    const baseName = createUntitledName();
+    const lines = content.split(/\r\n?|\n/);
+    const file: FileTab = {
+      id, path: null, content, isDirty: content.length > 0, isMissing: false,
+      name: detected ? pastedUntitledName(baseName, detected.language) : baseName,
+      language: detected?.language ?? 'plaintext',
+      cursorLine: lines.length, cursorCol: lines[lines.length - 1].length + 1,
+    };
+    set({ tabs: tabs.map(t => t.id === id ? file : t) });
+    saveSession(get());
+  },
+
+  setTerminalStatus: (id, status) => set(state => ({
+    tabs: state.tabs.map(t => t.id === id && t.kind === 'terminal' ? { ...t, status } : t),
+  })),
 
   addTab: (tabData) => {
     const { tabs } = get();
     // If file already open (by path), just switch to it
     if (tabData.path) {
-      const existing = tabs.find((tab) => tab.path === tabData.path);
-      if (existing) {
+      const existing = tabs.find((tab) => samePath(tab.path, tabData.path));
+      if (isFileTab(existing)) {
         set({
           activeTabId: existing.id,
           tabs: tabs.map((tab) => tab.id === existing.id ? { ...existing, isMissing: false } : tab),
@@ -127,6 +178,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
     const newTab: FileTab = {
       ...tabData,
+      diskContent: tabData.path ? tabData.content : undefined,
       id: generateId(),
       isDirty: false,
       isMissing: false,
@@ -140,14 +192,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   insertRestoredTab: (index, tabData, activate) => {
     set((state) => {
       const existing = tabData.path
-        ? state.tabs.find((tab) => tab.path === tabData.path)
+        ? state.tabs.find((tab) => samePath(tab.path, tabData.path))
         : undefined;
-      if (existing) {
+      if (isFileTab(existing)) {
         return activate ? { activeTabId: existing.id } : state;
       }
 
       const restored: FileTab = {
         ...tabData,
+        diskContent: tabData.path ? tabData.content : undefined,
         id: generateId(),
         isDirty: false,
         isMissing: false,
@@ -192,18 +245,21 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   updateContent: (id, content) => {
     set((state) => ({
       tabs: state.tabs.map((tab) =>
-        tab.id === id ? { ...tab, content, isDirty: true } : tab
+        isFileTab(tab) && tab.id === id ? { ...tab, content, isDirty: true, savedAt: undefined } : tab
       ),
     }));
   },
 
-  markSaved: (id, path?) => {
+  markSaved: (id, written, path?) => {
     set((state) => ({
       tabs: state.tabs.map((tab) =>
-        tab.id === id
+        isFileTab(tab) && tab.id === id
           ? {
               ...tab,
-              isDirty: false,
+              diskContent: written,
+              isDirty: tab.content !== written,
+              savedAt: tab.content === written ? Date.now() : undefined,
+              saveError: undefined,
               isMissing: false,
               ...(path ? { path, name: path.split(/[\\/]/).pop() || tab.name, language: detectLanguage(path) } : {}),
             }
@@ -213,10 +269,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     saveSession(get());
   },
 
+  setSaveError: (id, reason) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) => isFileTab(tab) && tab.id === id
+        ? { ...tab, savedAt: undefined, saveError: reason }
+        : tab),
+    }));
+  },
+
   updateCursor: (id, line, col) => {
     set((state) => ({
       tabs: state.tabs.map((tab) =>
-        tab.id === id ? { ...tab, cursorLine: line, cursorCol: col } : tab
+        isFileTab(tab) && tab.id === id ? { ...tab, cursorLine: line, cursorCol: col } : tab
       ),
     }));
   },
@@ -224,7 +288,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setLanguage: (id, language) => {
     set((state) => ({
       tabs: state.tabs.map((tab) =>
-        tab.id === id ? { ...tab, language } : tab
+        isFileTab(tab) && tab.id === id ? { ...tab, language } : tab
       ),
     }));
     saveSession(get());
@@ -235,7 +299,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set((state) => ({
       tabs: state.tabs.map((tab) => {
         const isMissing = missingById.get(tab.id);
-        return isMissing === undefined || isMissing === tab.isMissing
+        return !isFileTab(tab) || isMissing === undefined || isMissing === tab.isMissing
           ? tab
           : { ...tab, isMissing };
       }),
@@ -264,7 +328,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   renameUnsavedTab: (id, name) => {
     set((state) => ({
       tabs: state.tabs.map((tab) => (
-        tab.id === id && tab.path === null ? { ...tab, name } : tab
+        isFileTab(tab) && tab.id === id && tab.path === null ? { ...tab, name } : tab
       )),
     }));
     saveSession(get());
@@ -305,8 +369,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set((state) => ({ sidebarVisible: !state.sidebarVisible }));
   },
 
+  getFileTab: (id) => {
+    const tab = get().tabs.find(t => t.id === id);
+    return isFileTab(tab) ? tab : undefined;
+  },
   getActiveTab: () => {
-    const { tabs, activeTabId } = get();
-    return tabs.find(t => t.id === activeTabId);
+    const { activeTabId, getFileTab } = get();
+    return activeTabId ? getFileTab(activeTabId) : undefined;
   },
 }));

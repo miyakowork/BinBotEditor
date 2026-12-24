@@ -1,3 +1,5 @@
+import { sameTabPath } from '../utils/filePath.ts';
+
 export interface SelectionRange {
   from: number;
   to: number;
@@ -42,7 +44,7 @@ export function isAiFilenameResultCurrent(
 ): boolean {
   return start.requestId === current.requestId
     && start.tabId === current.tabId
-    && start.path === current.path;
+    && sameTabPath(start.path, current.path);
 }
 
 export function aiFilenameErrorMessage(error: unknown): string {

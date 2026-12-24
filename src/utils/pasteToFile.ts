@@ -1,5 +1,4 @@
-import { parse as parseJsonc } from 'jsonc-parser';
-import type { ParseError } from 'jsonc-parser';
+import { visit } from 'jsonc-parser';
 import { isUntitledName, withUntitledExtension } from './untitledName.ts';
 
 export type PastedFileLanguage =
@@ -87,16 +86,31 @@ function isCurlCommand(text: string): boolean {
 }
 
 function isJsonDocument(text: string): boolean {
-  if (!text.startsWith('{') && !text.startsWith('[')) return false;
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed !== null && typeof parsed === 'object';
-  } catch {
-    // Fall through to JSONC parsing for comments / trailing commas.
+  if (text.startsWith('{') || text.startsWith('[')) {
+    try {
+      JSON.parse(text);
+      return true;
+    } catch {
+      // Comments and trailing commas require the JSONC parser.
+    }
+  } else if (!text.startsWith('//') && !text.startsWith('/*')) {
+    return false;
   }
-  const errors: ParseError[] = [];
-  const parsed: unknown = parseJsonc(text, errors, { allowTrailingComma: true });
-  return errors.length === 0 && parsed !== null && typeof parsed === 'object';
+
+  // A leading comment is common to many languages. Stop at the first syntax
+  // error and require a complete JSONC object or array, never just a scalar.
+  let container = false;
+  const begin = () => { container = true; };
+  try {
+    visit(text, {
+      onObjectBegin: begin,
+      onArrayBegin: begin,
+      onError() { throw new SyntaxError(); },
+    }, { allowTrailingComma: true });
+    return container;
+  } catch {
+    return false;
+  }
 }
 
 function shebangLanguage(text: string): PastedFileLanguage | null {

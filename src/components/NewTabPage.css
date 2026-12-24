@@ -1,0 +1,35 @@
+.new-tab-page {
+  container-type: inline-size;
+  padding: 12px 0;
+}
+
+.new-tab-content {
+  width: min(620px, 90%);
+  /* Keep the buttons stationary as the list opens, including in a split workspace. */
+  top: max(0px, calc(50% - 157px));
+  padding-bottom: 24px;
+}
+
+.new-tab-choice[aria-pressed="true"]::after {
+  position: absolute;
+  content: "";
+  inset: auto 0 -1px;
+  height: 2px;
+  background: currentColor;
+}
+
+.new-tab-tools {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.new-tab-tools > button:nth-child(n+3) {
+  border-top: 1px solid rgb(var(--border));
+}
+
+@container (max-width: 560px) {
+  .new-tab-caption { display: none; }
+  .new-tab-choice > svg { width: 30px; height: 30px; }
+  .new-tab-choice > span { font-size: 14px; }
+  .new-tab-tools { grid-template-columns: 1fr; }
+  .new-tab-tools > button:nth-child(2) { border-top: 1px solid rgb(var(--border)); }
+}

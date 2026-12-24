@@ -62,9 +62,11 @@ test('EditorView preserves document-switcher focus but keeps other auto-focus pa
   assert.match(editorSource, /if \(!focusShouldStayOutsideEditor\) view\.focus\(\);/);
 
   const lineJumpEffect = editorSource.match(
-    /\/\/ 搜索结果点击后跳转到指定行[\s\S]*?\}, \[pendingGoToLine, setPendingGoToLine\]\);/,
+    /\/\/ 搜索结果点击后跳转到指定行[\s\S]*?\}, \[pendingGoToLine, pendingGoToTabId, activeTabId, mainWindowShown, markdownPreviewMode, setPendingGoToLine\]\);/,
   )?.[0] ?? '';
   assert.match(lineJumpEffect, /view\.focus\(\);/);
+  assert.match(lineJumpEffect, /if \(pendingGoToTabId !== activeTabId\) \{\s*setPendingGoToLine\(null\);\s*return;/);
+  assert.match(lineJumpEffect, /if \(markdownPreviewMode\) \{\s*setMarkdownViewMode\('code'\);/);
 });
 
 test('tab pointer interaction owns focus while switching documents', () => {

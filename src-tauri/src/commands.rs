@@ -358,9 +358,91 @@ pub fn reveal_in_file_manager(path: String) -> Result<(), String> {
     Ok(())
 }
 
+// An alias of an open file must not get a fresh baseline via Save As: it
+// could bypass the conflict check or overwrite another tab's backing file.
 #[tauri::command]
-pub fn file_save(path: String, content: String) -> Result<(), String> {
-    fs::write(&path, content).map_err(|e| format!("Failed to save file: {}", e))
+pub fn read_save_target(path: String, open_paths: Vec<String>) -> Result<Option<String>, String> {
+    let target = match fs::canonicalize(&path) {
+        Ok(target) => target,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("无法检查另存目标：{e}")),
+    };
+    if open_paths.iter().any(|p| fs::canonicalize(p).as_ref().ok() == Some(&target)) {
+        return Err("目标指向已打开的文件，请选择其他文件名。".into());
+    }
+    if !target.is_file() {
+        return Err("请选择普通文件。".into());
+    }
+    fs::read_to_string(target).map(Some).map_err(|e| format!("无法检查另存目标：{e}"))
+}
+
+// Write the new bytes before touching the original. Keep staging in the same
+// directory so that publishing the file is a single filesystem operation.
+fn stage_text(path: &Path, content: &str) -> Result<tempfile::NamedTempFile, String> {
+    use std::io::Write;
+    let parent = path.parent().ok_or("无效的文件路径")?;
+    let mut staged = tempfile::NamedTempFile::new_in(parent)
+        .map_err(|e| format!("无法创建临时文件：{e}"))?;
+    staged.write_all(content.as_bytes()).and_then(|_| staged.as_file().sync_all())
+        .map_err(|e| format!("写入文件失败：{e}"))?;
+    Ok(staged)
+}
+
+#[cfg(target_os = "macos")]
+fn copy_file_attributes(source: &fs::File, staged: &fs::File) -> std::io::Result<()> {
+    use std::os::fd::AsRawFd;
+    // <copyfile.h>: carry Finder tags and ACLs to the replacement inode,
+    // without copying data or resetting the modification time.
+    const COPYFILE_ACL: u32 = 1 << 0;
+    const COPYFILE_XATTR: u32 = 1 << 2;
+    extern "C" {
+        fn fcopyfile(src: i32, dst: i32, state: *mut std::ffi::c_void, flags: u32) -> i32;
+    }
+    // SAFETY: both file descriptors stay open for the entire synchronous call.
+    let status = unsafe {
+        fcopyfile(
+            source.as_raw_fd(),
+            staged.as_raw_fd(),
+            std::ptr::null_mut(),
+            COPYFILE_ACL | COPYFILE_XATTR,
+        )
+    };
+    if status == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+#[tauri::command]
+pub fn file_save(path: String, content: String, expected_content: String) -> Result<(), String> {
+    const CONFLICT: &str = "文件已在外部修改或删除，未覆盖磁盘内容。请另存为其他文件后对比。";
+    // Follow a symlink to its target rather than replacing the link itself.
+    let target = fs::canonicalize(&path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => CONFLICT.to_owned(),
+        _ => format!("无法访问文件：{e}"),
+    })?;
+    let metadata = fs::metadata(&target).map_err(|e| format!("无法读取文件属性：{e}"))?;
+    if !metadata.is_file() || metadata.permissions().readonly() {
+        return Err("文件不可写，请另存为其他文件。".into());
+    }
+    #[cfg(unix)]
+    if std::os::unix::fs::MetadataExt::nlink(&metadata) > 1 {
+        return Err("此文件存在多个硬链接，直接替换会断开关联。请另存为其他文件。".into());
+    }
+    let original = fs::OpenOptions::new().read(true).write(true).open(&target)
+        .map_err(|e| format!("无法打开文件进行写入：{e}"))?;
+    let staged = stage_text(&target, &content)?;
+    staged.as_file().set_permissions(metadata.permissions())
+        .map_err(|e| format!("无法保留文件权限：{e}"))?;
+    #[cfg(target_os = "macos")]
+    copy_file_attributes(&original, staged.as_file())
+        .map_err(|e| format!("无法保留文件属性：{e}"))?;
+    drop(original);
+    // Compare the actual bytes at commit time. Same-size, same-mtime edits count.
+    if fs::canonicalize(&path).ok().as_ref() != Some(&target)
+        || fs::read(&target).map_err(|_| CONFLICT)? != expected_content.as_bytes()
+    {
+        return Err(CONFLICT.into());
+    }
+    staged.persist(&target).map_err(|e| format!("无法保存文件：{}", e.error))?;
+    Ok(())
 }
 
 /// 在指定目录中创建新文件。若文件已存在则报错（避免覆盖）；
@@ -376,7 +458,14 @@ pub fn create_file(path: String, content: String) -> Result<(), String> {
             fs::create_dir_all(parent).map_err(|e| format!("创建目录失败: {}", e))?;
         }
     }
-    fs::write(&path, content).map_err(|e| format!("创建文件失败: {}", e))
+    stage_text(p, &content)?.persist_noclobber(p).map_err(|e| {
+        if e.error.kind() == std::io::ErrorKind::AlreadyExists {
+            format!("文件已存在: {path}")
+        } else {
+            format!("创建文件失败：{}", e.error)
+        }
+    })?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -555,6 +644,191 @@ mod tests {
     use std::env;
 
     #[test]
+    fn file_save_rejects_same_size_external_edits_even_with_the_same_mtime() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("collision.txt");
+        let path = file.to_string_lossy().into_owned();
+        let write_at_fixed_time = |text: &str| {
+            fs::write(&file, text).unwrap();
+            let handle = fs::OpenOptions::new().write(true).open(&file).unwrap();
+            handle.set_modified(UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000)).unwrap();
+        };
+        write_at_fixed_time("original");
+        let baseline = file_read(path.clone()).unwrap();
+        let before = fs::metadata(&file).unwrap();
+        write_at_fixed_time("external");
+        let after = fs::metadata(&file).unwrap();
+        assert_eq!(before.len(), after.len());
+        assert_eq!(before.modified().unwrap(), after.modified().unwrap());
+
+        let error = file_save(path.clone(), "my edit".into(), baseline).unwrap_err();
+        assert!(error.contains("外部修改"));
+        assert_eq!(fs::read_to_string(&file).unwrap(), "external");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        // A retry with a freshly read baseline can commit normally.
+        let refreshed = file_read(path.clone()).unwrap();
+        file_save(path, "merged".into(), refreshed).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "merged");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn file_save_does_not_recreate_a_deleted_file_even_when_it_was_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("deleted.txt");
+        let path = file.to_string_lossy().into_owned();
+        create_file(path.clone(), String::new()).unwrap();
+        let baseline = file_read(path.clone()).unwrap();
+        fs::remove_file(&file).unwrap();
+
+        let error = file_save(path, "unsaved".into(), baseline).unwrap_err();
+        assert!(error.contains("删除"));
+        assert!(!file.exists());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn file_save_round_trips_empty_documents_and_checks_exact_utf8_and_line_endings() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("子目录/笔记.txt");
+        let path = file.to_string_lossy().into_owned();
+        let text = "\u{feff}第一行\r\n第二行\r\n";
+        create_file(path.clone(), String::new()).unwrap();
+        file_save(path.clone(), text.into(), String::new()).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), text.as_bytes());
+
+        let normalized = text.replace("\r\n", "\n");
+        assert!(file_save(path.clone(), String::new(), normalized).is_err());
+        assert_eq!(fs::read(&file).unwrap(), text.as_bytes());
+        file_save(path.clone(), String::new(), text.into()).unwrap();
+        assert!(fs::read(&file).unwrap().is_empty());
+        file_save(path, "再写入".into(), String::new()).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "再写入");
+        assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn file_save_rejects_readonly_files_without_replacing_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("readonly.txt");
+        fs::write(&file, "original").unwrap();
+        let original = fs::metadata(&file).unwrap().permissions();
+        let mut readonly = original.clone();
+        readonly.set_readonly(true);
+        fs::set_permissions(&file, readonly).unwrap();
+
+        let result = file_save(file.to_string_lossy().into_owned(), "edit".into(), "original".into());
+        let still_readonly = fs::metadata(&file).unwrap().permissions().readonly();
+        fs::set_permissions(&file, original).unwrap();
+        assert!(result.is_err());
+        assert!(still_readonly);
+        assert_eq!(fs::read_to_string(&file).unwrap(), "original");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn file_save_does_not_silently_break_hard_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("file");
+        let link = dir.path().join("link");
+        fs::write(&file, "original").unwrap();
+        fs::hard_link(&file, &link).unwrap();
+        let result = file_save(file.to_string_lossy().into_owned(), "new".into(), "original".into());
+        assert!(result.unwrap_err().contains("硬链接"));
+        assert_eq!(fs::read_to_string(&file).unwrap(), "original");
+        assert_eq!(fs::read_to_string(&link).unwrap(), "original");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn file_save_preserves_macos_extended_attributes() {
+        use std::process::Command;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("document");
+        fs::write(&file, "original").unwrap();
+        let key = "com.binbot.editor.save-test";
+        assert!(Command::new("/usr/bin/xattr").args(["-w", key, "retained"])
+            .arg(&file).status().unwrap().success());
+        file_save(file.to_string_lossy().into_owned(), "new".into(), "original".into()).unwrap();
+        let read = Command::new("/usr/bin/xattr").args(["-p", key]).arg(&file).output().unwrap();
+        assert!(read.status.success());
+        assert_eq!(String::from_utf8(read.stdout).unwrap().trim(), "retained");
+        assert_eq!(fs::read_to_string(file).unwrap(), "new");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_as_cannot_bypass_open_file_protection_through_a_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("document.txt");
+        let link = dir.path().join("alias.txt");
+        let name = link.to_string_lossy().into_owned();
+        assert_eq!(read_save_target(name.clone(), vec![]).unwrap(), None);
+        fs::write(&file, "external edit").unwrap();
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        assert!(read_save_target(name.clone(), vec![file.to_string_lossy().into_owned()]).is_err());
+        assert_eq!(read_save_target(name, vec![]).unwrap().as_deref(), Some("external edit"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn file_save_follows_relative_symlinks_and_preserves_executable_permissions() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("script.sh");
+        let link = dir.path().join("alias.sh");
+        fs::write(&file, "old").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o751)).unwrap();
+        symlink("script.sh", &link).unwrap();
+
+        file_save(link.to_string_lossy().into_owned(), "new".into(), "old".into()).unwrap();
+        assert_eq!(fs::read_link(&link).unwrap(), Path::new("script.sh"));
+        assert_eq!(fs::read_to_string(&file).unwrap(), "new");
+        assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o751);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn create_file_does_not_clobber_a_dangling_symlink_or_leave_staged_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let link = dir.path().join("alias.txt");
+        std::os::unix::fs::symlink("missing.txt", &link).unwrap();
+        // exists() follows the link and returns false. Publishing must still fail.
+        assert!(!link.exists());
+        let error = create_file(link.to_string_lossy().into_owned(), "new".into()).unwrap_err();
+        assert!(error.contains("已存在"));
+        assert_eq!(fs::read_link(&link).unwrap(), Path::new("missing.txt"));
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn create_file_only_allows_one_writer_for_the_same_name() {
+        use std::sync::Barrier;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("simultaneous.txt");
+        let barrier = Barrier::new(2);
+        let write = |content: &str| {
+            barrier.wait();
+            create_file(file.to_string_lossy().into_owned(), content.into())
+        };
+        let (first, second) = std::thread::scope(|scope| {
+            let first = scope.spawn(|| write("first"));
+            let second = write("second");
+            (first.join().unwrap(), second)
+        });
+        let expected = match (first, second) {
+            (Ok(()), Err(error)) if error.contains("已存在") => "first",
+            (Err(error), Ok(())) if error.contains("已存在") => "second",
+            results => panic!("expected exactly one successful create, got {results:?}"),
+        };
+        assert_eq!(fs::read_to_string(&file).unwrap(), expected);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
     fn delete_path_removes_a_file() {
         let temp = tempfile::tempdir().unwrap();
         let file = temp.path().join("remove-me.txt");
@@ -686,17 +960,29 @@ mod tests {
 /// 文件搜索最大返回条数，防止结果过多拖慢 UI
 const MAX_SEARCH_RESULTS: usize = 2000;
 
-/// 判断是否为文本文件（仅按扩展名快速判断）
+#[derive(Serialize, Default)]
+pub struct SearchPage {
+    results: Vec<SearchResult>,
+    truncated: bool,
+}
+
+/// 与编辑器支持的文件关联保持一致，同时保留原有的额外文本类型。
 fn is_searchable_file(name: &str) -> bool {
     if name.starts_with('.') { return false; }
-    let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
+    let name = name.to_ascii_lowercase();
+    if !name.contains('.') || name.starts_with("dockerfile.") || name.ends_with(".env.local") {
+        return true;
+    }
     matches!(
-        ext.as_str(),
-        "rs" | "toml" | "lock" | "md" | "txt" | "json" | "js" | "jsx" | "ts" | "tsx"
-        | "py" | "java" | "html" | "htm" | "css" | "scss" | "less" | "xml" | "yaml" | "yml"
-        | "go" | "c" | "cpp" | "h" | "hpp" | "sh" | "bash" | "zsh" | "log" | "conf" | "cfg"
-        | "ini" | "env" | "gitignore" | "sql" | "graphql" | "proto" | "dockerfile"
-    ) || !name.contains('.')  // 无扩展名的文件（如 Makefile、Dockerfile）也视为文本
+        name.rsplit('.').next().unwrap_or(""),
+        "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "mts" | "cts" | "json" | "jsonc"
+        | "py" | "pyw" | "pyi" | "java" | "md" | "mdx" | "markdown" | "html" | "htm" | "svg"
+        | "css" | "scss" | "less" | "c" | "cpp" | "h" | "hpp" | "cc" | "cxx" | "rs" | "php"
+        | "sql" | "xml" | "xsl" | "xsd" | "plist" | "yaml" | "yml" | "sh" | "bash" | "zsh"
+        | "fish" | "go" | "rb" | "swift" | "kt" | "kts" | "toml" | "properties" | "ini"
+        | "conf" | "cfg" | "nginx" | "nginxconf" | "dockerfile" | "diff" | "patch" | "txt"
+        | "log" | "env" | "lock" | "gitignore" | "graphql" | "proto"
+    )
 }
 
 /// 递归搜索文件夹中的文本内容
@@ -704,17 +990,15 @@ fn search_recursive(
     dir: &Path,
     query: &str,
     case_sensitive: bool,
-    results: &mut Vec<SearchResult>,
+    page: &mut SearchPage,
 ) {
-    if results.len() >= MAX_SEARCH_RESULTS { return; }
-
     let entries = match fs::read_dir(dir) {
         Ok(r) => r,
         Err(_) => return,
     };
 
     for entry in entries.flatten() {
-        if results.len() >= MAX_SEARCH_RESULTS { return; }
+        if page.truncated { return; }
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
 
@@ -723,20 +1007,25 @@ fn search_recursive(
             continue;
         }
 
-        if path.is_dir() {
-            search_recursive(&path, query, case_sensitive, results);
-        } else if is_searchable_file(&name) {
+        // Do not recurse through links or read devices and named pipes.
+        let Ok(kind) = entry.file_type() else { continue };
+        if kind.is_dir() {
+            search_recursive(&path, query, case_sensitive, page);
+        } else if kind.is_file() && is_searchable_file(&name) {
             // 逐行搜索文件内容
             if let Ok(content) = fs::read_to_string(&path) {
                 for (idx, line) in content.lines().enumerate() {
-                    if results.len() >= MAX_SEARCH_RESULTS { break; }
                     let matches = if case_sensitive {
                         line.contains(query)
                     } else {
-                        line.to_lowercase().contains(&query.to_lowercase())
+                        line.to_lowercase().contains(query)
                     };
                     if matches {
-                        results.push(SearchResult {
+                        if page.results.len() == MAX_SEARCH_RESULTS {
+                            page.truncated = true;
+                            return;
+                        }
+                        page.results.push(SearchResult {
                             file_path: path.to_string_lossy().to_string(),
                             file_name: name.clone(),
                             line_number: (idx + 1) as u64,
@@ -754,16 +1043,73 @@ pub fn search_files(
     root_path: String,
     query: String,
     case_sensitive: Option<bool>,
-) -> Result<Vec<SearchResult>, String> {
+) -> Result<SearchPage, String> {
     if query.is_empty() {
-        return Ok(vec![]);
+        return Ok(SearchPage::default());
     }
     let root = Path::new(&root_path);
     if !root.is_dir() {
         return Err(format!("Not a directory: {}", root_path));
     }
     let cs = case_sensitive.unwrap_or(false);
-    let mut results = Vec::with_capacity(256);
-    search_recursive(root, &query, cs, &mut results);
-    Ok(results)
+    let query = if cs { query } else { query.to_lowercase() };
+    let mut page = SearchPage::default();
+    search_recursive(root, &query, cs, &mut page);
+    Ok(page)
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    #[test]
+    fn every_supported_extension_is_searchable() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        for ext in config["bundle"]["fileAssociations"][0]["ext"].as_array().unwrap() {
+            let filename = format!("sample.{}", ext.as_str().unwrap());
+            assert!(is_searchable_file(&filename), "{filename}");
+        }
+        for name in ["Makefile", "Dockerfile.dev", "Cargo.lock", "test.KT", "main.graphql"] {
+            assert!(is_searchable_file(name), "{name}");
+        }
+        for name in ["photo.png", ".hidden.ts", ".env.local", "test.swift.bak"] {
+            assert!(!is_searchable_file(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn folder_search_covers_supported_files_and_skips_hidden_or_excluded_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for folder in ["sources", ".private", "node_modules"] {
+            fs::create_dir(root.join(folder)).unwrap();
+        }
+        for file in [
+            "sources/main.KT", "sources/main.swift", "main.php", "settings.jsonc",
+            ".private/settings.jsonc", ".secret.php", "node_modules/module.js", "artwork.png",
+        ] {
+            fs::write(root.join(file), "unrelated\r\n  Target 文本").unwrap();
+        }
+        let search = |cs| search_files(root.to_string_lossy().into_owned(), "TARGET".into(), Some(cs)).unwrap();
+        let page = search(false);
+        assert_eq!(page.results.len(), 4);
+        assert!(!page.truncated);
+        assert!(page.results.iter().all(|r| r.line_number == 2 && r.line_content == "Target 文本"));
+        assert!(search(true).results.is_empty());
+    }
+
+    #[test]
+    fn folder_search_reports_truncation_only_for_an_extra_matching_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("data.txt");
+        for extra in [false, true] {
+            let mut body = "hit\n".repeat(MAX_SEARCH_RESULTS);
+            body.push_str(if extra { "more hit" } else { "more text" });
+            fs::write(&file, body).unwrap();
+            let page = search_files(dir.path().to_string_lossy().into_owned(), "hit".into(), None).unwrap();
+            assert_eq!(page.results.len(), MAX_SEARCH_RESULTS);
+            assert_eq!(page.truncated, extra);
+        }
+    }
 }

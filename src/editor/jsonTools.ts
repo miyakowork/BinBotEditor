@@ -1,4 +1,4 @@
-import { applyEdits, format as formatJsonc, parse } from 'jsonc-parser';
+import { applyEdits, format as formatJsonc, parse, visit } from 'jsonc-parser';
 
 const JSON_ERROR_MESSAGES: Record<number, string> = {
   1: '无效符号',
@@ -32,27 +32,31 @@ export interface FormatJsonResult {
   issues: JsonSyntaxIssue[];
 }
 
-function isExpandableJson(value: unknown): value is Record<string, unknown> | unknown[] {
-  return value !== null && typeof value === 'object';
+function rejectInvalidJson(error: number): never {
+  throw new SyntaxError(JSON_ERROR_MESSAGES[error] ?? '语法错误');
 }
 
-function expandJsonStrings(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(expandJsonStrings);
-
-  if (isExpandableJson(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, child]) => [key, expandJsonStrings(child)]),
-    );
-  }
-
-  if (typeof value !== 'string') return value;
-
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return isExpandableJson(parsed) ? expandJsonStrings(parsed) : value;
-  } catch {
-    return value;
-  }
+// 只替换确实包含 JSON 对象或数组的字符串值，键名和其余原文保持不变。
+// 外层允许 JSONC，内层保持严格 JSON，避免把近似 JSON 的普通文本误展开。
+function expandJsonStrings(source: string, nested = false): string {
+  const parts: string[] = [];
+  let cursor = 0;
+  visit(source, {
+    onError: rejectInvalidJson,
+    onLiteralValue(value, offset, length) {
+      if (typeof value !== 'string' || !/^\s*[\[{]/.test(value)) return;
+      try {
+        const expanded = expandJsonStrings(value, true);
+        parts.push(source.slice(cursor, offset), expanded);
+        cursor = offset + length;
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+    },
+  }, { allowTrailingComma: !nested, disallowComments: nested });
+  if (cursor === 0) return source;
+  parts.push(source.slice(cursor));
+  return parts.join('');
 }
 
 export function isStrictJsonFile(path: string | null, name: string): boolean {
@@ -68,7 +72,9 @@ export function shouldShowJsonTools(
 }
 
 export function deepParseJson(source: string): string {
-  return JSON.stringify(expandJsonStrings(JSON.parse(source)), null, 2);
+  const expanded = expandJsonStrings(source);
+  const { text, issues } = formatJson(expanded);
+  return issues.length ? expanded : text.trimEnd();
 }
 
 export function escapeJsonContent(source: string): string {
@@ -80,7 +86,26 @@ export function unescapeJsonContent(source: string): string {
 }
 
 export function compactJson(source: string): string {
-  return JSON.stringify(JSON.parse(source));
+  // 只复制数据标记的原文。单行剪贴板内容去掉注释、尾逗号，不修改源文件。
+  const tokens: string[] = [];
+  const copyLiteral = (_value: unknown, offset: number, length: number) => {
+    tokens.push(source.slice(offset, offset + length));
+  };
+  const close = (delimiter: string) => {
+    if (tokens[tokens.length - 1] === ',') tokens.pop();
+    tokens.push(delimiter);
+  };
+  visit(source, {
+    onError: rejectInvalidJson,
+    onObjectBegin: () => { tokens.push('{'); },
+    onObjectEnd: () => close('}'),
+    onArrayBegin: () => { tokens.push('['); },
+    onArrayEnd: () => close(']'),
+    onObjectProperty: copyLiteral,
+    onLiteralValue: copyLiteral,
+    onSeparator: (separator) => { tokens.push(separator); },
+  }, { allowTrailingComma: true });
+  return tokens.join('');
 }
 
 /** 解析 JSONC 文本中的语法问题（允许注释与尾逗号），返回格式化后可用的行列信息。 */
@@ -102,6 +127,19 @@ export function findJsonIssues(source: string): JsonSyntaxIssue[] {
   });
 }
 
+// 格式化器按位置给出空白调整。一次拼接各片段，避免每次插入缩进都复制整个文档。
+function applyFormattingEdits(source: string, edits: ReturnType<typeof formatJsonc>): string {
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const { offset, length, content } of edits) {
+    if (offset < cursor) return applyEdits(source, edits);
+    parts.push(source.slice(cursor, offset), content);
+    cursor = offset + length;
+  }
+  parts.push(source.slice(cursor));
+  return parts.join('');
+}
+
 /**
  * 对 JSON / JSONC 原文做 token 级重排：保留注释、尾逗号、重复 key 与原始数字字面量
  * （不会经过 JS 对象转换，因此大整数不丢精度）。即使存在语法错误也会尽量重排，
@@ -117,7 +155,7 @@ export function formatJson(source: string, tabSize = 2): FormatJsonResult {
       insertSpaces: true,
       eol: '\n',
     });
-    formatted = applyEdits(source, edits).replace(/\s+$/, '');
+    formatted = applyFormattingEdits(source, edits).replace(/\s+$/, '');
     formatted = formatted.length > 0 ? `${formatted}\n` : '';
   } catch {
     formatted = source;

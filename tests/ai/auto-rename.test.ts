@@ -118,6 +118,23 @@ test('deduplicates concurrent saves for the same tab and path', async () => {
   assert.equal(h.renamed.length, 1);
 });
 
+test('Windows aliases share an AI request and probe the correct destination before refreshing the tree', async () => {
+  const probes: string[] = [];
+  const h = harness({
+    getOpenedFolder: () => 'c:/work',
+    fileExists: async (path: string) => { probes.push(path); return false; },
+    renamePath: async () => 'C:\\Work\\user-service.ts',
+  });
+  h.setTab({ id: 'tab-1', path: 'C:\\Work\\untitled.ts', name: 'untitled.ts' });
+  await Promise.all([
+    h.coordinator.afterSuccessfulSave({ ...h.snapshot, path: 'C:\\Work/untitled.ts' }),
+    h.coordinator.afterSuccessfulSave({ ...h.snapshot, path: 'c:/work/untitled.ts' }),
+  ]);
+  assert.equal(h.generated.length, 1);
+  assert.deepEqual(probes, ['C:\\Work\\user-service.ts']);
+  assert.deepEqual(h.refreshed, ['c:/work']);
+});
+
 test('discards a response after close, path change, or manual rename', async () => {
   for (const staleTab of [
     undefined,

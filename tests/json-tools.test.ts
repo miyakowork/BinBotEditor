@@ -83,6 +83,55 @@ test('compact JSON emits a single-line representation', () => {
   assert.equal(compactJson('{\n  "a": 1,\n  "b": [true, null]\n}'), '{"a":1,"b":[true,null]}');
 });
 
+test('JSON transformations preserve raw numbers, duplicate keys, key order and escape sequences', () => {
+  const raw = String.raw`{"id":9007199254740993,"id":-123456789012345678901234567890,"2":-0,"1":1.2300e+400,"x":[0.00000000000000000001234,1E-999],"escaped":"\u0041\/B"}`;
+  assert.equal(compactJson(raw), raw);
+  assert.equal(compactJson(deepParseJson(raw)), raw);
+  assert.equal(deepParseJson('9007199254740993'), '9007199254740993');
+  assert.equal(compactJson('  -0.000e+002  '), '-0.000e+002');
+});
+
+test('deep parsing expands only valid object and array values, including nested large IDs', () => {
+  const nested = '{"id":9007199254740993,"id":1.0000000000000001}';
+  const encoded = JSON.stringify([nested]);
+  const input = JSON.stringify({
+    '[1]': encoded,
+    invalid: '{"id":}',
+    text: '9007199254740993',
+    before: '[1,]',
+  });
+  const expected = input.replace(JSON.stringify(encoded), '[' + nested + ']');
+  assert.equal(compactJson(deepParseJson(input)), expected);
+  assert.equal(compactJson(input), input);
+  assert.equal(compactJson(deepParseJson(JSON.stringify(nested))), nested);
+});
+
+test('deep parsing preserves JSONC comments and trailing commas, compact copy produces strict JSON', () => {
+  const input = [
+    '{ // header',
+    '  "url": "https://example.org/a /* b */ ,] // c",',
+    '  "id": 9007199254740993, /* keep */',
+    '  "id": "[123456789012345678901234567890]",',
+    '  "a": [true, // tail',
+    '  ],',
+    '}',
+  ].join('\n');
+  const deep = deepParseJson(input);
+  assert.match(deep, /\/\/ header/);
+  assert.match(deep, /\/\* keep \*\//);
+  assert.match(deep, /true, \/\/ tail\s*\],\s*}/);
+  const expected = '{"url":"https://example.org/a /* b */ ,] // c","id":9007199254740993,"id":[123456789012345678901234567890],"a":[true]}';
+  assert.equal(compactJson(deep), expected);
+  assert.equal(compactJson(input), expected.replace('[123456789012345678901234567890]', '"[123456789012345678901234567890]"'));
+});
+
+test('neither JSON action returns partial content for a malformed document', () => {
+  for (const input of ['', '// comment', '{bad}', '{"x":1 "x":2}', '[1,,2]', '[1e+]', '{"x":01}', '"\\x"', '1 2', '{} /*']) {
+    assert.throws(() => deepParseJson(input), SyntaxError, input);
+    assert.throws(() => compactJson(input), SyntaxError, input);
+  }
+});
+
 test('formatJson pretty prints with the configured indentation and trailing newline', () => {
   assert.deepEqual(
     formatJson('{"a":1,"b":[true,null]}'),

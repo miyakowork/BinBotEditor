@@ -24,6 +24,8 @@ export interface ShortcutDef {
 
 /** 可自定义的快捷键定义。 */
 export const SHORTCUT_DEFS: ShortcutDef[] = [
+  { id: 'new-tab', label: '新建标签页', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+T' },
+  { id: 'new-terminal', label: '新建终端', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+Shift+T' },
   { id: 'new-file', label: '新建文件', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+N' },
   { id: 'open-file', label: '打开文件', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+O' },
   { id: 'open-folder', label: '打开文件夹', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+Shift+O' },
@@ -227,11 +229,19 @@ export function formatAccel(accel: string): string {
  * 将当前所有“菜单类”快捷键同步到原生菜单（触发 Rust 重建菜单）。
  * 前端处理的快捷键（如标签导航）不参与，因此不会发送。
  */
-export async function syncMenuShortcuts(shortcuts: Record<string, string>): Promise<void> {
+export async function syncMenuShortcuts(shortcuts: Record<string, string>, reserveControlKeys = false): Promise<void> {
   const menuMap: Record<string, string> = {};
   for (const d of SHORTCUT_DEFS) {
     if (d.owner === 'menu') {
       menuMap[d.id] = shortcuts[d.id] ?? d.defaultAccel;
+    }
+  }
+  if (reserveControlKeys) {
+    // The Windows accelerators run before WebView keydown. Leave control
+    // characters (including Ctrl+C, Ctrl+W, Ctrl+S) to the foreground shell.
+    menuMap['terminal-focus'] = 'true';
+    for (const [id, binding] of Object.entries(menuMap)) {
+      if (/^(?:CmdOrCtrl|Ctrl)\+[A-Z]$/i.test(binding)) menuMap[id] = '';
     }
   }
   try {

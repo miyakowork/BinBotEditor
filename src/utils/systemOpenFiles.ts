@@ -1,3 +1,5 @@
+import { pathKey } from './filePath.ts';
+
 export type SystemOpenPathKind = 'file' | 'directory';
 
 export interface SystemOpenPathDependencies<FileData> {
@@ -15,8 +17,10 @@ export async function openSystemPaths<FileData>(
   const seen = new Set<string>();
 
   for (const path of paths) {
-    if (!path || seen.has(path)) continue;
-    seen.add(path);
+    if (!path) continue;
+    const key = pathKey(path);
+    if (seen.has(key)) continue;
+    seen.add(key);
 
     try {
       const kind = await dependencies.getPathKind(path);

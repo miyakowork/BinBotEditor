@@ -1,4 +1,4 @@
-import { FolderOpen, FilePlus, FileText, Save, SquareX, PanelsTopLeft } from 'lucide-react';
+import { Plus, SquareTerminal, FolderOpen, FilePlus, FileText, Save, SquareX, PanelsTopLeft } from 'lucide-react';
 import { isMac } from '../utils/shortcuts';
 import type { ThemeMode } from '../theme/tokens';
 import FocusSafeButton from './ui/FocusSafeButton';
@@ -6,6 +6,8 @@ import FocusSafeButton from './ui/FocusSafeButton';
 interface WelcomeScreenProps {
   onOpenFile: () => void;
   onOpenFolder: () => void;
+  onNewTab: () => void;
+  onNewTerminal: () => void;
   onNewFile: () => void;
   theme?: ThemeMode;
 }
@@ -25,7 +27,7 @@ function ShortcutKeys({ keys }: { keys: readonly string[] }) {
   );
 }
 
-function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile, theme = 'dark' }: WelcomeScreenProps) {
+function WelcomeScreen({ onOpenFile, onOpenFolder, onNewTab, onNewTerminal, onNewFile, theme = 'dark' }: WelcomeScreenProps) {
   const modKey = isMac ? '⌘' : 'Ctrl';
   const shiftKey = isMac ? '⇧' : 'Shift';
   const ctrlKey = isMac ? '⌃' : 'Ctrl';
@@ -33,6 +35,8 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile, theme = 'dark' }: 
   const actions = [
     { keys: [modKey, 'O'], label: '打开文件', icon: FileText, onClick: onOpenFile },
     { keys: [shiftKey, modKey, 'O'], label: '打开文件夹', icon: FolderOpen, onClick: onOpenFolder },
+    { keys: [modKey, 'T'], label: '新建标签页', icon: Plus, onClick: onNewTab },
+    { keys: [shiftKey, modKey, 'T'], label: '新建终端', icon: SquareTerminal, onClick: onNewTerminal },
     { keys: [modKey, 'N'], label: '新建文件', icon: FilePlus, onClick: onNewFile },
     { keys: [modKey, 'S'], label: '保存文件', icon: Save, onClick: undefined },
     { keys: [modKey, 'W'], label: '关闭标签', icon: SquareX, onClick: undefined },
@@ -41,7 +45,7 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile, theme = 'dark' }: 
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-background text-foreground select-none animate-fade-in">
-      <div className="flex min-h-0 flex-1 flex-col justify-center px-6 py-10 sm:px-12 lg:px-[150px]">
+      <div className="flex shrink-0 flex-1 flex-col justify-center px-6 py-10 sm:px-12 lg:px-[150px]">
         <h1 className="text-[34px] lg:text-[44px] font-semibold tracking-[-1.1px] leading-[1.08]">
           BinBot Editor
         </h1>
@@ -68,7 +72,7 @@ function WelcomeScreen({ onOpenFile, onOpenFolder, onNewFile, theme = 'dark' }: 
       </div>
 
       <div className="flex shrink-0 items-center justify-between px-6 pb-6 sm:px-12 lg:px-[150px] font-mono text-[10.5px] text-dim">
-        <span>v0.18.2</span>
+        <span>v0.19.0</span>
         <span>{theme === 'light' ? '浅色 · 日光' : '深色 · OLED'}</span>
       </div>
     </div>

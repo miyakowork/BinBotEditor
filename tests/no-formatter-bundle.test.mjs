@@ -23,7 +23,6 @@ test('formatter engines, resources and dependencies are removed', () => {
     'prettier-plugin-java',
     'prettier-plugin-sh',
     '@astral-sh/ruff-wasm-web',
-    'diff',
   ]) {
     assert.equal(dep in (pkg.dependencies ?? {}), false, `${dep} must be removed`);
   }
@@ -55,4 +54,12 @@ test('Rust no longer registers formatter commands or unused shell/fs plugins', (
   assert.doesNotMatch(lib, /format_kotlin|tauri_plugin_shell|tauri_plugin_fs/);
   const permissions = capabilities.permissions.join(' ');
   assert.doesNotMatch(permissions, /(?:^|\s)fs:|shell:/);
+});
+
+test('diff is only used inside the lazy-loaded local text comparison tool', () => {
+  assert.match(read('src/tools/diff.ts'), /import \{ diffArrays \} from 'diff'/);
+  assert.match(read('src/App.tsx'), /lazy\(\(\) => import\('\.\/tools\/ToolPane'\)\)/);
+  for (const path of ['src/App.tsx', 'src/components/Editor.tsx', 'src/editor/jsonTools.ts']) {
+    assert.doesNotMatch(read(path), /from ['"]diff['"]/);
+  }
 });

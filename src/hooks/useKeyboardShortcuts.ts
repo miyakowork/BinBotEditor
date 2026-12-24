@@ -13,9 +13,10 @@ import { eventMatchesAccel } from '../utils/shortcuts';
  *
  * 绑定统一从设置中的快捷键注册表读取，用户可自定义。
  */
-export function useKeyboardShortcuts() {
+export function useKeyboardShortcuts(isBusy: () => boolean) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || isBusy() || document.querySelector('[data-slot="dialog-content"]')) return;
       const { tabs, activeTabId, setActiveTab } = useEditorStore.getState();
       if (tabs.length < 2) return;
 
@@ -41,5 +42,5 @@ export function useKeyboardShortcuts() {
 
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, []);
+  }, [isBusy]);
 }

@@ -1,23 +1,16 @@
-import { useState, useCallback, useRef, useMemo } from 'react';
+import { isFileTab } from '../utils/workspaceTabs';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Search, Loader2, CaseSensitive, FileText, ChevronRight, ChevronDown } from 'lucide-react';
 import { useEditorStore, SearchResultItem } from '../store/editorStore';
 import { searchFiles, openFile } from '../utils/fileOps';
+import {
+  groupByFile, MAX_SEARCH_RESULTS, scheduleSearch, searchOpenTabs, visitSearchResult,
+} from '../utils/globalSearch';
 import Tooltip from './ui/Tooltip';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import FocusSafeButton from './ui/FocusSafeButton';
 import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
-
-/** 按文件路径分组搜索结果 */
-function groupByFile(results: SearchResultItem[]): Map<string, SearchResultItem[]> {
-  const map = new Map<string, SearchResultItem[]>();
-  for (const r of results) {
-    const arr = map.get(r.file_path);
-    if (arr) arr.push(r);
-    else map.set(r.file_path, [r]);
-  }
-  return map;
-}
 
 /** 高亮匹配文本（焦点蓝浅底） */
 function HighlightedText({ text, query, caseSensitive }: { text: string; query: string; caseSensitive: boolean }) {
@@ -45,7 +38,6 @@ const KBD = 'inline-flex h-[18px] min-w-[18px] items-center justify-center round
 function GlobalSearch() {
   const folderPath = useEditorStore((s) => s.folderPath);
   const tabs = useEditorStore((s) => s.tabs);
-  const addTab = useEditorStore((s) => s.addTab);
   const globalSearchQuery = useEditorStore((s) => s.globalSearchQuery);
   const globalSearchResults = useEditorStore((s) => s.globalSearchResults);
   const globalSearchLoading = useEditorStore((s) => s.globalSearchLoading);
@@ -53,93 +45,56 @@ function GlobalSearch() {
   const setGlobalSearchResults = useEditorStore((s) => s.setGlobalSearchResults);
   const setGlobalSearchLoading = useEditorStore((s) => s.setGlobalSearchLoading);
   const closeGlobalSearch = useEditorStore((s) => s.closeGlobalSearch);
-  const setPendingGoToLine = useEditorStore((s) => s.setPendingGoToLine);
 
   const [caseSensitive, setCaseSensitive] = useState(false);
-  const [searchScope, setSearchScope] = useState<'folder' | 'tabs'>('folder');
+  const [searchScope, setSearchScope] = useState<'folder' | 'tabs'>(folderPath ? 'folder' : 'tabs');
   const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const [truncated, setTruncated] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const selection = useRef(0);
+  const root = searchScope === 'folder' ? folderPath : null;
+  const searchableTabs = root ? null : tabs;
 
-  // 搜索逻辑
-  const doSearch = useCallback(
-    async (query: string, cs: boolean, scope: 'folder' | 'tabs') => {
-      if (!query.trim()) { setGlobalSearchResults([]); return; }
-      setGlobalSearchLoading(true);
-      try {
-        if (scope === 'folder' && folderPath) {
-          const results = await searchFiles(folderPath, query, cs);
-          setGlobalSearchResults(results);
-        } else {
-          const results: SearchResultItem[] = [];
-          const q = cs ? query : query.toLowerCase();
-          for (const tab of tabs) {
-            const lines = tab.content.split('\n');
-            for (let i = 0; i < lines.length; i++) {
-              const line = lines[i];
-              const match = cs ? line.includes(q) : line.toLowerCase().includes(q);
-              if (match) {
-                results.push({
-                  file_path: tab.path || tab.name,
-                  file_name: tab.name,
-                  line_number: i + 1,
-                  line_content: line.trimStart().slice(0, 300),
-                });
-              }
-              if (results.length >= 2000) break;
-            }
-            if (results.length >= 2000) break;
-          }
-          setGlobalSearchResults(results);
-        }
-      } catch (err) {
-        console.error('Search failed:', err);
-        setGlobalSearchResults([]);
-      } finally {
+  useEffect(() => {
+    setGlobalSearchResults([]);
+    setCollapsedFiles(new Set());
+    setError(null);
+    setTruncated(false);
+    const query = globalSearchQuery;
+    setGlobalSearchLoading(Boolean(query.trim()));
+    if (!query.trim()) return;
+
+    const cancel = scheduleSearch(
+      240,
+      () => root
+        ? searchFiles(root, query, caseSensitive)
+        : searchOpenTabs(searchableTabs ?? [], query, caseSensitive),
+      (page) => {
+        setGlobalSearchResults(page.results);
+        setTruncated(page.truncated);
         setGlobalSearchLoading(false);
-      }
-    },
-    [folderPath, tabs, setGlobalSearchResults, setGlobalSearchLoading],
-  );
+      },
+      () => {
+        setError('搜索失败，请检查文件夹是否仍可访问。');
+        setGlobalSearchLoading(false);
+      },
+    );
+    return () => {
+      cancel();
+      selection.current++;
+      setGlobalSearchLoading(false);
+    };
+  }, [globalSearchQuery, caseSensitive, root, searchableTabs, setGlobalSearchLoading, setGlobalSearchResults]);
 
-  const handleQueryChange = (val: string) => {
-    setGlobalSearchQuery(val);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => doSearch(val, caseSensitive, searchScope), 240);
-  };
-
-  const toggleCaseSensitive = () => {
-    const next = !caseSensitive;
-    setCaseSensitive(next);
-    if (globalSearchQuery.trim()) {
-      setTimeout(() => doSearch(globalSearchQuery, next, searchScope), 0);
-    }
-  };
-
-  const toggleScope = () => {
-    const next = searchScope === 'folder' ? 'tabs' : 'folder';
-    setSearchScope(next);
-    if (globalSearchQuery.trim()) {
-      setTimeout(() => doSearch(globalSearchQuery, caseSensitive, next), 0);
-    }
-  };
-
-  // 点击结果：打开文件 + 跳转行 + 关闭弹窗
   const handleResultClick = async (result: SearchResultItem) => {
-    closeGlobalSearch();
+    const token = ++selection.current;
+    const isCurrent = () => selection.current === token && useEditorStore.getState().globalSearchOpen;
     try {
-      if (result.file_path && !result.file_path.startsWith('untitled')) {
-        const fileData = await openFile(result.file_path);
-        addTab(fileData);
-      } else {
-        const tab = tabs.find((candidate) => candidate.name === result.file_name);
-        if (tab) addTab({ name: tab.name, path: tab.path, content: tab.content, language: tab.language });
-      }
-      // 延迟设置跳转，等 Editor 挂载完成
-      setTimeout(() => setPendingGoToLine(result.line_number), 100);
-    } catch (err) {
-      console.error('Failed to open file from search:', err);
+      await visitSearchResult(result, openFile, isCurrent);
+    } catch {
+      if (isCurrent()) setError(result.tabId ? '该标签已关闭，请重新搜索。' : '文件打开失败，请检查文件是否仍可访问。');
     }
   };
 
@@ -168,7 +123,7 @@ function GlobalSearch() {
             ref={inputRef}
             type="text"
             value={globalSearchQuery}
-            onChange={(e) => handleQueryChange(e.target.value)}
+            onChange={(e) => setGlobalSearchQuery(e.target.value)}
             placeholder="在文件中查找…"
             aria-label="在文件中查找"
             className="h-full flex-1 rounded-none border-0 bg-transparent px-0 text-sm shadow-none focus-visible:border-transparent focus-visible:ring-0"
@@ -180,7 +135,7 @@ function GlobalSearch() {
               size="icon"
               aria-label="区分大小写"
               aria-pressed={caseSensitive}
-              onClick={toggleCaseSensitive}
+              onClick={() => setCaseSensitive((current) => !current)}
               className="aria-pressed:bg-secondary aria-pressed:text-foreground"
             >
               <CaseSensitive className="h-3.5 w-3.5" />
@@ -194,23 +149,35 @@ function GlobalSearch() {
           <FocusSafeButton
             variant="plain"
             size="plain"
-            onClick={toggleScope}
+            onClick={() => setSearchScope((current) => current === 'folder' ? 'tabs' : 'folder')}
+            disabled={!folderPath}
             title="切换搜索范围"
             className="press-key relative h-6 rounded-none px-0 text-xs text-foreground after:absolute after:left-0 after:right-0 after:-bottom-[5px] after:h-0.5 after:bg-primary"
           >
-            {searchScope === 'folder' ? '文件夹' : '已打开文件'}
+            {root ? '文件夹' : '已打开文件'}
           </FocusSafeButton>
           <span className="truncate text-muted-foreground">
-            {searchScope === 'folder'
-              ? (folderPath ? folderPath.split(/[\\/]/).filter(Boolean).pop() : '未打开文件夹')
-              : `${tabs.length} 个文件`}
+            {root
+              ? root.split(/[\\/]/).filter(Boolean).pop()
+              : `${tabs.filter(isFileTab).length} 个文件`}
           </span>
-          {globalSearchQuery && !globalSearchLoading && (
+          {globalSearchQuery.trim() && !globalSearchLoading && !error && (
             <span className="ml-auto shrink-0 font-mono text-[10.5px] text-dim">
               {fileCount} 个文件 · {resultCount} 个结果
             </span>
           )}
         </div>
+
+        {error && (
+          <div role="alert" className="shrink-0 border-b border-border px-4 py-2 text-xs text-destructive">
+            {error}
+          </div>
+        )}
+        {!globalSearchLoading && resultCount >= MAX_SEARCH_RESULTS && (
+          <div role="status" className="shrink-0 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+            {truncated ? `仅显示前 ${resultCount} 条匹配，请缩小搜索范围。` : `已达到显示上限（${resultCount} 条）。`}
+          </div>
+        )}
 
         {/* 搜索结果列表 */}
         <div ref={resultsRef} className="flex-1 min-h-0 overflow-y-auto">
@@ -223,6 +190,7 @@ function GlobalSearch() {
                 {/* 文件标题行 */}
                 <FocusSafeNavigationItem
                   onClick={() => toggleCollapse(filePath)}
+                  title={items[0].file_path || fileName}
                   className="sticky top-0 z-10 flex h-[30px] w-full items-center gap-1.5 border-b border-border/60 bg-muted px-4 text-left transition-colors duration-[var(--motion-base)] hover:bg-secondary"
                 >
                   {collapsed ? (
@@ -267,14 +235,14 @@ function GlobalSearch() {
           })}
 
           {/* 空状态 */}
-          {globalSearchQuery && !globalSearchLoading && resultCount === 0 && (
+          {globalSearchQuery.trim() && !globalSearchLoading && !error && resultCount === 0 && (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
               <Search className="h-7 w-7 text-dim" />
               <span className="text-[13px] font-semibold text-foreground">没有匹配结果</span>
               <span className="text-[11px] text-dim">试试更短的关键词，或关闭「区分大小写」</span>
             </div>
           )}
-          {!globalSearchQuery && (
+          {!globalSearchQuery.trim() && (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
               <Search className="h-7 w-7 text-dim" />
               <span className="text-[13px] font-semibold text-foreground">在文件中查找</span>

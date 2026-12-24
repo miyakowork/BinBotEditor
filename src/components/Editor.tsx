@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   EditorView,
   ViewUpdate,
@@ -57,6 +57,7 @@ import {
   type ManualFilenameRequestSnapshot,
 } from '../ai/generateFilename';
 import { listDirectory, renamePath } from '../utils/fileOps';
+import { directoryOf, sameTabPath } from '../utils/filePath';
 import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import RenamePathDialog from './RenamePathDialog';
 import FocusSafeButton from './ui/FocusSafeButton';
@@ -191,88 +192,10 @@ function buildBrandTheme(theme: ThemeMode) {
   }, { dark: theme === 'dark' });
 }
 
-/**
- * CodeMirror 6 React wrapper.
- * - Recreates the EditorState whenever the active tab id changes (switch document).
- * - Uses compartments to reconfigure language / theme / settings without rebuilding state.
- */
-interface EditorProps {
-  theme: ThemeMode;
-}
-
-function Editor({ theme }: EditorProps) {
-  const activeTabId = useEditorStore((s) => s.activeTabId);
-  const tabs = useEditorStore((s) => s.tabs);
-  const updateContent = useEditorStore((s) => s.updateContent);
-  const updateCursor = useEditorStore((s) => s.updateCursor);
-  const setLanguage = useEditorStore((s) => s.setLanguage);
-  const pendingGoToLine = useEditorStore((s) => s.pendingGoToLine);
-  const setPendingGoToLine = useEditorStore((s) => s.setPendingGoToLine);
-  const renameUnsavedTab = useEditorStore((s) => s.renameUnsavedTab);
-  const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
-  const folderPath = useEditorStore((s) => s.folderPath);
-  const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
-
-  // 编辑器相关设置。
-  const fontSize = useSettingsStore((s) => s.settings.fontSize);
-  const fontFamily = useSettingsStore((s) => s.settings.fontFamily);
-  const tabSize = useSettingsStore((s) => s.settings.tabSize);
-  const wordWrap = useSettingsStore((s) => s.settings.wordWrap);
-  const showLineNumbers = useSettingsStore((s) => s.settings.lineNumbers);
-  const bracketMatchingOn = useSettingsStore((s) => s.settings.bracketMatching);
-  const editorLineHeight = useSettingsStore((s) => s.settings.editorLineHeight);
-  const aiFilenameMaxChars = useSettingsStore((s) => s.settings.aiFilenameMaxChars);
-  const catalogStatus = useAiCatalogStore((s) => s.status);
-  const openSettings = useSettingsStore((s) => s.openSettings);
-
-  const activeTab = tabs.find((tab) => tab.id === activeTabId);
-
-  const hostRef = useRef<HTMLDivElement>(null);
-  const viewRef = useRef<EditorView | null>(null);
-  const languageComp = useRef(new Compartment());
-  const themeComp = useRef(new Compartment());
-  const settingsThemeComp = useRef(new Compartment());
-  const tabSizeComp = useRef(new Compartment());
-  const wordWrapComp = useRef(new Compartment());
-  const lineNumbersComp = useRef(new Compartment());
-  const bracketMatchingComp = useRef(new Compartment());
-  const markdownInputComp = useRef(new Compartment());
-  const jsonLintComp = useRef(new Compartment());
-  // Track the tab id currently mounted in the EditorView to avoid feeding
-  // external updates back into the store.
-  const mountedTabId = useRef<string | null>(null);
-
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
-  const [markdownViewMode, setMarkdownViewMode] = useState<'code' | 'preview'>(() => (
-    localStorage.getItem('markdownViewMode') === 'preview' ? 'preview' : 'code'
-  ));
-  const [isGeneratingFilename, setIsGeneratingFilename] = useState(false);
-  const [pendingFilenameRename, setPendingFilenameRename] = useState<{
-    tabId: string;
-    path: string | null;
-    currentName: string;
-    suggestion: string;
-  } | null>(null);
-  const [filenameRenameError, setFilenameRenameError] = useState<string | null>(null);
-  const [isRenamingFilename, setIsRenamingFilename] = useState(false);
-  const [filenameNotice, setFilenameNotice] = useState<{
-    tone: 'error' | 'warning';
-    message: string;
-    retryTreeRefresh?: boolean;
-    actionLabel?: string;
-  } | null>(null);
-  const [jsonToolStatus, setJsonToolStatus] = useState<JsonToolStatus>(null);
-  const filenameRequestId = useRef(0);
-  const jsonStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+// Track the initial reveal at App level. A new editor replacing the launcher
+// must be able to take focus in the same commit as the first input event.
+export function useMainWindowShown() {
   const [mainWindowShown, setMainWindowShown] = useState(false);
-
-  const handleEditorPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    const view = viewRef.current;
-    // focus-policy: editor-pointer-capture restores focus for an explicit editor press.
-    if (view && !view.hasFocus) view.focus();
-  };
-
   // Never construct CodeMirror while Tauri's native main window is still
   // hidden behind the boot screen. WKWebView versions differ in whether
   // ResizeObserver and IntersectionObserver recover a height map first measured
@@ -340,8 +263,93 @@ function Editor({ theme }: EditorProps) {
     };
   }, []);
 
+  return mainWindowShown;
+}
+
+/**
+ * CodeMirror 6 React wrapper.
+ * - Recreates the EditorState whenever the active tab id changes (switch document).
+ * - Uses compartments to reconfigure language / theme / settings without rebuilding state.
+ */
+interface EditorProps {
+  theme: ThemeMode;
+  mainWindowShown: boolean;
+}
+
+function Editor({ theme, mainWindowShown }: EditorProps) {
+  const activeTabId = useEditorStore((s) => s.activeTabId);
+  const activeTab = useEditorStore((s) => s.getActiveTab());
+  const updateContent = useEditorStore((s) => s.updateContent);
+  const updateCursor = useEditorStore((s) => s.updateCursor);
+  const setLanguage = useEditorStore((s) => s.setLanguage);
+  const pendingGoToLine = useEditorStore((s) => s.pendingGoToLine);
+  const pendingGoToTabId = useEditorStore((s) => s.pendingGoToTabId);
+  const setPendingGoToLine = useEditorStore((s) => s.setPendingGoToLine);
+  const renameUnsavedTab = useEditorStore((s) => s.renameUnsavedTab);
+  const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
+  const folderPath = useEditorStore((s) => s.folderPath);
+  const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
+
+  // 编辑器相关设置。
+  const fontSize = useSettingsStore((s) => s.settings.fontSize);
+  const fontFamily = useSettingsStore((s) => s.settings.fontFamily);
+  const tabSize = useSettingsStore((s) => s.settings.tabSize);
+  const wordWrap = useSettingsStore((s) => s.settings.wordWrap);
+  const showLineNumbers = useSettingsStore((s) => s.settings.lineNumbers);
+  const bracketMatchingOn = useSettingsStore((s) => s.settings.bracketMatching);
+  const editorLineHeight = useSettingsStore((s) => s.settings.editorLineHeight);
+  const aiFilenameMaxChars = useSettingsStore((s) => s.settings.aiFilenameMaxChars);
+  const catalogStatus = useAiCatalogStore((s) => s.status);
+  const openSettings = useSettingsStore((s) => s.openSettings);
+
+
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const languageComp = useRef(new Compartment());
+  const themeComp = useRef(new Compartment());
+  const settingsThemeComp = useRef(new Compartment());
+  const tabSizeComp = useRef(new Compartment());
+  const wordWrapComp = useRef(new Compartment());
+  const lineNumbersComp = useRef(new Compartment());
+  const bracketMatchingComp = useRef(new Compartment());
+  const markdownInputComp = useRef(new Compartment());
+  const jsonLintComp = useRef(new Compartment());
+  // Track the tab id currently mounted in the EditorView to avoid feeding
+  // external updates back into the store.
+  const mountedTabId = useRef<string | null>(null);
+
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [markdownViewMode, setMarkdownViewMode] = useState<'code' | 'preview'>(() => (
+    localStorage.getItem('markdownViewMode') === 'preview' ? 'preview' : 'code'
+  ));
+  const [isGeneratingFilename, setIsGeneratingFilename] = useState(false);
+  const [pendingFilenameRename, setPendingFilenameRename] = useState<{
+    tabId: string;
+    path: string | null;
+    currentName: string;
+    suggestion: string;
+  } | null>(null);
+  const [filenameRenameError, setFilenameRenameError] = useState<string | null>(null);
+  const [isRenamingFilename, setIsRenamingFilename] = useState(false);
+  const [filenameNotice, setFilenameNotice] = useState<{
+    tone: 'error' | 'warning';
+    message: string;
+    retryTreeRefresh?: boolean;
+    actionLabel?: string;
+  } | null>(null);
+  const [jsonToolStatus, setJsonToolStatus] = useState<JsonToolStatus>(null);
+  const filenameRequestId = useRef(0);
+  const jsonStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleEditorPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const view = viewRef.current;
+    // focus-policy: editor-pointer-capture restores focus for an explicit editor press.
+    if (view && !view.hasFocus) view.focus();
+  };
+
   // Create / recreate the editor when the active tab changes.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!mainWindowShown) {
       return;
     }
@@ -382,7 +390,7 @@ function Editor({ theme }: EditorProps) {
         const nextContent = update.state.doc.toString();
         updateContent(currentId, nextContent);
         if (update.transactions.some((tr) => tr.isUserEvent('input.paste'))) {
-          const tab = useEditorStore.getState().tabs.find((item) => item.id === currentId);
+          const tab = useEditorStore.getState().getFileTab(currentId);
           const plan = tab
             ? planBlankUntitledPaste(tab, update.startState.doc.toString(), nextContent)
             : null;
@@ -433,6 +441,13 @@ function Editor({ theme }: EditorProps) {
     });
     viewRef.current = view;
     mountedTabId.current = activeTab.id;
+    // 文档使用行列定位，避免 CRLF 粘贴后按原始字符串长度定位越界。
+    if (Number.isInteger(activeTab.cursorLine) && Number.isInteger(activeTab.cursorCol)
+      && (activeTab.cursorLine > 1 || activeTab.cursorCol > 1)) {
+      const line = state.doc.line(Math.max(1, Math.min(activeTab.cursorLine, state.doc.lines)));
+      const anchor = Math.min(line.to, line.from + Math.max(0, activeTab.cursorCol - 1));
+      view.dispatch({ selection: { anchor }, scrollIntoView: true });
+    }
     const unregisterEditorFallback = registerEditorFocusFallback(() => {
       const current = viewRef.current;
       // focus-policy: coordinator-fallback-registration is the shared recovery path.
@@ -448,9 +463,20 @@ function Editor({ theme }: EditorProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTabId, mainWindowShown]);
 
-  // 搜索结果点击后跳转到指定行
+  const markdownPreviewMode = activeTab?.language === 'markdown' && markdownViewMode === 'preview';
+
+  // 搜索结果点击后跳转到指定行。等待目标标签挂载，取消已经切走的跳转。
   useEffect(() => {
-    if (pendingGoToLine == null || !viewRef.current) return;
+    if (pendingGoToLine == null) return;
+    if (pendingGoToTabId !== activeTabId) {
+      setPendingGoToLine(null);
+      return;
+    }
+    if (!mainWindowShown || !viewRef.current || mountedTabId.current !== activeTabId) return;
+    if (markdownPreviewMode) {
+      setMarkdownViewMode('code');
+      return;
+    }
     const view = viewRef.current;
     const doc = view.state.doc;
     const lineNum = Math.min(pendingGoToLine, doc.lines);
@@ -465,7 +491,7 @@ function Editor({ theme }: EditorProps) {
     // focus-policy: explicit-line-jump moves focus with the requested cursor jump.
     view.focus();
     setPendingGoToLine(null);
-  }, [pendingGoToLine, setPendingGoToLine]);
+  }, [pendingGoToLine, pendingGoToTabId, activeTabId, mainWindowShown, markdownPreviewMode, setPendingGoToLine]);
 
   // React to language changes on the active tab.
   useEffect(() => {
@@ -488,7 +514,6 @@ function Editor({ theme }: EditorProps) {
   }, [activeTab?.id, activeTab?.language]);
 
   // React to Markdown code/preview mode switches.
-  const markdownPreviewMode = activeTab?.language === 'markdown' && markdownViewMode === 'preview';
   const handleMarkdownViewModeChange = (mode: 'code' | 'preview') => {
     setMarkdownViewMode(mode);
     localStorage.setItem('markdownViewMode', mode);
@@ -705,7 +730,7 @@ function Editor({ theme }: EditorProps) {
   const handleGenerateFilename = async () => {
     const view = viewRef.current;
     const tabId = mountedTabId.current;
-    const tab = useEditorStore.getState().tabs.find((item) => item.id === tabId);
+    const tab = tabId ? useEditorStore.getState().getFileTab(tabId) : undefined;
     if (!view || !tabId || !tab || catalogStatus !== 'ready' || isGeneratingFilename) return;
 
     setIsGeneratingFilename(true);
@@ -735,9 +760,7 @@ function Editor({ theme }: EditorProps) {
         maxChars: aiFilenameMaxChars,
       });
       const currentTabId = mountedTabId.current ?? '';
-      const currentTab = useEditorStore.getState().tabs.find(
-        (item) => item.id === currentTabId,
-      );
+      const currentTab = useEditorStore.getState().getFileTab(currentTabId);
       const currentSettings = useSettingsStore.getState().settings;
       const current: ManualFilenameRequestSnapshot = {
         requestId: filenameRequestId.current,
@@ -755,9 +778,7 @@ function Editor({ theme }: EditorProps) {
       });
     } catch (error) {
       const currentTabId = mountedTabId.current ?? '';
-      const currentTab = useEditorStore.getState().tabs.find(
-        (item) => item.id === currentTabId,
-      );
+      const currentTab = useEditorStore.getState().getFileTab(currentTabId);
       const currentSettings = useSettingsStore.getState().settings;
       const current: ManualFilenameRequestSnapshot = {
         requestId: filenameRequestId.current,
@@ -796,10 +817,8 @@ function Editor({ theme }: EditorProps) {
   const handleFilenameRename = async (newName: string) => {
     const pending = pendingFilenameRename;
     if (!pending || isRenamingFilename) return;
-    const currentTab = useEditorStore.getState().tabs.find(
-      (tab) => tab.id === pending.tabId,
-    );
-    if (!currentTab || currentTab.path !== pending.path) {
+    const currentTab = useEditorStore.getState().getFileTab(pending.tabId);
+    if (!currentTab || !sameTabPath(currentTab.path, pending.path)) {
       setPendingFilenameRename(null);
       return;
     }
@@ -950,13 +969,11 @@ function Editor({ theme }: EditorProps) {
         <RenamePathDialog
           currentName={pendingFilenameRename.currentName}
           suggestion={pendingFilenameRename.suggestion}
-          parentPath={pendingFilenameRename.path?.replace(/[\\/][^\\/]+$/, '') ?? '未保存文件'}
+          parentPath={pendingFilenameRename.path ? directoryOf(pendingFilenameRename.path) : '未保存文件'}
           aiSource={{
             load: async () => {
-              const currentTab = useEditorStore.getState().tabs.find(
-                (tab) => tab.id === pendingFilenameRename.tabId,
-              );
-              if (!currentTab || currentTab.path !== pendingFilenameRename.path) {
+              const currentTab = useEditorStore.getState().getFileTab(pendingFilenameRename.tabId);
+              if (!currentTab || !sameTabPath(currentTab.path, pendingFilenameRename.path)) {
                 throw new Error('文件状态已变化，请重新生成');
               }
               return { content: currentTab.content, language: currentTab.language };

@@ -1,3 +1,4 @@
+import { isFileTab } from '../utils/workspaceTabs';
 import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import {
@@ -14,6 +15,7 @@ import { deletePath, listDirectory, openFile, readFile, renamePath, revealInFile
 import { detectLanguage } from '../utils/languages';
 import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
 import { isPathAffected } from '../utils/fileTreeActions';
+import { directoryOf, samePath } from '../utils/filePath';
 import { getFileIcon } from '../utils/fileIcons';
 import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
@@ -59,7 +61,7 @@ function TreeNode({ entry, depth, style, refreshVersion }: TreeNodeProps) {
   const [renameError, setRenameError] = useState<string | null>(null);
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
-  const isActive = !entry.is_dir && activeTab?.path === entry.path;
+  const isActive = !entry.is_dir && samePath(activeTab?.path, entry.path);
   const isCompact = !!entry.compact_name;
   // 紧凑包显示名（com.example.project），普通目录显示 name
   const displayName = entry.compact_name || entry.name;
@@ -213,7 +215,7 @@ function TreeNode({ entry, depth, style, refreshVersion }: TreeNodeProps) {
   };
 
   const hasUnsavedChanges = pendingDelete !== null && tabs.some((tab) => (
-    tab.isDirty
+    isFileTab(tab) && tab.isDirty
     && tab.path !== null
     && isPathAffected(tab.path, pendingDelete.path, pendingDelete.is_dir)
   ));
@@ -336,13 +338,13 @@ function TreeNode({ entry, depth, style, refreshVersion }: TreeNodeProps) {
       {pendingRename && (
         <RenamePathDialog
           currentName={pendingRename.name}
-          parentPath={pendingRename.path.replace(/[\\/][^\\/]+$/, '')}
+          parentPath={directoryOf(pendingRename.path)}
           aiSource={pendingRename.is_dir ? undefined : {
             load: async () => {
               const openTab = useEditorStore.getState().tabs.find(
-                (tab) => tab.path === pendingRename.path,
+                (tab) => samePath(tab.path, pendingRename.path),
               );
-              if (openTab) {
+              if (isFileTab(openTab)) {
                 return { content: openTab.content, language: openTab.language };
               }
               const content = await readFile(pendingRename.path);

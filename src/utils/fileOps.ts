@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { FileInfo, DirEntry } from '../types';
-import { SearchResultItem } from '../store/editorStore';
+import type { SearchPage } from './globalSearch';
 import { detectLanguage } from './languages';
 
 /**
@@ -48,11 +48,15 @@ export async function readFile(path: string): Promise<string> {
   return await invoke<string>('file_read', { path });
 }
 
+export function readSaveTarget(path: string, openPaths: string[]): Promise<string | null> {
+  return invoke('read_save_target', { path, openPaths });
+}
+
 /**
  * Save file content to disk via Tauri command
  */
-export async function saveFile(path: string, content: string): Promise<void> {
-  await invoke<void>('file_save', { path, content });
+export async function saveFile(path: string, content: string, expectedContent: string): Promise<void> {
+  await invoke<void>('file_save', { path, content, expectedContent });
 }
 
 /**
@@ -144,8 +148,8 @@ export async function searchFiles(
   rootPath: string,
   query: string,
   caseSensitive = false,
-): Promise<SearchResultItem[]> {
-  return await invoke<SearchResultItem[]>('search_files', {
+): Promise<SearchPage> {
+  return await invoke<SearchPage>('search_files', {
     rootPath,
     query,
     caseSensitive,

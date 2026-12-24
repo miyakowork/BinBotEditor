@@ -54,7 +54,7 @@ test('the editor text surface is not composited through an opacity transition', 
 test('the CodeMirror workspace has no transformed entrance-animation ancestor', () => {
   assert.match(
     appSource,
-    /<div className="flex-1 min-h-0 flex flex-col">\s*\{activeTab \? \(\s*<Editor/,
+    /<div className="flex-1 min-h-0 flex flex-col">\s*\{activeTab && <Editor/,
   );
   assert.doesNotMatch(
     appSource,

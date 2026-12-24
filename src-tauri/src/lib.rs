@@ -1,6 +1,9 @@
 mod ai;
 mod commands;
 mod system_open;
+mod terminal;
+#[cfg(target_os = "macos")]
+mod macos_exit;
 
 use std::collections::HashMap;
 use system_open::PendingOpenFiles;
@@ -12,8 +15,35 @@ use tauri_plugin_window_state::StateFlags;
 use tauri::utils::TitleBarStyle;
 #[cfg(target_os = "macos")]
 use system_open::handle_opened_urls;
-#[cfg(target_os = "macos")]
-use tauri::RunEvent;
+use tauri::{RunEvent, WindowEvent};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+#[derive(Default)]
+struct ExitGuard(AtomicBool);
+
+#[tauri::command]
+fn arm_exit_guard(guard: tauri::State<'_, ExitGuard>) {
+    guard.0.store(true, Ordering::Release);
+}
+
+#[tauri::command]
+fn finish_exit(app: tauri::AppHandle) {
+    app.state::<ExitGuard>().0.store(false, Ordering::Release);
+    app.exit(0);
+}
+
+fn exit_guard_armed(app: &tauri::AppHandle) -> bool {
+    app.state::<ExitGuard>().0.load(Ordering::Acquire)
+}
+
+fn request_editor_exit(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        window.unminimize().ok();
+        window.show().ok();
+        window.set_focus().ok();
+        window.emit("editor-exit-requested", ()).ok();
+    }
+}
 
 // Keep the native macOS window controls on the same center line as the
 // 44px React toolbar. Tauri treats this y value as the logical top inset
@@ -53,6 +83,8 @@ pub fn run() {
     let ai_service = ai::build_ai_service().expect("failed to initialize AI providers");
     tauri::Builder::default()
         .manage(PendingOpenFiles::default())
+        .manage(ExitGuard::default())
+        .manage(terminal::TerminalState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             // Restore only persistent application windows. Keep visibility under
@@ -69,6 +101,8 @@ pub fn run() {
             // Set macOS Dock icon as early as possible to avoid terminal icon flash
             #[cfg(target_os = "macos")]
             setup_macos_dock_icon();
+            #[cfg(target_os = "macos")]
+            macos_exit::install(app.handle())?;
 
             // On Windows/Linux, files opened through OS file associations arrive
             // as command-line arguments. Queue them for the shared frontend drain.
@@ -158,7 +192,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            arm_exit_guard,
+            finish_exit,
             commands::file_read,
+            commands::read_save_target,
             commands::file_exists,
             commands::delete_path,
             commands::rename_path,
@@ -184,18 +221,34 @@ pub fn run() {
             ai::secrets::ai_provider_validate,
             ai::secrets::ai_complete,
             system_open::take_pending_open_files,
+            terminal::terminal_open,
+            terminal::terminal_write,
+            terminal::terminal_resize,
+            terminal::terminal_ack,
+            terminal::terminal_close,
             apply_shortcuts,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| {
-            #[cfg(target_os = "macos")]
-            if let RunEvent::Opened { urls } = event {
-                handle_opened_urls(app_handle, urls);
+            match event {
+                #[cfg(target_os = "macos")]
+                RunEvent::Opened { urls } => handle_opened_urls(app_handle, urls),
+                RunEvent::WindowEvent { event: WindowEvent::CloseRequested { api, .. }, label, .. }
+                    if label == "main" && exit_guard_armed(app_handle) =>
+                {
+                    api.prevent_close();
+                    request_editor_exit(app_handle);
+                }
+                // User quits have no code. finish_exit
+                // supplies an explicit code, so confirmation cannot loop.
+                RunEvent::ExitRequested { api, code: None, .. } if exit_guard_armed(app_handle) && app_handle.get_webview_window("main").is_some() => {
+                    api.prevent_exit();
+                    request_editor_exit(app_handle);
+                }
+                RunEvent::Exit => app_handle.state::<terminal::TerminalState>().shutdown(),
+                _ => {}
             }
-
-            #[cfg(not(target_os = "macos"))]
-            let _ = (app_handle, event);
         });
 }
 
@@ -219,6 +272,7 @@ fn build_menu<R: Runtime, M: Manager<R>>(
     m: &M,
     accels: &HashMap<String, String>,
 ) -> tauri::Result<Menu<R>> {
+    let terminal_focus = cfg!(windows) && accels.contains_key("terminal-focus");
     // App submenu
     let about = MenuItem::with_id(m, "about", "关于 BinBot Editor", true, None::<&str>)?;
     let sep_about = PredefinedMenuItem::separator(m)?;
@@ -226,7 +280,8 @@ fn build_menu<R: Runtime, M: Manager<R>>(
     let sep1 = PredefinedMenuItem::separator(m)?;
     let hide = PredefinedMenuItem::hide(m, Some("隐藏 BinBot Editor"))?;
     let sep2 = PredefinedMenuItem::separator(m)?;
-    let quit = PredefinedMenuItem::quit(m, Some("退出 BinBot Editor"))?;
+    // The predefined Windows item posts WM_QUIT directly, bypassing close requests.
+    let quit = MenuItem::with_id(m, "quit-editor", "退出 BinBot Editor", true, (!terminal_focus).then_some("CmdOrCtrl+Q"))?;
     let app_menu = Submenu::with_items(
         m,
         "BinBot Editor",
@@ -235,6 +290,8 @@ fn build_menu<R: Runtime, M: Manager<R>>(
     )?;
 
     // File submenu (customizable accelerators)
+    let new_tab = MenuItem::with_id(m, "new-tab", "新建标签页", true, resolve_accel(accels, "new-tab", "CmdOrCtrl+T").as_deref())?;
+    let new_terminal = MenuItem::with_id(m, "new-terminal", "新建终端", true, resolve_accel(accels, "new-terminal", "CmdOrCtrl+Shift+T").as_deref())?;
     let new_file = MenuItem::with_id(m, "new-file", "新建文件", true, resolve_accel(accels, "new-file", "CmdOrCtrl+N").as_deref())?;
     let open_file = MenuItem::with_id(m, "open-file", "打开文件…", true, resolve_accel(accels, "open-file", "CmdOrCtrl+O").as_deref())?;
     let open_folder = MenuItem::with_id(m, "open-folder", "打开文件夹…", true, resolve_accel(accels, "open-folder", "CmdOrCtrl+Shift+O").as_deref())?;
@@ -248,7 +305,9 @@ fn build_menu<R: Runtime, M: Manager<R>>(
         "文件",
         true,
         &[
+            &new_tab,
             &new_file,
+            &new_terminal,
             &open_file,
             &open_folder,
             &sep3,
@@ -299,7 +358,13 @@ fn build_menu<R: Runtime, M: Manager<R>>(
     let fullscreen = PredefinedMenuItem::fullscreen(m, Some("全屏"))?;
     let view_menu = Submenu::with_items(m, "视图", true, &[&minimize, &fullscreen])?;
 
-    Menu::with_items(m, &[&app_menu, &file_menu, &edit_menu, &view_menu])
+    // Omit predefined Edit accelerators in a Windows PTY. WebView2 still
+    // receives clipboard events and Ctrl+C can interrupt shell commands.
+    if terminal_focus {
+        Menu::with_items(m, &[&app_menu, &file_menu, &view_menu])
+    } else {
+        Menu::with_items(m, &[&app_menu, &file_menu, &edit_menu, &view_menu])
+    }
 }
 
 /// Rebuild the native menu with the given customizable accelerators and apply
@@ -319,6 +384,19 @@ fn setup_menu(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // Handle menu events
     app.on_menu_event(move |app_handle, event| match event.id().as_ref() {
+        "quit-editor" => {
+            if exit_guard_armed(app_handle) {
+                request_editor_exit(app_handle);
+            } else {
+                app_handle.exit(0);
+            }
+        }
+        "new-tab" => {
+            app_handle.emit("menu-new-tab", ()).ok();
+        }
+        "new-terminal" => {
+            app_handle.emit("menu-new-terminal", ()).ok();
+        }
         "new-file" => {
             app_handle.emit("menu-new-file", ()).ok();
         }

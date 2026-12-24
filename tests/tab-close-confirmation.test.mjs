@@ -29,12 +29,12 @@ test('unsaved-close dialog offers save, discard, and cancel with modal focus han
 });
 
 test('App requires confirmation for pathless or dirty tabs and routes every tab close through it', () => {
-  assert.match(appSource, /const requestCloseTabs = \(tabIds: string\[\]\) =>/);
+  assert.match(appSource, /const requestCloseTabs = async \(tabIds: string\[\]\) =>[\s\S]*?await documents\.waitForSaves\(\)/);
   assert.match(appSource, /requestedTabs\.filter\(\(tab\) => !tab\.path \|\| tab\.isDirty\)/);
   assert.match(appSource, /filter\(\(tab\) => tab\.path && !tab\.isDirty\)[\s\S]*?closeTab\(tab\.id\)/);
   assert.match(
     appSource,
-    /<TabBar[\s\S]*?onNewFile=\{handleNewFile\}[\s\S]*?onCloseTabs=\{requestCloseTabs\}/,
+    /<TabBar[\s\S]*?onNewTab=\{handleNewTab\}[\s\S]*?onCloseTabs=\{requestCloseTabs\}/,
   );
   assert.match(appSource, /menu-close-tab[\s\S]*?requestCloseTabs\(\[activeId\]\)/);
 
@@ -47,7 +47,7 @@ test('App requires confirmation for pathless or dirty tabs and routes every tab 
 test('saving before close writes disk-backed tabs and opens NewFileDialog for pathless tabs', () => {
   assert.match(
     appSource,
-    /const handleSaveBeforeClose = async[\s\S]*?pathMutationCoordinator\.write\(tab\.path, tab\.content, saveFile\)[\s\S]*?completePendingTabClose\(tab\.id\)/,
+    /const handleSaveBeforeClose = async[\s\S]*?documents\.save\(tab\)[\s\S]*?if \(saved\) completePendingTabClose\(tab\.id\)/,
   );
   assert.match(
     appSource,
@@ -55,6 +55,18 @@ test('saving before close writes disk-backed tabs and opens NewFileDialog for pa
   );
   assert.match(
     appSource,
-    /const closeAfterSave = pendingNewFileSave\.closeAfterSave === true;[\s\S]*?if \(closeAfterSave\) completePendingTabClose\(tab\.id\)/,
+    /const closeAfterSave = pendingNewFileSave\.closeAfterSave === true;[\s\S]*?if \(closeAfterSave && saved\) completePendingTabClose\(tab\.id\)/,
   );
+});
+
+test('terminal close and quit use the same cancellable dialog before ending a running session', () => {
+  const prompt = readSource('src/components/TerminalCloseDialog.tsx');
+  assert.match(prompt, /initialFocus=\{cancel\}/);
+  assert.match(prompt, /onClick=\{\(\) => onAnswer\(false\)\}/);
+  assert.match(prompt, /onClick=\{\(\) => onAnswer\(true\)\}/);
+  assert.match(appSource, /await confirmTerminalClose\(initial\)[\s\S]*?return;[\s\S]*?selected\.filter\(t => !isFileTab\(t\)\)/);
+  assert.match(appSource, /await confirmTerminalClose\(state.tabs\)[\s\S]*?exiting.current = null;[\s\S]*?await invoke\('finish_exit'\)/);
+  assert.match(appSource, /autoSaver\.sync\(files, delay\)[\s\S]*?pendingCloseTabIds, shellPrompt\]/);
+  const shortcuts = readSource('src/hooks/useKeyboardShortcuts.ts');
+  assert.match(shortcuts, /isBusy\(\) \|\| document.querySelector\('\[data-slot="dialog-content"\]'\)/);
 });

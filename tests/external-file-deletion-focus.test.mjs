@@ -33,8 +33,9 @@ test('tabs track missing state and successful saves clear it', () => {
 });
 
 test('auto-save does not recreate a file that was deleted externally', () => {
-  assert.match(appSource, /if \(!tab \|\| !tab\.isDirty \|\| !tab\.path \|\| tab\.isMissing\) return/);
-  assert.match(appSource, /t && t\.isDirty && t\.path && !t\.isMissing/);
+  const scheduler = readFileSync(new URL('../src/utils/documentSave.ts', import.meta.url), 'utf8');
+  assert.match(scheduler, /!tab\.isDirty \|\| !tab\.path \|\| tab\.isMissing/);
+  assert.match(scheduler, /current\?\.isDirty && !current\.isMissing/);
 });
 
 test('missing files are visibly marked without closing their tabs', () => {
