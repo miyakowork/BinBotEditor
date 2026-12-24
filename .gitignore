@@ -14,3 +14,6 @@ dist-native/
 
 # Project-local Git worktrees
 .worktrees/
+
+# Local design sessions and temporary preview credentials
+.superpowers/
