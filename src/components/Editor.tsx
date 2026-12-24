@@ -283,6 +283,7 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
   const updateCursor = useEditorStore((s) => s.updateCursor);
   const setLanguage = useEditorStore((s) => s.setLanguage);
   const pendingGoToLine = useEditorStore((s) => s.pendingGoToLine);
+  const pendingGoToColumn = useEditorStore((s) => s.pendingGoToColumn);
   const pendingGoToTabId = useEditorStore((s) => s.pendingGoToTabId);
   const setPendingGoToLine = useEditorStore((s) => s.setPendingGoToLine);
   const renameUnsavedTab = useEditorStore((s) => s.renameUnsavedTab);
@@ -343,6 +344,7 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
 
   const handleEditorPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest('.binbot-search-panel-host')) return;
     const view = viewRef.current;
     // focus-policy: editor-pointer-capture restores focus for an explicit editor press.
     if (view && !view.hasFocus) view.focus();
@@ -482,7 +484,7 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
     const lineNum = Math.min(pendingGoToLine, doc.lines);
     if (lineNum < 1) { setPendingGoToLine(null); return; }
     const line = doc.line(lineNum);
-    const pos = line.from;
+    const pos = Math.min(line.to, line.from + Math.max(0, pendingGoToColumn - 1));
     // 将光标移动到目标行并滚动到视图中
     view.dispatch({
       selection: { anchor: pos },
@@ -491,7 +493,7 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
     // focus-policy: explicit-line-jump moves focus with the requested cursor jump.
     view.focus();
     setPendingGoToLine(null);
-  }, [pendingGoToLine, pendingGoToTabId, activeTabId, mainWindowShown, markdownPreviewMode, setPendingGoToLine]);
+  }, [pendingGoToLine, pendingGoToColumn, pendingGoToTabId, activeTabId, mainWindowShown, markdownPreviewMode, setPendingGoToLine]);
 
   // React to language changes on the active tab.
   useEffect(() => {

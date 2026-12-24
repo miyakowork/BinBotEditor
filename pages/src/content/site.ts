@@ -24,12 +24,12 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.19.1 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.20.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.19.1/BinBotEditor-0.19.1-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.20.0/BinBotEditor-0.20.0-macOS-arm64.dmg',
 } as const
 
-export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.19.1'
+export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.20.0'
 
 export const navigationItems = [
   { label: '产品能力', href: '#capabilities' },
@@ -69,9 +69,23 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.19.1',
+    version: 'v0.20.0',
     date: '2026-12-24',
     latest: true,
+    summary: '在同一个标签页里分屏运行两个终端，一边查看服务日志，一边执行测试。',
+    highlights: [
+      '支持左右或上下分屏，两个终端独立运行。拖动分隔线即可调整大小。',
+      '命令、参数和日志级别会以不同颜色显示。还可以为最多 16 个自定义关键词指定颜色。',
+      '终端搜索支持区分大小写和正则表达式。按住 ⌘ 或 Ctrl 点击网址可打开网页，点击带行列号的文件路径可跳到对应位置。',
+      '命令区块最多保留当前会话最近 100 条命令。可以折叠或复制输出、查看执行耗时，也可以确认后重新执行单行命令。',
+      '标签切换、搜索面板展开和保存或复制后的反馈都加入了轻量动效，并遵循系统的「减少动态效果」设置。',
+      '版本升级至 0.20.0 · build 13。',
+    ],
+  },
+  {
+    version: 'v0.19.1',
+    date: '2026-12-24',
+    latest: false,
     summary: '切换标签时，侧边栏会为终端让出空间，打开 Markdown 时则自动显示文档大纲。',
     highlights: [
       '新建或切回终端标签时，侧边栏自动收起。需要查看项目文件时，可以临时展开侧边栏。',
@@ -405,13 +419,13 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.19.1 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
+    answer: 'v0.20.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
     releaseUrl: windowsReleaseUrl,
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.19.1 已开放下载，无需登录 GitHub。',
+    answer: 'v0.20.0 已开放下载，无需登录 GitHub。',
     releaseUrl: windowsReleaseUrl,
   },
   {

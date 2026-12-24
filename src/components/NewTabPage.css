@@ -10,12 +10,8 @@
   padding-bottom: 24px;
 }
 
-.new-tab-choice[aria-pressed="true"]::after {
-  position: absolute;
-  content: "";
-  inset: auto 0 -1px;
-  height: 2px;
-  background: currentColor;
+.new-tab-choice > svg {
+  transition: color var(--motion-base) var(--ease-out);
 }
 
 .new-tab-tools {

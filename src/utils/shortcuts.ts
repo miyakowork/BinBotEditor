@@ -32,6 +32,7 @@ export const SHORTCUT_DEFS: ShortcutDef[] = [
   { id: 'save-file', label: '保存', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+S' },
   { id: 'save-as', label: '另存为', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+Shift+S' },
   { id: 'close-tab', label: '关闭标签', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+W' },
+  { id: 'terminal-find', label: '当前终端查找', group: '搜索', owner: 'frontend', defaultAccel: 'CmdOrCtrl+Alt+F' },
   { id: 'find-in-files', label: '在文件中查找', group: '搜索', owner: 'menu', defaultAccel: 'CmdOrCtrl+Shift+F' },
   { id: 'command-palette', label: '命令面板', group: '搜索', owner: 'frontend', defaultAccel: 'CmdOrCtrl+K' },
   { id: 'next-tab', label: '下一个标签', group: '导航', owner: 'frontend', defaultAccel: 'Ctrl+Tab' },

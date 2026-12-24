@@ -22,6 +22,7 @@ function Toolbar({ onOpenSearch, onToggleSidebar, theme, onToggleTheme }: Toolba
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
   let pathText = activeTab?.name ?? '';
+  if (activeTab?.kind === 'terminal') pathText = '';
   if (activeTab?.path && folderPath) {
     const relative = relativeToFolder(activeTab.path, folderPath) ?? activeTab.path;
     pathText = relative.split(/[\\/]/).join(' / ');
@@ -47,8 +48,11 @@ function Toolbar({ onOpenSearch, onToggleSidebar, theme, onToggleTheme }: Toolba
         </div>
       )}
 
+      <div id="terminal-tools" className={activeTab?.kind === 'terminal' ? 'flex flex-1 min-w-0 items-center' : 'hidden'} />
       {/* 弹性拖拽区 */}
-      <div data-tauri-drag-region className="flex-1 h-full min-w-2" />
+      {activeTab?.kind === 'terminal'
+        ? <div data-tauri-drag-region className="h-full w-2" />
+        : <div data-tauri-drag-region className="flex-1 h-full min-w-2" />}
 
       {/* 命令槽 → 命令面板 ⌘K */}
       <Tooltip content={`搜索文件或命令 (${formatAccel('CmdOrCtrl+K')})`}>

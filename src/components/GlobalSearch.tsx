@@ -113,7 +113,7 @@ function GlobalSearch() {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) closeGlobalSearch(); }}>
-      <DialogContent initialFocus={inputRef} className="top-[86px] flex max-h-[65vh] w-[680px] max-w-[90vw] translate-y-0 flex-col overflow-hidden p-0">
+      <DialogContent initialFocus={inputRef} className="search-dialog top-[86px] flex max-h-[65vh] w-[680px] max-w-[90vw] translate-y-0 flex-col overflow-hidden p-0">
         <DialogTitle className="sr-only">在文件中查找</DialogTitle>
 
         {/* 搜索输入行 */}

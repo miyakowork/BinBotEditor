@@ -1,6 +1,6 @@
 import { isFileTab } from '../utils/workspaceTabs';
 import { useEffect, useRef, useState } from 'react';
-import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import {
   ChevronRight,
   ChevronDown,
@@ -369,12 +369,7 @@ function TreeNode({ entry, depth, style, refreshVersion }: TreeNodeProps) {
   );
 }
 
-interface FileTreeProps {
-  width?: number;
-  modeToggle?: ReactNode;
-}
-
-function FileTree({ width, modeToggle }: FileTreeProps) {
+function FileTree() {
   const folderPath = useEditorStore((s) => s.folderPath);
   const folderTree = useEditorStore((s) => s.folderTree);
   const folderTreeVersion = useEditorStore((s) => s.folderTreeVersion);
@@ -398,11 +393,7 @@ function FileTree({ width, modeToggle }: FileTreeProps) {
     : '文件树';
 
   return (
-    <div
-      style={{ width: width ?? 256 }}
-      className="shrink-0 h-full flex flex-col overflow-hidden bg-card border-r border-border select-none"
-    >
-      {modeToggle}
+    <div className="sidebar-content h-full flex flex-col overflow-hidden bg-card border-r border-border select-none">
       {/* 标题 = 文件夹名 */}
       <div className="flex items-center justify-between h-11 px-4 shrink-0">
         <Tooltip content={folderPath || '文件树'}>

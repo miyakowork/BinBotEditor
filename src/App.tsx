@@ -43,6 +43,7 @@ import Editor, { useMainWindowShown } from './components/Editor';
 import StatusBar from './components/StatusBar';
 import WelcomeScreen from './components/WelcomeScreen';
 import FileTree from './components/FileTree';
+import Reveal from './components/ui/Reveal';
 import Settings from './components/Settings';
 import GlobalSearch from './components/GlobalSearch';
 import CommandPalette from './components/CommandPalette';
@@ -238,7 +239,8 @@ function App() {
   const closing = useRef<Set<string> | null>(null);
   const saveDialogOpen = useRef(false);
   saveDialogOpen.current = Boolean(pendingCloseTab || pendingNewFileSaveTab);
-  const busy = useCallback(() => Boolean(exiting.current || closing.current || saveDialogOpen.current), []);
+  const busy = useCallback(() => Boolean(exiting.current || closing.current || saveDialogOpen.current
+    || document.querySelector('[data-terminal-dialog]')), []);
 
   // ---- File drop state ----
   const [isDragging, setIsDragging] = useState(false);
@@ -969,33 +971,34 @@ ${error instanceof Error ? error.message : String(error)}`, { kind: 'error' });
         onToggleTheme={handleToggleTheme}
       />
 
-      <div className="flex-1 min-h-0 flex">
+      <div className="flex-1 min-h-0 flex relative">
         {/* 侧边栏 */}
-        {shouldMountSidebar && (
-          <div className={sidebarVisible ? 'contents' : 'hidden'}>
-            {showOutline && (
-              <MarkdownOutline
-                key={activeTab.id}
-                width={sidebarWidth}
-                content={activeTab.content}
-                documentName={activeTab.name}
-                modeToggle={markdownModeToggle}
-              />
-            )}
-            <div className={showOutline ? 'hidden' : 'contents'}>
-              <FileTree width={sidebarWidth} modeToggle={showOutline ? null : markdownModeToggle} />
-            </div>
-            {/* 可拖拽的分隔条：1px 发丝线 + 两侧各 4px 透明命中区，双击恢复默认宽度 */}
-            <div
-              title="拖动调整侧边栏宽度，双击恢复默认"
-              onMouseDown={handleResizeStart}
-              onDoubleClick={handleResizeReset}
-              className="relative shrink-0 w-px h-full cursor-col-resize bg-border hover:bg-primary active:bg-primary transition-colors duration-100"
-            >
-              <span aria-hidden="true" className="absolute inset-y-0 -left-1 -right-1 cursor-col-resize" />
+        <Reveal sidebar open={hasSidebarContent && sidebarVisible} keepMounted={shouldMountSidebar}>
+          <div style={{ width: sidebarWidth }} className="flex h-full shrink-0 flex-col bg-card">
+            {markdownModeToggle}
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {showOutline && (
+                <MarkdownOutline
+                  key={activeTab.id}
+                  content={activeTab.content}
+                  documentName={activeTab.name}
+                />
+              )}
+              <div className={showOutline ? 'hidden' : 'contents'}>
+                <FileTree />
+              </div>
             </div>
           </div>
-        )}
+          {/* 可拖拽的分隔条：1px 发丝线 + 两侧各 4px 透明命中区，双击恢复默认宽度 */}
+          <div
+            title="拖动调整侧边栏宽度，双击恢复默认"
+            onMouseDown={handleResizeStart}
+            onDoubleClick={handleResizeReset}
+            className="relative shrink-0 w-px h-full cursor-col-resize bg-border hover:bg-primary active:bg-primary transition-colors duration-100"
+          >
+            <span aria-hidden="true" className="absolute inset-y-0 -left-1 -right-1 cursor-col-resize" />
+          </div>
+        </Reveal>
 
         {/* 主区：标签 + 画布 + 状态栏 */}
         <div className="flex-1 min-w-0 flex flex-col relative">

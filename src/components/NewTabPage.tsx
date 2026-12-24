@@ -1,9 +1,11 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
+import { useSelectionLine } from '../hooks/useSelectionLine';
 import { shellName, toolNames, type ToolId } from '../utils/workspaceTabs';
 import { toolIcons } from './workspaceIcons';
 import FocusSafeButton from './ui/FocusSafeButton';
+import Reveal from './ui/Reveal';
 import './NewTabPage.css';
 
 const options = [
@@ -41,6 +43,7 @@ export default function NewTabPage({ tabId }: { tabId: string }) {
   const open = useEditorStore(s => s.openWorkspaceTab);
   const startText = useEditorStore(s => s.startTextTab);
   const [selected, setSelected] = useState(0);
+  const activeLine = useSelectionLine(selected);
   const input = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
   const toolList = useRef<HTMLDivElement>(null);
@@ -138,10 +141,11 @@ export default function NewTabPage({ tabId }: { tabId: string }) {
               </svg>
               <span className="mt-1.5 text-[18px] leading-6 font-medium">{title}</span>
               <span className="new-tab-caption text-[14px] leading-5 text-muted-foreground">{caption}</span>
+              <span ref={index === selected ? activeLine : undefined} aria-hidden="true" className="selection-line -bottom-px bg-primary" />
             </FocusSafeButton>
           ))}
         </div>
-        {selected === 2 && (
+        <Reveal open={selected === 2}>
           <div ref={toolList} className="new-tab-tools mt-[22px] grid gap-x-10">
             {tools.map(tool => {
               const Icon = toolIcons[tool];
@@ -158,7 +162,7 @@ export default function NewTabPage({ tabId }: { tabId: string }) {
               );
             })}
           </div>
-        )}
+        </Reveal>
       </div>
     </section>
   );

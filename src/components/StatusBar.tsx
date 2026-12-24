@@ -47,14 +47,14 @@ function StatusBar() {
   };
 
   if (!activeTab) {
-    const status = workspace?.kind === 'terminal' ? workspace.status : undefined;
-    const label = status ? { starting: '正在启动', running: '运行中', exited: '已退出', error: '终端异常' }[status] : '就绪';
+    // Each terminal split owns its own live status and command feedback.
+    if (workspace?.kind === 'terminal') return null;
     return (
       <div className="flex items-center justify-between h-7 px-3 text-[11.5px] bg-card text-muted-foreground border-t border-border select-none">
         {workspace && (
           <span className="inline-flex items-center gap-1.5 text-foreground">
-            <i className={`h-[7px] w-[7px] rounded-full ${status === 'error' ? 'bg-destructive' : status === 'exited' ? 'bg-muted-foreground' : 'bg-primary'}`} />
-            {label}
+            <i className="h-[7px] w-[7px] rounded-full bg-primary" />
+            就绪
           </span>
         )}
       </div>
@@ -62,27 +62,27 @@ function StatusBar() {
   }
 
   const stateNode = activeTab.isMissing ? (
-    <span className="inline-flex items-center gap-1.5 text-destructive">
+    <span key="missing" className="inline-flex items-center gap-1.5 text-destructive">
       <FileWarning className="w-3.5 h-3.5" />
       文件已删除
     </span>
   ) : activeTab.saveError ? (
-    <span className="inline-flex items-center gap-1.5 text-destructive" title={activeTab.saveError}>
+    <span key="error" className="inline-flex items-center gap-1.5 text-destructive" title={activeTab.saveError}>
       <FileWarning className="h-3 w-3" />
       保存失败
     </span>
   ) : !activeTab.isDirty && savedAt && savedAt !== expired && Date.now() - savedAt < 2000 ? (
-    <span className="inline-flex items-center gap-1.5 text-foreground">
+    <span key={savedAt} className="inline-flex items-center gap-1.5 text-foreground">
       <i className="h-[7px] w-[7px] rounded-full bg-primary shadow-[var(--glow)] animate-save-pulse" />
       已保存 {formatSavedTime(savedAt)}
     </span>
   ) : activeTab.isDirty ? (
-    <span className="inline-flex items-center gap-1.5 text-foreground">
+    <span key="dirty" className="inline-flex items-center gap-1.5 text-foreground">
       <i className="h-[7px] w-[7px] rounded-full border-[1.5px] border-current" />
       未保存
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 text-foreground">
+    <span key="ready" className="inline-flex items-center gap-1.5 text-foreground">
       <i className="h-[7px] w-[7px] rounded-full bg-primary shadow-[var(--glow)]" />
       就绪
     </span>
@@ -92,7 +92,7 @@ function StatusBar() {
     <>
       <div className="flex items-center justify-between h-7 px-3 text-[11.5px] bg-card text-muted-foreground border-t border-border select-none">
         {/* Left: 状态读数（三项之一） */}
-        <div className="flex items-center min-w-0 gap-2" title={activeTab.path || activeTab.name}>
+        <div className="save-feedback flex items-center min-w-0 gap-2" title={activeTab.path || activeTab.name}>
           {stateNode}
         </div>
 

@@ -24,6 +24,7 @@ import {
 import { DesktopUI } from '../components/ui/provider';
 import { Input } from '../components/ui/input';
 import FocusSafeButton from '../components/ui/FocusSafeButton';
+import Reveal from '../components/ui/Reveal';
 import { getSearchMatchSummary } from './searchMatchSummary';
 
 interface EditorSearchPanelProps {
@@ -38,6 +39,7 @@ const optionToggleClass =
 function EditorSearchPanel({ view, state }: EditorSearchPanelProps) {
   const [replaceExpanded, setReplaceExpanded] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const replaceRowRef = useRef<HTMLDivElement>(null);
   const query = getSearchQuery(state);
   const summary = getSearchMatchSummary(state, query);
   const visibleActive = summary.total > 0 ? Math.max(summary.active, 1) : 0;
@@ -81,7 +83,7 @@ function EditorSearchPanel({ view, state }: EditorSearchPanelProps) {
 
   return (
     <div
-      className="w-full overflow-hidden rounded-xl border border-input bg-card text-card-foreground shadow-[var(--floating-shadow)] animate-dialog-in"
+      className="w-full origin-top-right overflow-hidden rounded-xl border border-input bg-card text-card-foreground shadow-[var(--floating-shadow)] animate-dialog-in"
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         if (event.key === 'Escape') {
@@ -159,18 +161,19 @@ function EditorSearchPanel({ view, state }: EditorSearchPanelProps) {
       <div className="border-t border-border">
         <FocusSafeButton
           aria-expanded={replaceExpanded}
-          onClick={() => setReplaceExpanded((expanded) => !expanded)}
+          onClick={() => {
+            if (replaceRowRef.current?.contains(document.activeElement)) searchInputRef.current?.focus();
+            setReplaceExpanded((expanded) => !expanded);
+          }}
           variant="plain"
           size="plain"
           className="flex h-9 w-full items-center gap-1.5 px-3.5 text-left text-xs font-medium text-muted-foreground transition-colors duration-[var(--motion-base)] hover:bg-muted hover:text-foreground focus-visible:ring-inset"
         >
-          {replaceExpanded
-            ? <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-            : <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
+          <ChevronRight className={`h-3.5 w-3.5 transition-transform duration-[var(--motion-base)] ease-[var(--ease-out)] ${replaceExpanded ? 'rotate-90' : ''}`} aria-hidden="true" />
           替换
         </FocusSafeButton>
-        {replaceExpanded ? (
-          <div className="flex items-center gap-2 px-2.5 pb-2.5">
+        <Reveal open={replaceExpanded}>
+          <div ref={replaceRowRef} className="flex items-center gap-2 px-2.5 pb-2.5">
             <Input
               aria-label="替换为"
               placeholder="替换为"
@@ -190,7 +193,7 @@ function EditorSearchPanel({ view, state }: EditorSearchPanelProps) {
               <ReplaceAll className="h-4 w-4" aria-hidden="true" />
             </FocusSafeButton>
           </div>
-        ) : null}
+        </Reveal>
       </div>
     </div>
   );

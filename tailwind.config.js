@@ -47,7 +47,7 @@ export default {
           '40%, 80%': { transform: 'translateX(3px)' },
         },
         'dialog-in': {
-          from: { opacity: '0', scale: '0.985' },
+          from: { opacity: '0', scale: '0.98' },
           to: { opacity: '1', scale: '1' },
         },
         'fade-in': {

@@ -14,6 +14,7 @@ export interface SearchResultItem {
   file_path: string;
   file_name: string;
   line_number: number;
+  column_number?: number;
   line_content: string;
 }
 
@@ -34,6 +35,7 @@ interface EditorState {
   openWorkspaceTab: (target: WorkspaceTarget, replaceId?: string) => void;
   startTextTab: (launcherId: string, content?: string, paste?: boolean) => void;
   setTerminalStatus: (id: string, status: TerminalStatus) => void;
+  renameTerminalTab: (id: string, label: string) => void;
   addTab: (tab: NewFileTab) => void;
   insertRestoredTab: (index: number, tab: RestoredFileTab, activate: boolean) => void;
   reorderTab: (draggedId: string, targetId: string, placement: TabDropPlacement) => void;
@@ -60,6 +62,7 @@ interface EditorState {
   globalSearchQuery: string;
   globalSearchResults: SearchResultItem[];
   globalSearchLoading: boolean;
+  pendingGoToColumn: number;
   pendingGoToTabId: string | null;
   pendingGoToLine: number | null;  // 跳转到指定行号（搜索结果点击后）
   openGlobalSearch: () => void;
@@ -67,7 +70,7 @@ interface EditorState {
   setGlobalSearchQuery: (q: string) => void;
   setGlobalSearchResults: (results: SearchResultItem[]) => void;
   setGlobalSearchLoading: (loading: boolean) => void;
-  setPendingGoToLine: (line: number | null) => void;
+  setPendingGoToLine: (line: number | null, column?: number) => void;
 
   // Helpers
   getFileTab: (id: string) => FileTab | undefined;
@@ -121,12 +124,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   globalSearchLoading: false,
   pendingGoToLine: null,
   pendingGoToTabId: null,
+  pendingGoToColumn: 1,
   openGlobalSearch: () => set({ globalSearchOpen: true }),
   closeGlobalSearch: () => set({ globalSearchOpen: false, globalSearchResults: [], globalSearchQuery: '' }),
   setGlobalSearchQuery: (q) => set({ globalSearchQuery: q }),
   setGlobalSearchResults: (results) => set({ globalSearchResults: results }),
   setGlobalSearchLoading: (loading) => set({ globalSearchLoading: loading }),
-  setPendingGoToLine: (line) => set({
+  setPendingGoToLine: (line, column = 1) => set({
+    pendingGoToColumn: column,
     pendingGoToLine: line,
     pendingGoToTabId: line === null ? null : get().activeTabId,
   }),
@@ -167,6 +172,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setTerminalStatus: (id, status) => set(state => ({
     tabs: state.tabs.map(t => t.id === id && t.kind === 'terminal' ? { ...t, status } : t),
   })),
+
+  // Terminal labels belong to a live session only. They never rename a path.
+  renameTerminalTab: (id, label) => {
+    const name = label.trim();
+    const { tabs } = get();
+    const target = tabs.find(tab => tab.id === id);
+    if (!name || target?.kind !== 'terminal' || target.name === name) return;
+    set({ tabs: tabs.map(tab => tab === target ? { ...target, name } : tab) });
+  },
 
   addTab: (tabData) => {
     const { tabs } = get();

@@ -164,7 +164,7 @@ test('components no longer hardcode palette colors or carry the old violet theme
     assert.deepEqual(paletteMatches, [], `${file} hardcodes palette classes: ${paletteMatches.join(', ')}`);
   }
   assert.doesNotMatch(editorSource, /oneDark|defaultHighlightStyle/);
-  assert.match(sidebarModeToggleSource, /after:bg-primary/);
+  assert.match(sidebarModeToggleSource, /selection-line bottom-0\.5 bg-primary/);
   assert.doesNotMatch(markdownToolbarSource, /sky-|blue-/);
   assert.doesNotMatch(jsonToolbarSource, /amber-|emerald-|red-/);
 });
@@ -180,7 +180,8 @@ test('editor chrome uses hairline panels, signal-green current markers, and focu
   assert.match(read('src/App.tsx'), /flex-1 min-h-0 flex/);
   assert.match(read('src/components/StatusBar.tsx'), /shadow-\[var\(--glow\)\] animate-save-pulse/);
   assert.match(read('src/editor/searchPanel.tsx'), /rounded-xl border border-input bg-card/);
-  assert.match(sidebarModeToggleSource, /after:origin-left after:scale-x-0 after:bg-primary/);
+  assert.match(sidebarModeToggleSource, /useSelectionLine\(mode\)/);
+  assert.match(css, /\.selection-line\s*\{[^}]*height: 2px;[^}]*transform-origin: left center;/);
   assert.match(fileIconsSource, /BRAND_COLORS/);
   assert.match(read('src/utils/brandIconPaths.ts'), /BRAND_ICON_PATHS/);
   assert.match(fileIconsSource, /javascript: '#F7DF1E'/);

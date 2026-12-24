@@ -67,7 +67,20 @@ fn dimensions(cols: u16, rows: u16) -> Result<PtySize, String> {
     })
 }
 
-fn shell(cwd: Option<String>) -> Result<CommandBuilder, String> {
+// Keep the private startup directory alive through spawn and until the shell
+// exits. No commands, prompts or session history are written into it.
+#[cfg(unix)]
+fn zsh_startup() -> io::Result<tempfile::TempDir> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::Builder::new()
+        .prefix("binbot-zsh-")
+        .permissions(std::fs::Permissions::from_mode(0o700))
+        .tempdir()?;
+    std::fs::write(dir.path().join(".zshenv"), include_str!("terminal.zsh"))?;
+    Ok(dir)
+}
+
+fn shell(cwd: Option<String>) -> Result<(CommandBuilder, Option<tempfile::TempDir>), String> {
     let directory = cwd
         .filter(|p| !p.is_empty())
         .map(PathBuf::from)
@@ -78,10 +91,17 @@ fn shell(cwd: Option<String>) -> Result<CommandBuilder, String> {
         .ok_or("终端工作目录不存在或不可访问")?;
 
     #[cfg(unix)]
-    let mut command = {
+    let (mut command, startup) = {
         let mut cmd = CommandBuilder::new("/bin/zsh");
-        // Skip user startup scripts that can reset HISTFILE or log commands.
-        cmd.args(["-f", "-i"]);
+        // -d skips global rc files. Our .zshenv turns off RCS before a
+        // .zshrc could run. Fall back to isolated plain zsh if temp is full.
+        let startup = zsh_startup().ok();
+        if let Some(dir) = &startup {
+            cmd.args(["-d", "-i"]);
+            cmd.env("ZDOTDIR", dir.path());
+        } else {
+            cmd.args(["-f", "-i"]);
+        }
         cmd.env("HISTFILE", "/dev/null");
         cmd.env("SAVEHIST", "0");
         cmd.env("SHELL_SESSION_HISTORY", "0");
@@ -89,30 +109,27 @@ fn shell(cwd: Option<String>) -> Result<CommandBuilder, String> {
         if std::env::var_os("LANG").is_none() {
             cmd.env("LANG", "en_US.UTF-8");
         }
-        cmd
+        (cmd, startup)
     };
     #[cfg(windows)]
-    let mut command = {
+    let (mut command, startup) = {
         let root = std::env::var_os("SystemRoot").ok_or("无法定位 Windows 系统目录")?;
         let exe = PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
         let mut cmd = CommandBuilder::new(exe);
-        // Keep PSReadLine editing when available, without its persistent file.
         cmd.args([
             "-NoLogo",
             "-NoProfile",
             "-NoExit",
             "-Command",
-            "try { Set-PSReadLineOption -HistorySaveStyle SaveNothing -ErrorAction Stop } \
-             catch { Remove-Module PSReadLine -ErrorAction SilentlyContinue }; \
-             [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
+            include_str!("terminal.ps1"),
         ]);
-        cmd
+        (cmd, None)
     };
     command.cwd(directory);
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
     command.env("TERM_PROGRAM", "BinBotEditor");
-    Ok(command)
+    Ok((command, startup))
 }
 
 // Keep only a trailing partial UTF-8 sequence (at most three bytes) for the
@@ -320,7 +337,7 @@ impl TerminalState {
         size: PtySize,
         stream: Channel<TerminalEvent>,
     ) -> Result<String, String> {
-        let command = shell(cwd)?;
+        let (command, startup) = shell(cwd)?;
         let pair = native_pty_system()
             .openpty(size)
             .map_err(|_| "无法创建本地终端")?;
@@ -365,6 +382,7 @@ impl TerminalState {
                 }
                 let code = child.supervise(&worker);
                 drop(child);
+                drop(startup);
                 // Release the ConPTY handle while the reader is still draining.
                 drop(worker.master.lock().unwrap().take());
                 worker.flow.lock().unwrap().reaped = true;
@@ -542,7 +560,7 @@ mod tests {
                     {
                         session.write("\x1b[1;1R".into(), false).unwrap();
                     }
-                    if !submitted && text.contains("PS ") && text.contains('>') {
+                    if !submitted && text.contains("PS ") && text.contains('❯') {
                         submitted = true;
                         session.resize(dimensions(170, 36).unwrap()).unwrap();
                         session.write(
@@ -605,6 +623,136 @@ mod tests {
         assert!(text.contains("37 111"), "{text:?}");
         assert!(text.contains("测试🦌"), "{text:?}");
         assert!(state.lookup(&id).is_err());
+        state.close(&id);
+    }
+
+    #[cfg(unix)]
+    fn read_through(session: &Session, rx: &Receiver<Value>, marker: &str) -> String {
+        let deadline = Instant::now() + Duration::from_secs(8);
+        let mut text = String::new();
+        while !text.contains(marker) {
+            let event = rx
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .unwrap_or_else(|e| panic!("waiting for {marker:?}: {e}, got {text:?}"));
+            assert_eq!(event["type"], "data", "{event:?}");
+            text.push_str(event["data"].as_str().unwrap());
+            session.ack();
+        }
+        text
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn zsh_prompt_tracks_git_directory_and_command_lifecycle_without_expanding_names() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+
+        let startup = zsh_startup().unwrap();
+        assert_eq!(
+            startup.path().metadata().unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let project = root.join("中文 %F{red} $(touch MARK);x\u{7}");
+        fs::create_dir(&project).unwrap();
+        // A minimal unborn repository avoids loading global git templates.
+        fs::create_dir_all(project.join(".git/refs/heads")).unwrap();
+        fs::create_dir(project.join(".git/objects")).unwrap();
+        fs::write(project.join(".git/HEAD"), "ref: refs/heads/feature/ui\n").unwrap();
+        fs::write(project.join("file.txt"), "dirty").unwrap();
+
+        let state = TerminalState::default();
+        let (stream, rx) = output();
+        let id = state
+            .open(
+                Some(project.to_string_lossy().into_owned()),
+                dimensions(200, 36).unwrap(),
+                stream,
+            )
+            .unwrap();
+        let session = state.lookup(&id).unwrap();
+        let prompt = "\x1b]633;B\x07";
+        let first = read_through(&session, &rx, prompt);
+        let clean = project.to_string_lossy().replace('\u{7}', "");
+        assert!(
+            first.contains(&format!("\x1b]633;P;Cwd={clean}\x07")),
+            "{first:?}"
+        );
+        assert!(
+            first.contains("\x1b]633;P;Branch=feature/ui*\x07"),
+            "{first:?}"
+        );
+        assert!(first
+            .split_once("\x1b]633;A\x07")
+            .unwrap()
+            .1
+            .contains("%F{red} $(touch MARK)"));
+        assert!(!first.contains("633;D;"));
+
+        session.write("false\r".into(), false).unwrap();
+        let failure = read_through(&session, &rx, prompt);
+        assert!(failure.contains("\x1b]633;C\x07"), "{failure:?}");
+        assert!(failure.contains("\x1b]633;D;1;") && failure.contains("Exit 1"));
+        session
+            .write(
+                "print -r -- \"RC=$? DOT=${ZDOTDIR-unset}\"; cd ..\r".into(),
+                false,
+            )
+            .unwrap();
+        let success = read_through(&session, &rx, prompt);
+        assert!(success.contains("RC=1 DOT=unset"));
+        assert!(success.contains("\x1b]633;D;0;"));
+        assert!(success.contains(&format!("\x1b]633;P;Cwd={}\x07", root.display())));
+        assert!(success.contains("\x1b]633;P;Branch=\x07"));
+        assert!(!project.join("MARK").exists());
+        state.close(&id);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn zsh_highlighting_is_inert_and_suggestions_require_explicit_acceptance() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = TerminalState::default();
+        let (stream, rx) = output();
+        let id = state
+            .open(
+                Some(dir.path().to_string_lossy().into_owned()),
+                dimensions(120, 24).unwrap(),
+                stream,
+            )
+            .unwrap();
+        let session = state.lookup(&id).unwrap();
+        let prompt = "\x1b]633;B\x07";
+        read_through(&session, &rx, prompt);
+        session
+            .write("git commit -m '测试' $(touch MARK) # safe".into(), false)
+            .unwrap();
+        let edit = read_through(&session, &rx, "\x1b[90m#");
+        for color in ["34", "36", "33", "32", "35"] {
+            assert!(edit.contains(&format!("\x1b[{color}m")), "{edit:?}");
+        }
+        assert!(!edit.contains("633;C"));
+        session.write("\x03".into(), false).unwrap();
+        read_through(&session, &rx, prompt);
+        assert!(!dir.path().join("MARK").exists());
+
+        session.write("mkdir -p nested\r".into(), false).unwrap();
+        read_through(&session, &rx, prompt);
+        session.write("mk".into(), false).unwrap();
+        let tip = read_through(&session, &rx, "dir -p nested");
+        assert!(tip.contains("\x1b[90m"));
+        session.write("\x1b[C\r".into(), false).unwrap();
+        let accepted = read_through(&session, &rx, prompt);
+        assert!(accepted.contains("633;D;0;"), "{accepted:?}");
+
+        session
+            .write("mkdir private_token\r".into(), false)
+            .unwrap();
+        read_through(&session, &rx, prompt);
+        session.write("mk".into(), false).unwrap();
+        let filtered = read_through(&session, &rx, "dir -p nested");
+        assert!(!filtered.contains("private_token"));
         state.close(&id);
     }
 

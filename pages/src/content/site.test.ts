@@ -17,9 +17,9 @@ describe('site content contract', () => {
   it('keeps product and release claims consistent', () => {
     expect(releaseStatus).toEqual({
       label: '下载 macOS 正式版',
-      notice: 'v0.19.1 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+      notice: 'v0.20.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
       available: true,
-      downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.19.1/BinBotEditor-0.19.1-macOS-arm64.dmg',
+      downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.20.0/BinBotEditor-0.20.0-macOS-arm64.dmg',
     })
     expect(navigationItems.map(({ label }) => label)).toEqual([
       '产品能力',
@@ -37,16 +37,24 @@ describe('site content contract', () => {
   })
 
   it('keeps release history newest first and highlights the current release', () => {
-    expect(releaseHistory.map(({ version }) => version)).toEqual(['v0.19.1', 'v0.19.0', 'v0.18.2', 'v0.18.1', 'v0.18.0', 'v0.17.1', 'v0.17.0', 'v0.16.0', 'v0.15.0', 'v0.14.0', 'v0.13.0', 'v0.12.0', 'v0.11.0', 'v0.10.6', 'v0.10.5', 'v0.10.4', 'v0.10.3', 'v0.10.2', 'v0.10.1', 'v0.10.0', 'v0.9.0', 'v0.8.0', 'v0.7.2', 'v0.7.1', 'v0.7.0', 'v0.6.1', 'v0.6.0', 'v0.5.0'])
-    expect(releaseHistory[0]).toMatchObject({ version: 'v0.19.1', date: '2026-12-24', latest: true })
+    expect(releaseHistory.map(({ version }) => version)).toEqual(['v0.20.0', 'v0.19.1', 'v0.19.0', 'v0.18.2', 'v0.18.1', 'v0.18.0', 'v0.17.1', 'v0.17.0', 'v0.16.0', 'v0.15.0', 'v0.14.0', 'v0.13.0', 'v0.12.0', 'v0.11.0', 'v0.10.6', 'v0.10.5', 'v0.10.4', 'v0.10.3', 'v0.10.2', 'v0.10.1', 'v0.10.0', 'v0.9.0', 'v0.8.0', 'v0.7.2', 'v0.7.1', 'v0.7.0', 'v0.6.1', 'v0.6.0', 'v0.5.0'])
+    expect(releaseHistory[0]).toMatchObject({ version: 'v0.20.0', date: '2026-12-24', latest: true })
     expect(releaseHistory.slice(1).every(({ latest }) => !latest)).toBe(true)
     expect(releaseHistory[0].highlights).toEqual(expect.arrayContaining([
+      expect.stringContaining('左右或上下分屏'),
+      expect.stringContaining('16 个自定义关键词'),
+      expect.stringContaining('正则表达式'),
+      expect.stringContaining('确认后重新执行单行命令'),
+      expect.stringContaining('减少动态效果'),
+      expect.stringContaining('0.20.0 · build 13'),
+    ]))
+    expect(releaseHistory[1].highlights).toEqual(expect.arrayContaining([
       expect.stringContaining('侧边栏自动收起'),
       expect.stringContaining('左侧默认显示 Outline 大纲'),
       expect.stringContaining('切回普通文件后'),
       expect.stringContaining('0.19.1 · build 12'),
     ]))
-    expect(releaseHistory[1].highlights).toEqual(expect.arrayContaining([
+    expect(releaseHistory[2].highlights).toEqual(expect.arrayContaining([
       expect.stringContaining('PowerShell'),
       expect.stringContaining('8 项本地工具'),
       expect.stringContaining('外部修改'),
@@ -54,7 +62,7 @@ describe('site content contract', () => {
       expect.stringContaining('未命名标签'),
       expect.stringContaining('0.19.0 · build 11'),
     ]))
-    expect(releaseHistory[2].highlights).toEqual(expect.arrayContaining([
+    expect(releaseHistory[3].highlights).toEqual(expect.arrayContaining([
       expect.stringContaining('显示隐藏文件夹'),
       expect.stringContaining('完整路径'),
       expect.stringContaining('0.18.2 · build 10'),

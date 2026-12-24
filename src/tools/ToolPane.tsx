@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftRight, Check, Copy, Pipette, RefreshCw, X } from 'lucide-react';
 import Button from '../components/ui/FocusSafeButton';
 import { Input } from '../components/ui/input';
@@ -22,25 +22,32 @@ function Header({ tool, children }: { tool: ToolId; children?: ReactNode }) {
 }
 
 function CopyButton({ value, label = '结果' }: { value: string; label?: string }) {
-  const [state, setState] = useState('');
+  const request = useRef(0);
+  const [result, setResult] = useState<{ id: number; ok: boolean }>();
   useEffect(() => {
-    if (!state) return;
-    const id = setTimeout(() => setState(''), 1700);
+    if (!result) return;
+    const id = setTimeout(() => setResult(undefined), 1700);
     return () => clearTimeout(id);
-  }, [state]);
-  useEffect(() => setState(''), [value]);
+  }, [result]);
+  useEffect(() => {
+    setResult(undefined);
+    return () => { request.current++; };
+  }, [value]);
   const copy = async () => {
+    const id = ++request.current;
     try {
       await navigator.clipboard.writeText(value);
-      setState('已复制');
+      if (request.current === id) setResult({ id, ok: true });
     } catch {
-      setState('复制失败');
+      if (request.current === id) setResult({ id, ok: false });
     }
   };
+  const state = result ? (result.ok ? '已复制' : '复制失败') : '';
+  const Icon = result ? (result.ok ? Check : X) : Copy;
   return (
-    <Button variant="ghost" size="sm" className="shrink-0" disabled={!value}
+    <Button variant="ghost" size="sm" className="tool-copy shrink-0" disabled={!value}
       onClick={copy} aria-label={state || '复制' + label} aria-live="polite">
-      {state === '已复制' ? <Check size={14} /> : <Copy size={14} />}
+      <Icon key={result?.id} size={14} className={result && (result.ok ? 'text-primary' : 'text-destructive')} />
       {state || '复制'}
     </Button>
   );

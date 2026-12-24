@@ -62,7 +62,7 @@ test('EditorView preserves document-switcher focus but keeps other auto-focus pa
   assert.match(editorSource, /if \(!focusShouldStayOutsideEditor\) view\.focus\(\);/);
 
   const lineJumpEffect = editorSource.match(
-    /\/\/ 搜索结果点击后跳转到指定行[\s\S]*?\}, \[pendingGoToLine, pendingGoToTabId, activeTabId, mainWindowShown, markdownPreviewMode, setPendingGoToLine\]\);/,
+    /\/\/ 搜索结果点击后跳转到指定行[\s\S]*?\}, \[pendingGoToLine, pendingGoToColumn, pendingGoToTabId, activeTabId, mainWindowShown, markdownPreviewMode, setPendingGoToLine\]\);/,
   )?.[0] ?? '';
   assert.match(lineJumpEffect, /view\.focus\(\);/);
   assert.match(lineJumpEffect, /if \(pendingGoToTabId !== activeTabId\) \{\s*setPendingGoToLine\(null\);\s*return;/);
@@ -120,7 +120,7 @@ test('outline and search navigation buttons own focus consistently', () => {
 test('editor host restores CodeMirror focus during pointer capture before mousedown', () => {
   assert.match(
     editorSource,
-    /const handleEditorPointerDownCapture = \(event: React\.PointerEvent<HTMLDivElement>\) => \{\s*if \(event\.button !== 0\) return;\s*const view = viewRef\.current;\s*\/\/ focus-policy: editor-pointer-capture[^\n]*\s*if \(view && !view\.hasFocus\) view\.focus\(\);\s*\};/,
+    /const handleEditorPointerDownCapture = \(event: React\.PointerEvent<HTMLDivElement>\) => \{\s*if \(event\.button !== 0\) return;\s*if \(event\.target instanceof Element && event\.target\.closest\('\.binbot-search-panel-host'\)\) return;\s*const view = viewRef\.current;\s*\/\/ focus-policy: editor-pointer-capture[^\n]*\s*if \(view && !view\.hasFocus\) view\.focus\(\);\s*\};/,
   );
   assert.match(
     editorSource,

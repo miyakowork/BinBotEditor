@@ -98,6 +98,6 @@ export async function visitSearchResult(
     if (!isCurrent() || useEditorStore.getState().activeTabId !== state.activeTabId) return;
     state.addTab(file);
   }
-  state.setPendingGoToLine(result.line_number);
+  state.setPendingGoToLine(result.line_number, result.column_number);
   state.closeGlobalSearch();
 }

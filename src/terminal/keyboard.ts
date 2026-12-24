@@ -7,12 +7,14 @@ export function terminalKeyAction(
   mac: boolean,
   hasSelection: boolean,
   shortcuts: Record<string, string>,
-): 'terminal' | 'native' | 'copy' {
+): 'terminal' | 'native' | 'copy' | 'find' {
   if (event.isComposing || event.keyCode === 229) return 'terminal';
   if (eventMatchesAccel(event, shortcuts['next-tab']) || eventMatchesAccel(event, shortcuts['prev-tab'])) {
     return 'native';
   }
   const key = event.key.toLowerCase();
+  if (eventMatchesAccel(event, shortcuts['terminal-find']) ||
+      (mac && event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && key === 'f')) return 'find';
   if (!event.altKey && !event.metaKey && event.ctrlKey && !mac) {
     if (key === 'v') return 'native';
     if (key === 'c' && event.shiftKey) return 'copy';

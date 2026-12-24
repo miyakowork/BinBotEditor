@@ -100,6 +100,37 @@ test('终端绑定创建时的项目，每个标签有独立状态，启动和�
   assert.equal(state().getActiveTab(), undefined);
 });
 
+test('终端名称仅改当前会话的目标标签，保留目录和进程，不写文件会话', () => {
+  state().openFolder('/project', []);
+  const id = open('terminal');
+  state().setTerminalStatus(id, 'running');
+  const before = active();
+  const other = open('terminal');
+  const tool = open('diff');
+  const file = open();
+  state().startTextTab(file, '保持文档内容');
+  const unchanged = state().tabs.slice(1);
+  const diskState = session;
+  state().renameTerminalTab(id, ' 项目 / 测试 🧪 ');
+  assert.deepEqual(state().tabs[0], { ...before, name: '项目 / 测试 🧪' });
+  assert.equal(session, diskState);
+  assert.equal(active().id, file);
+  state().renameTerminalTab(id, '   ');
+  state().renameTerminalTab(file, '改名');
+  state().renameTerminalTab(tool, '改名');
+  assert.equal(state().tabs[0].name, '项目 / 测试 🧪');
+  assert.deepEqual(state().tabs.slice(1), unchanged);
+  state().setTerminalStatus(id, 'exited');
+  assert.equal(state().tabs[0].name, '项目 / 测试 🧪');
+  state().closeTab(other);
+  const remaining = state().tabs;
+  state().renameTerminalTab(other, '已关闭');
+  assert.equal(state().tabs, remaining);
+  saveSession(state());
+  assert.equal(session.tabs.length, 1);
+  assert.equal(session.tabs[0].content, '保持文档内容');
+});
+
 test('从新建页原地打开终端或直接新建终端都收起侧栏，切回文件恢复原偏好', () => {
   state().openFolder('/project', [{ path: '/project/main.ts', name: 'main.ts', is_dir: false }]);
   const file = open();

@@ -130,6 +130,79 @@ svg.lucide {
 .press-key:active:not(:disabled) {
   transform: translateY(1px);
 }
+.press-key:not([data-variant="plain"]):active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+/* Marker tracks the active item independently of its label and focus ring. */
+.selection-line {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  height: 2px;
+  pointer-events: none;
+  transform-origin: left center;
+}
+.press-key[aria-pressed="false"] > .selection-line {
+  opacity: 0;
+}
+.press-key:has(> .selection-line):active:not(:disabled) {
+  transform: none;
+}
+
+/* Only the overlay moves. Removing it from flow immediately lets xterm fit
+   the final width once instead of wrapping output at every animation frame. */
+.reveal-sidebar:not(.hidden) {
+  display: flex;
+  flex-shrink: 0;
+  z-index: 10;
+  --offset: translateX(-8px);
+}
+.reveal-sidebar[aria-hidden="true"] {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+.reveal-row {
+  --offset: translateY(-4px);
+}
+.new-tab-page .reveal-row {
+  --offset: translateY(5px);
+}
+.reveal {
+  animation: reveal-panel var(--motion-panel) var(--ease-out);
+}
+.reveal[aria-hidden="true"] {
+  pointer-events: none;
+  opacity: 0;
+  animation: conceal-panel var(--motion-base) var(--ease-in);
+}
+.sidebar-content {
+  --offset: translateX(-4px);
+  animation: reveal-panel var(--motion-base) var(--ease-out);
+}
+aside.sidebar-content {
+  --offset: translateX(4px);
+}
+@keyframes reveal-panel {
+  from { opacity: 0; transform: var(--offset); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes conceal-panel {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: var(--offset); }
+}
+.search-dialog[data-slot="dialog-content"] {
+  transform-origin: top center;
+  animation-name: search-dialog-in;
+}
+@keyframes search-dialog-in {
+  from { opacity: 0; scale: 0.98; translate: 0 -4px; }
+  to { opacity: 1; scale: 1; translate: 0; }
+}
+.save-feedback > span {
+  --offset: translateY(2px);
+  animation: reveal-panel var(--motion-base) var(--ease-out);
+}
 
 /* ============================================================
    Scrollbars

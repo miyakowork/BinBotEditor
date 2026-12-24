@@ -7,7 +7,7 @@ describe('index.html metadata', () => {
       '<title>BinBotEditor — 本地优先的 macOS 和 Windows 编辑器</title>',
     )
     expect(indexHtml).toContain(
-      '<meta name="description" content="BinBotEditor 是适用于 macOS 和 Windows 的本地文件编辑器，支持 30+ 种语言语法高亮、跨文件搜索、Markdown 大纲和预览、独立终端与 8 项本地工具。" />',
+      '<meta name="description" content="BinBotEditor 是适用于 macOS 和 Windows 的本地文件编辑器，支持 30+ 种语言语法高亮、跨文件搜索、Markdown 大纲和预览、分屏终端与 8 项本地工具。" />',
     )
   })
 

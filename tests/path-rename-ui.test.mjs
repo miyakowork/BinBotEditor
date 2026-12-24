@@ -13,10 +13,20 @@ try {
   // Missing UI is reported as an ordinary RED assertion.
 }
 
-test('tab context menu exposes rename only for disk-backed tabs', () => {
+test('tab context menu exposes filesystem rename only for disk-backed tabs', () => {
   assert.match(tabSource, /label: '重命名…'/);
   assert.match(tabSource, /disabled: !tabPath/);
   assert.match(tabSource, /setPendingRename/);
+});
+
+test('terminal menu routes renames separately and activates the right terminal before splitting', () => {
+  const branch = tabSource.slice(tabSource.indexOf("if (targetTab.kind === 'terminal')"), tabSource.indexOf('if (!isFileTab(targetTab))'));
+  assert.match(branch, /setTerminalLabel\(\{ id: tabId, name: targetTab.name \}\)/);
+  assert.match(branch, /label: '向右拆分', onClick: \(\) => split\('row'\)/);
+  assert.match(branch, /label: '向下拆分', onClick: \(\) => split\('column'\)/);
+  assert.match(branch, /setActiveTab\(tabId\);\s*window.dispatchEvent\(new CustomEvent\('binbot-split-terminal', \{ detail: \{ tabId, direction \} \}\)\)/);
+  assert.doesNotMatch(branch, /setPendingRename|renamePath|disabled: true/);
+  assert.match(tabSource, /<DialogContent data-terminal-dialog="" initialFocus=\{input\}[\s\S]*?renameTerminalTab\(id, label\)[\s\S]*?type="submit" disabled=\{!label.trim\(\)\}/);
 });
 
 test('file-tree context menu exposes rename for both files and directories', () => {

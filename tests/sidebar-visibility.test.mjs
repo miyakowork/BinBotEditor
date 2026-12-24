@@ -19,7 +19,10 @@ test('file workspace shows the sidebar for Markdown Outline or a non-empty opene
 
 test('terminal visibility hides the entire sidebar including its divider without unmounting an expanded file tree', () => {
   assert.match(appSource, /activeWorkspace\?\.kind === 'terminal' \? terminalSidebarVisible : editorSidebarVisible/);
-  assert.match(appSource, /\{shouldMountSidebar && \(\s*<div className=\{sidebarVisible \? 'contents' : 'hidden'\}>[\s\S]*?<MarkdownOutline[\s\S]*?<FileTree[\s\S]*?cursor-col-resize/);
+  assert.match(appSource, /<Reveal sidebar open=\{hasSidebarContent && sidebarVisible\} keepMounted=\{shouldMountSidebar\}>[\s\S]*?<MarkdownOutline[\s\S]*?<FileTree[\s\S]*?cursor-col-resize[\s\S]*?<\/Reveal>/);
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  assert.match(css, /\.reveal-sidebar\[aria-hidden="true"\]\s*\{[^}]*position: absolute/);
+  assert.match(css, /\.reveal\[aria-hidden="true"\]\s*\{[^}]*pointer-events: none/);
 });
 
 test('sidebar divider exposes a wide drag hit area, clamps width and persists it', () => {

@@ -1,4 +1,5 @@
 import FocusSafeButton from './ui/FocusSafeButton';
+import { useSelectionLine } from '../hooks/useSelectionLine';
 
 interface MarkdownSidebarModeToggleProps {
   mode: 'files' | 'outline';
@@ -7,7 +8,8 @@ interface MarkdownSidebarModeToggleProps {
 
 /** 侧边栏顶部的 Markdown 视图分段：纯文字 + 当前项 2px 下划线。 */
 function MarkdownSidebarModeToggle({ mode, onModeChange }: MarkdownSidebarModeToggleProps) {
-  const textToggle = 'press-key relative h-7 rounded-none px-0 text-xs text-muted-foreground hover:text-foreground aria-pressed:text-foreground aria-pressed:font-medium after:absolute after:left-0 after:right-0 after:bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-primary after:transition-transform after:duration-[var(--motion-base)] after:ease-[var(--ease-out)] aria-pressed:after:scale-x-100';
+  const activeLine = useSelectionLine(mode);
+  const textToggle = 'relative h-7 rounded-none px-0 text-xs text-muted-foreground hover:text-foreground aria-pressed:text-foreground aria-pressed:font-medium';
 
   return (
     <div
@@ -24,7 +26,10 @@ function MarkdownSidebarModeToggle({ mode, onModeChange }: MarkdownSidebarModeTo
         onClick={() => onModeChange('files')}
         variant="plain" size="plain"
         className={textToggle}
-      >文件树</FocusSafeButton>
+      >
+        文件树
+        <span ref={mode === 'files' ? activeLine : undefined} aria-hidden="true" className="selection-line bottom-0.5 bg-primary" />
+      </FocusSafeButton>
       <FocusSafeButton
         type="button"
         restoreFocus="editor"
@@ -34,7 +39,10 @@ function MarkdownSidebarModeToggle({ mode, onModeChange }: MarkdownSidebarModeTo
         onClick={() => onModeChange('outline')}
         variant="plain" size="plain"
         className={textToggle}
-      >Outline</FocusSafeButton>
+      >
+        Outline
+        <span ref={mode === 'outline' ? activeLine : undefined} aria-hidden="true" className="selection-line bottom-0.5 bg-primary" />
+      </FocusSafeButton>
     </div>
   );
 }

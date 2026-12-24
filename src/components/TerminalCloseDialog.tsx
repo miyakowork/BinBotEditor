@@ -11,7 +11,7 @@ export default function TerminalCloseDialog({ subject, onAnswer }: Props) {
   const cancel = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open onOpenChange={open => { if (!open) onAnswer(false); }}>
-      <DialogContent initialFocus={cancel} className="w-[420px]">
+      <DialogContent data-terminal-dialog="" initialFocus={cancel} className="w-[420px]">
         <div className="px-5 pt-5">
           <DialogTitle className="text-[15px] font-semibold">关闭终端？</DialogTitle>
           <DialogDescription className="mt-2 text-[13px] leading-relaxed text-muted-foreground">

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, Plus, FileWarning } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
+import { useSelectionLine } from '../hooks/useSelectionLine';
 import { isFileTab } from '../utils/workspaceTabs';
 import { workspaceIcon } from './workspaceIcons';
 import { listDirectory, renamePath, revealInFileManager } from '../utils/fileOps';
@@ -18,6 +19,9 @@ import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
 import FocusSafeNavigationItem from './ui/FocusSafeNavigationItem';
 import RenamePathDialog from './RenamePathDialog';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Input } from './ui/input';
+import type { SplitDirection } from './TerminalPane';
 
 interface TabBarProps {
   onNewTab: () => void;
@@ -60,6 +64,33 @@ interface TabDragVisual {
 const TAB_AUTOSCROLL_EDGE = 24;
 const TAB_DRAG_CANCEL_MARGIN = 32;
 
+function TerminalLabelDialog({ id, name, onClose }: { id: string; name: string; onClose: () => void }) {
+  const [label, setLabel] = useState(name);
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent data-terminal-dialog="" initialFocus={input} className="w-[380px]">
+        <form onSubmit={event => {
+          event.preventDefault();
+          if (!label.trim()) return;
+          useEditorStore.getState().renameTerminalTab(id, label);
+          onClose();
+        }}>
+          <div className="px-5 py-4">
+            <DialogTitle className="mb-3 text-[15px] font-semibold">重命名终端标签</DialogTitle>
+            <Input ref={input} aria-label="终端标签名称" className="w-full" value={label}
+              onFocus={event => event.currentTarget.select()} onChange={event => setLabel(event.target.value)} />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
+            <FocusSafeButton variant="outline" size="sm" onClick={onClose}>取消</FocusSafeButton>
+            <FocusSafeButton variant="default" size="sm" type="submit" disabled={!label.trim()}>重命名</FocusSafeButton>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
   const tabs = useEditorStore((s) => s.tabs);
   const activeTabId = useEditorStore((s) => s.activeTabId);
@@ -71,6 +102,7 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [pendingRename, setPendingRename] = useState<{ tabId: string; path: string; name: string } | null>(null);
+  const [terminalLabel, setTerminalLabel] = useState<{ id: string; name: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [dragVisual, setDragVisual] = useState<TabDragVisual | null>(null);
@@ -92,6 +124,8 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
     tabListRef.current?.querySelector('[role="tab"][aria-selected="true"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeTabId, activeName]);
+
+  const activeLine = useSelectionLine(dragVisual ? null : activeTabId);
 
   const stopAutoScroll = () => {
     if (autoScrollRafRef.current !== null) {
@@ -381,6 +415,19 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
         disabled: idx === tabs.length - 1,
       },
     ];
+    if (targetTab.kind === 'terminal') {
+      const split = (direction: SplitDirection) => {
+        setActiveTab(tabId);
+        window.dispatchEvent(new CustomEvent('binbot-split-terminal', { detail: { tabId, direction } }));
+      };
+      return [
+        ...closeItems,
+        { label: '', separator: true },
+        { label: '重命名终端标签…', onClick: () => setTerminalLabel({ id: tabId, name: targetTab.name }) },
+        { label: '向右拆分', onClick: () => split('row') },
+        { label: '向下拆分', onClick: () => split('column') },
+      ];
+    }
     if (!isFileTab(targetTab)) return closeItems;
     return [
       ...closeItems,
@@ -503,10 +550,15 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
               onContextMenu={(e) => handleContextMenu(e, tab.id)}
               className={`group relative flex items-center h-[34px] min-w-[100px] max-w-[200px] cursor-pointer text-xs transition-colors duration-[var(--motion-base)] ease-[var(--ease-in-out)] ${
                 isActive
-                  ? 'bg-background text-foreground shadow-[inset_0_2px_0_rgb(var(--primary))]'
+                  ? 'bg-background text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
+              <span
+                ref={isActive ? activeLine : undefined}
+                aria-hidden="true"
+                className={`selection-line top-0 shadow-[inset_0_2px_0_rgb(var(--primary))] ${isActive ? '' : 'opacity-0'}`}
+              />
               <FocusSafeNavigationItem
                 role="tab"
                 aria-selected={isActive}
@@ -627,6 +679,9 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
           items={buildMenuItems(contextMenu.tabId)}
           onClose={() => setContextMenu(null)}
         />
+      )}
+      {terminalLabel && (
+        <TerminalLabelDialog {...terminalLabel} onClose={() => setTerminalLabel(null)} />
       )}
       {pendingRename && (
         <RenamePathDialog

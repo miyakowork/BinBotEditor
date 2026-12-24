@@ -2,6 +2,7 @@ mod ai;
 mod commands;
 mod system_open;
 mod terminal;
+mod terminal_links;
 #[cfg(target_os = "macos")]
 mod macos_exit;
 
@@ -221,6 +222,8 @@ pub fn run() {
             ai::secrets::ai_provider_validate,
             ai::secrets::ai_complete,
             system_open::take_pending_open_files,
+            terminal_links::terminal_open_url,
+            terminal_links::terminal_file_path,
             terminal::terminal_open,
             terminal::terminal_write,
             terminal::terminal_resize,

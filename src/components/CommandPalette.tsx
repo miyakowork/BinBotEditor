@@ -177,7 +177,7 @@ function CommandPalette({ onClose, onNewTab, onNewTerminal, onNewFile, onOpenFil
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
         initialFocus={inputRef}
-        className="top-[72px] flex w-[560px] max-w-[calc(100vw-2rem)] translate-y-0 flex-col overflow-hidden p-0"
+        className="search-dialog top-[72px] flex w-[560px] max-w-[calc(100vw-2rem)] translate-y-0 flex-col overflow-hidden p-0"
       >
         <DialogTitle className="sr-only">命令面板</DialogTitle>
         <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
