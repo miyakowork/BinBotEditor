@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSelectionLine } from '../hooks/useSelectionLine';
-import { shellName, toolNames, type ToolId } from '../utils/workspaceTabs';
+import { toolNames, type ToolId } from '../utils/workspaceTabs';
 import { toolIcons } from './workspaceIcons';
 import FocusSafeButton from './ui/FocusSafeButton';
 import Reveal from './ui/Reveal';
@@ -19,7 +19,7 @@ const options = [
     ),
   },
   {
-    title: '终端', caption: `在项目中打开 ${shellName}`,
+    title: '终端', caption: '在项目中打开本地 Shell',
     icon: (
       <>
         <rect x="2" y="4" width="20" height="16" rx="1.5" />

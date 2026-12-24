@@ -1,4 +1,4 @@
-import { isFileTab, shellName, toolNames, type TerminalStatus, type WorkspaceTab, type WorkspaceTarget } from '../utils/workspaceTabs.ts';
+import { isFileTab, toolNames, type TerminalStatus, type WorkspaceTab, type WorkspaceTarget } from '../utils/workspaceTabs.ts';
 import { createUntitledName } from '../utils/untitledName.ts';
 import { detectPastedFile, pastedUntitledName } from '../utils/pasteToFile.ts';
 import { create } from 'zustand';
@@ -35,6 +35,7 @@ interface EditorState {
   openWorkspaceTab: (target: WorkspaceTarget, replaceId?: string) => void;
   startTextTab: (launcherId: string, content?: string, paste?: boolean) => void;
   setTerminalStatus: (id: string, status: TerminalStatus) => void;
+  setTerminalShell: (id: string, shell: string) => void;
   renameTerminalTab: (id: string, label: string) => void;
   addTab: (tab: NewFileTab) => void;
   insertRestoredTab: (index: number, tab: RestoredFileTab, activate: boolean) => void;
@@ -141,10 +142,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (replaceId && (replaceId !== activeTabId || !tabs.some(t => t.id === replaceId && t.kind === 'launcher'))) return;
     if (!replaceId && get().getActiveTab()) saveSession(get());
     const id = replaceId ?? generateId();
+    const autoNumber = target === 'terminal' ? nextTerminal++ : undefined;
     const tab: WorkspaceTab = target === 'launcher'
       ? { id, path: null, kind: 'launcher', name: '新建标签' }
       : target === 'terminal'
-        ? { id, path: null, kind: 'terminal', directory: folderPath, status: 'starting', name: `${shellName} · ${nextTerminal++}` }
+        ? { id, path: null, kind: 'terminal', directory: folderPath, status: 'starting', autoNumber, name: `终端 · ${autoNumber}` }
         : { id, path: null, kind: 'tool', tool: target, name: toolNames[target] };
     set({
       tabs: replaceId ? tabs.map(t => t.id === id ? tab : t) : [...tabs, tab],
@@ -173,13 +175,22 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     tabs: state.tabs.map(t => t.id === id && t.kind === 'terminal' ? { ...t, status } : t),
   })),
 
+  // Follow the selected split's actual shell until the user names the tab.
+  setTerminalShell: (id, shell) => {
+    const { tabs } = get();
+    const target = tabs.find(tab => tab.id === id);
+    if (target?.kind !== 'terminal' || target.autoNumber == null) return;
+    const name = `${shell} · ${target.autoNumber}`;
+    if (target.name !== name) set({ tabs: tabs.map(tab => tab === target ? { ...target, name } : tab) });
+  },
+
   // Terminal labels belong to a live session only. They never rename a path.
   renameTerminalTab: (id, label) => {
     const name = label.trim();
     const { tabs } = get();
     const target = tabs.find(tab => tab.id === id);
     if (!name || target?.kind !== 'terminal' || target.name === name) return;
-    set({ tabs: tabs.map(tab => tab === target ? { ...target, name } : tab) });
+    set({ tabs: tabs.map(tab => tab === target ? { ...target, name, autoNumber: undefined } : tab) });
   },
 
   addTab: (tabData) => {

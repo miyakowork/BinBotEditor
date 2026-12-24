@@ -11,7 +11,7 @@ export function Hero() {
     <div className="hero-copy">
       <p className="hero-status">
         <i className="status-dot" aria-hidden="true" />
-        v0.20.0 · macOS Apple Silicon
+        v0.21.0 · macOS Apple Silicon
       </p>
       <h1 id="hero-title" aria-label="在 Mac 上，专注编辑文件。">
         <span aria-hidden="true">在 Mac 上，</span>

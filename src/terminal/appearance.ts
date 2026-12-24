@@ -13,6 +13,7 @@ export interface KeywordRule {
 }
 
 export interface TerminalPreferences {
+  isolated: boolean;
   fontFamily: string | null;
   fontSize: number | null;
   lineHeight: number;
@@ -23,6 +24,7 @@ export interface TerminalPreferences {
 }
 
 export const DEFAULT_TERMINAL_PREFERENCES: TerminalPreferences = {
+  isolated: false,
   fontFamily: null, fontSize: null, lineHeight: 1.35,
   cursorStyle: 'bar', cursorBlink: true, highlightLogs: true, rules: [],
 };
@@ -50,6 +52,7 @@ export function normalizeTerminalPreferences(value: unknown): TerminalPreference
   }
   const font = typeof prefs.fontFamily === 'string' && /^"([^"]+)", monospace$/.exec(prefs.fontFamily);
   return {
+    isolated: prefs.isolated === true,
     fontFamily: font ? terminalFontFamily(font[1]) : null,
     fontSize: typeof prefs.fontSize === 'number' && Number.isInteger(prefs.fontSize)
       && prefs.fontSize >= 10 && prefs.fontSize <= 32 ? prefs.fontSize : null,

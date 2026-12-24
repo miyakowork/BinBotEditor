@@ -100,6 +100,23 @@ test('终端绑定创建时的项目，每个标签有独立状态，启动和�
   assert.equal(state().getActiveTab(), undefined);
 });
 
+test('终端按所选分屏的实际 Shell 更新默认名称，重命名或关闭后不再改动', () => {
+  const id = open('terminal');
+  const number = active().autoNumber;
+  assert.match(active().name, /^终端 · \d+$/);
+  state().setTerminalShell(id, 'pwsh');
+  assert.equal(active().name, `pwsh · ${number}`);
+  state().setTerminalShell(id, 'PowerShell');
+  assert.equal(active().name, `PowerShell · ${number}`);
+  state().renameTerminalTab(id, 'zsh · 2');
+  state().setTerminalShell(id, 'bash');
+  assert.equal(active().name, 'zsh · 2');
+  state().closeTab(id);
+  const before = state().tabs;
+  state().setTerminalShell(id, 'fish');
+  assert.equal(state().tabs, before);
+});
+
 test('终端名称仅改当前会话的目标标签，保留目录和进程，不写文件会话', () => {
   state().openFolder('/project', []);
   const id = open('terminal');
@@ -112,7 +129,7 @@ test('终端名称仅改当前会话的目标标签，保留目录和进程，�
   const unchanged = state().tabs.slice(1);
   const diskState = session;
   state().renameTerminalTab(id, ' 项目 / 测试 🧪 ');
-  assert.deepEqual(state().tabs[0], { ...before, name: '项目 / 测试 🧪' });
+  assert.deepEqual(state().tabs[0], { ...before, name: '项目 / 测试 🧪', autoNumber: undefined });
   assert.equal(session, diskState);
   assert.equal(active().id, file);
   state().renameTerminalTab(id, '   ');

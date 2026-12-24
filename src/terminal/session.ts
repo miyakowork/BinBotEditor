@@ -1,6 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 
 type TerminalEvent =
+  | { type: 'shell'; name: string }
   | { type: 'data'; data: string }
   | { type: 'exit'; code: number | null }
   | { type: 'error'; message: string };
@@ -17,6 +18,8 @@ interface TerminalSize {
 
 interface SessionOptions extends TerminalSize {
   cwd: string | null;
+  isolated?: boolean;
+  onShell: (name: string) => void;
   render: (data: string, onParsed: () => void) => void;
   onState: (state: TerminalState) => void;
 }
@@ -32,7 +35,7 @@ function* chunks(text: string) {
   }
 }
 
-export function connectTerminal({ cwd, cols, rows, render, onState }: SessionOptions) {
+export function connectTerminal({ cwd, cols, rows, isolated = false, render, onShell, onState }: SessionOptions) {
   let closed = false;
   let id: string | undefined;
   let pendingAcks = 0;
@@ -68,11 +71,12 @@ export function connectTerminal({ cwd, cols, rows, render, onState }: SessionOpt
   stream.onmessage = (event) => {
     if (closed) return;
     if (event.type === 'data') render(event.data, acknowledge);
+    else if (event.type === 'shell') onShell(event.name);
     else if (event.type === 'exit') finish({ status: 'exited', code: event.code });
     else fail(event.message);
   };
 
-  const opened = invoke<string>('terminal_open', { cwd, cols, rows, stream })
+  const opened = invoke<string>('terminal_open', { cwd, cols, rows, isolated, stream })
     .then((sessionId) => {
       id = sessionId;
       if (closed) return close();

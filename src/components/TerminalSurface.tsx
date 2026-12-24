@@ -17,7 +17,7 @@ import { openFile } from '../utils/fileOps';
 import { registerEditorFocusFallback } from '../utils/focusCoordinator';
 import { visitSearchResult } from '../utils/globalSearch';
 import { formatAccel, isMac } from '../utils/shortcuts';
-import { shellName, type TerminalStatus } from '../utils/workspaceTabs';
+import type { TerminalStatus } from '../utils/workspaceTabs';
 import type { SplitDirection } from './TerminalPane';
 import { Action, TerminalFind, TerminalJournal } from './TerminalPanels';
 import FocusSafeButton from './ui/FocusSafeButton';
@@ -44,6 +44,10 @@ export default function TerminalSurface(props: Props) {
   const [generation, setGeneration] = useState(0);
   const [view, setView] = useState<TerminalView>();
   const [state, setState] = useState<TerminalState>();
+  const [shellName, setShellName] = useState<string>();
+  useEffect(() => {
+    if (current) useEditorStore.getState().setTerminalShell(tabId, shellName ?? '终端');
+  }, [current, shellName, tabId]);
   const [panel, setPanel] = useState<'find' | 'blocks'>();
   const [request, setRequest] = useState(0);
   const [notice, setNotice] = useState<{ text: string; error: boolean }>();
@@ -123,7 +127,7 @@ export default function TerminalSurface(props: Props) {
         try {
           if (!instance) {
             instance = openView(container, latest.current.options, {
-              directory, state: report, size: setSize, scroll: setScrolled,
+              directory, shell: setShellName, state: report, size: setSize, scroll: setScrolled,
               focus: value => latest.current.props.onFocusChange(value),
               update: (next, entries) => {
                 setInfo(next);
@@ -190,6 +194,7 @@ export default function TerminalSurface(props: Props) {
     setNotice(undefined);
     setScrolled(false);
     setState(undefined);
+    setShellName(undefined);
     setPanel(undefined);
     setBlocks([]);
     setInfo({ cwd: directory ?? '', branch: '', running: false });
@@ -203,10 +208,10 @@ export default function TerminalSurface(props: Props) {
     : state?.status === 'error' ? '终端异常' : '正在启动';
 
   return (
-    <section className="terminal-surface" aria-label={shellName} data-selected={current} data-split={!!direction}>
+    <section className="terminal-surface" aria-label={shellName ?? '本地终端'} data-selected={current} data-split={!!direction}>
       {tools && createPortal(<>
         <span data-tauri-drag-region className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={info.cwd}>
-          {info.cwd || shellName}
+          {info.cwd || shellName || '本地终端'}
         </span>
         {info.branch && <span className="mx-2 inline-flex min-w-0 max-w-[22%] items-center gap-1 text-xs text-muted-foreground" title={info.branch}>
           <GitBranch size={13} className="shrink-0" /><span className="truncate">{info.branch}</span>
@@ -251,7 +256,9 @@ export default function TerminalSurface(props: Props) {
           <i className={'size-1.5 rounded-full ' + (state?.status === 'error' ? 'bg-destructive' : ended ? 'bg-muted-foreground' : 'bg-primary')} />
           {label}
         </span>
-        <span className="terminal-shell">{shellName}</span>
+        {shellName && <span className="terminal-shell" title={view?.isolated ? '隔离环境' : '用户环境'}>
+          {shellName}{view?.isolated && ' · 隔离'}
+        </span>}
         {!ended && (info.running || result) && (
           <span key={info.running ? 'run' : 'done'} className={'terminal-result ' + (result?.code ? 'text-destructive' : 'text-primary')}>
             {info.running ? '执行中…' : result && <>

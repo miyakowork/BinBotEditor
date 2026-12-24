@@ -19,6 +19,10 @@ interface Props {
 }
 
 const inherit = { label: '跟随编辑器', value: 'inherit' };
+const environments = [
+  { label: '用户环境（默认）', value: 'user' },
+  { label: '隔离环境', value: 'isolated' },
+];
 const sizes = [inherit, ...Array.from({ length: 23 }, (_, i) => ({ value: String(10 + i), label: `${10 + i} px` }))];
 const cursors = [
   { label: '竖线', value: 'bar' }, { label: '方块', value: 'block' }, { label: '下划线', value: 'underline' },
@@ -69,6 +73,17 @@ function PreferencesDialog({ onClose }: Pick<Props, 'onClose'>) {
           </FocusSafeButton>
         </div>
         <div className="min-h-0 overflow-y-auto px-5 text-[13px]">
+          <div className="border-b border-border py-3.5">
+            <div className="flex items-center justify-between gap-4">
+              <span>启动环境</span>
+              <CustomSelect ariaLabel="启动环境" value={draft.isolated ? 'isolated' : 'user'} options={environments}
+                onChange={v => change({ isolated: v === 'isolated' })} />
+            </div>
+            <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+              {draft.isolated ? '跳过用户启动脚本，保留内置终端功能。' : '加载用户的 Shell 配置、别名和插件。'}
+              仅影响新建或重开的终端和分屏。
+            </p>
+          </div>
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center justify-items-end gap-x-4 gap-y-3 py-4 [&>span]:justify-self-start">
             <span>终端字体</span>
             <CustomSelect ariaLabel="终端字体" value={draft.fontFamily ?? inherit.value} options={fonts} searchable

@@ -21,6 +21,7 @@ interface Options {
 
 interface Callbacks {
   directory: string | null;
+  shell: (name: string) => void;
   focus: (value: boolean) => void;
   state: (next: TerminalState) => void;
   update: (info: CommandInfo, blocks: CommandBlock[]) => void;
@@ -101,8 +102,11 @@ export function openView(host: HTMLElement, options: Options, callbacks: Callbac
     }
     return action === 'terminal';
   });
+  // Changing the startup preference must never reconnect an existing PTY.
+  const { isolated } = options.preferences;
   const session = connectTerminal({
     cwd: callbacks.directory, cols: terminal.cols, rows: terminal.rows,
+    isolated, onShell: callbacks.shell,
     render: (data, done) => terminal.write(data, done),
     onState: next => {
       if (disposed) return;
@@ -122,7 +126,7 @@ export function openView(host: HTMLElement, options: Options, callbacks: Callbac
     if (scrolled !== next) callbacks.scroll(scrolled = next);
   });
   return {
-    terminal, commands, search,
+    terminal, commands, search, isolated,
     layout: () => fit.fit(),
     configure(next: Options) {
       terminal.options = appearance(next);

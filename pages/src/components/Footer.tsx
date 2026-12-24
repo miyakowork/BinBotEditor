@@ -7,7 +7,7 @@ export function Footer() {
       <div className="release-panel">
         <img src={assetUrl('binbot-editor.svg')} alt="" />
         <h2>把复杂留在编辑器里，把专注留给你。</h2>
-        <p>BinBotEditor v0.20.0 已开放下载。</p>
+        <p>BinBotEditor v0.21.0 已开放下载。</p>
         <ReleaseButton className="button button--primary" />
       </div>
       <div className="footer-row">

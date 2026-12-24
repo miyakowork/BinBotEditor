@@ -23,6 +23,9 @@ test('两个主题各有独立的 16 个 ANSI 色位，光标和选区跟随主�
 });
 
 test('终端偏好清理非法值，不保存历史、终端内容或未知设置', t => {
+  assert.equal(defaults.isolated, false);
+  assert.equal(normalizeTerminalPreferences({ fontSize: 16 }).isolated, false);
+  assert.equal(normalizeTerminalPreferences({ isolated: 'true' }).isolated, false);
   assert.deepEqual(normalizeTerminalPreferences({
     cursorStyle: 'bad', fontSize: NaN, lineHeight: 42, fontFamily: 'X; } html {display:none',
     rules: [null, {}, { ...rule, keyword: '\t' }, { ...rule, color: 'red' }],
@@ -40,7 +43,7 @@ test('终端偏好清理非法值，不保存历史、终端内容或未知设�
     else delete globalThis.localStorage;
     useTerminalPreferences.setState(defaults, true);
   });
-  const clean = { ...defaults, fontFamily: terminalFontFamily('Menlo'), fontSize: 20,
+  const clean = { ...defaults, isolated: true, fontFamily: terminalFontFamily('Menlo'), fontSize: 20,
     lineHeight: 1.45, cursorBlink: false, cursorStyle: 'block', rules: [rule] };
   saveTerminalPreferences({ ...clean, transcript: 'secret input', rules: [{ ...rule, command: 'cmd' }] });
   assert.deepEqual(saved, [['binbot-terminal-preferences', clean]]);

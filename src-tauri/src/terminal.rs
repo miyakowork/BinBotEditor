@@ -11,6 +11,13 @@ use std::time::{Duration, Instant};
 use tauri::{ipc::Channel, State, WebviewWindow};
 use uuid::Uuid;
 
+#[cfg(unix)]
+#[path = "terminal_unix.rs"]
+mod unix;
+#[cfg(windows)]
+#[path = "terminal_windows.rs"]
+mod windows;
+
 const MAX_IN_FLIGHT: usize = 16;
 const MAX_INPUT: usize = 64 * 1024;
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -19,6 +26,7 @@ const CLOSED: &str = "终端会话已结束";
 #[derive(Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum TerminalEvent {
+    Shell { name: &'static str },
     Data { data: String },
     Exit { code: Option<u32> },
     Error { message: &'static str },
@@ -67,20 +75,21 @@ fn dimensions(cols: u16, rows: u16) -> Result<PtySize, String> {
     })
 }
 
-// Keep the private startup directory alive through spawn and until the shell
-// exits. No commands, prompts or session history are written into it.
-#[cfg(unix)]
-fn zsh_startup() -> io::Result<tempfile::TempDir> {
-    use std::os::unix::fs::PermissionsExt;
-    let dir = tempfile::Builder::new()
-        .prefix("binbot-zsh-")
-        .permissions(std::fs::Permissions::from_mode(0o700))
-        .tempdir()?;
-    std::fs::write(dir.path().join(".zshenv"), include_str!("terminal.zsh"))?;
-    Ok(dir)
+#[derive(Default)]
+struct ShellOptions {
+    isolated: bool,
+    #[cfg(windows)]
+    documents: Option<PathBuf>,
 }
 
-fn shell(cwd: Option<String>) -> Result<(CommandBuilder, Option<tempfile::TempDir>), String> {
+struct Launch {
+    command: CommandBuilder,
+    name: &'static str,
+    // The shell reads the bootstrap files asynchronously after spawn.
+    startup: Option<tempfile::TempDir>,
+}
+
+fn shell(cwd: Option<String>, options: ShellOptions) -> Result<Launch, String> {
     let directory = cwd
         .filter(|p| !p.is_empty())
         .map(PathBuf::from)
@@ -91,45 +100,31 @@ fn shell(cwd: Option<String>) -> Result<(CommandBuilder, Option<tempfile::TempDi
         .ok_or("终端工作目录不存在或不可访问")?;
 
     #[cfg(unix)]
-    let (mut command, startup) = {
-        let mut cmd = CommandBuilder::new("/bin/zsh");
-        // -d skips global rc files. Our .zshenv turns off RCS before a
-        // .zshrc could run. Fall back to isolated plain zsh if temp is full.
-        let startup = zsh_startup().ok();
-        if let Some(dir) = &startup {
-            cmd.args(["-d", "-i"]);
-            cmd.env("ZDOTDIR", dir.path());
-        } else {
-            cmd.args(["-f", "-i"]);
-        }
-        cmd.env("HISTFILE", "/dev/null");
-        cmd.env("SAVEHIST", "0");
-        cmd.env("SHELL_SESSION_HISTORY", "0");
-        cmd.env("PWD", &directory);
-        if std::env::var_os("LANG").is_none() {
-            cmd.env("LANG", "en_US.UTF-8");
-        }
-        (cmd, startup)
-    };
+    let mut launch = unix::command(options.isolated, &directory)?;
     #[cfg(windows)]
-    let (mut command, startup) = {
-        let root = std::env::var_os("SystemRoot").ok_or("无法定位 Windows 系统目录")?;
-        let exe = PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
-        let mut cmd = CommandBuilder::new(exe);
-        cmd.args([
-            "-NoLogo",
-            "-NoProfile",
-            "-NoExit",
-            "-Command",
-            include_str!("terminal.ps1"),
-        ]);
-        (cmd, None)
+    let mut launch = {
+        let command = windows::command(options.isolated, options.documents.as_deref())?;
+        let exe = std::path::Path::new(&command.get_argv()[0]);
+        let name = if exe
+            .file_stem()
+            .is_some_and(|s| s.eq_ignore_ascii_case("pwsh"))
+        {
+            "pwsh"
+        } else {
+            "PowerShell"
+        };
+        Launch {
+            command,
+            name,
+            startup: None,
+        }
     };
+    let command = &mut launch.command;
     command.cwd(directory);
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
     command.env("TERM_PROGRAM", "BinBotEditor");
-    Ok((command, startup))
+    Ok(launch)
 }
 
 // Keep only a trailing partial UTF-8 sequence (at most three bytes) for the
@@ -333,11 +328,15 @@ impl TerminalState {
 
     fn open(
         &self,
-        cwd: Option<String>,
+        launch: Launch,
         size: PtySize,
         stream: Channel<TerminalEvent>,
     ) -> Result<String, String> {
-        let (command, startup) = shell(cwd)?;
+        let Launch {
+            command,
+            name,
+            startup,
+        } = launch;
         let pair = native_pty_system()
             .openpty(size)
             .map_err(|_| "无法创建本地终端")?;
@@ -356,6 +355,9 @@ impl TerminalState {
                 .map_err(|_| "无法启动本地 Shell")?,
         );
         drop(pair.slave);
+        stream
+            .send(TerminalEvent::Shell { name })
+            .map_err(|_| "无法连接终端窗口")?;
         let session = Arc::new(Session {
             master: Mutex::new(Some(pair.master)),
             writer: Mutex::new(writer),
@@ -429,6 +431,7 @@ pub async fn terminal_open(
     window: WebviewWindow,
     state: State<'_, TerminalState>,
     cwd: Option<String>,
+    isolated: Option<bool>,
     cols: u16,
     rows: u16,
     stream: Channel<TerminalEvent>,
@@ -438,7 +441,15 @@ pub async fn terminal_open(
     }
     let size = dimensions(cols, rows)?;
     let registry = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || registry.open(cwd, size, stream))
+    let options = ShellOptions {
+        isolated: isolated.unwrap_or_default(),
+        #[cfg(windows)]
+        documents: {
+            use tauri::Manager;
+            window.path().document_dir().ok()
+        },
+    };
+    tauri::async_runtime::spawn_blocking(move || registry.open(shell(cwd, options)?, size, stream))
         .await
         .map_err(|_| "无法打开本地终端")?
 }
@@ -492,7 +503,19 @@ mod tests {
     use std::sync::mpsc::{channel, Receiver};
     use tauri::ipc::InvokeResponseBody;
 
-    fn output() -> (Channel<TerminalEvent>, Receiver<Value>) {
+    // Existing lifecycle tests must never execute the developer's startup scripts.
+    fn isolated(cwd: Option<String>) -> Launch {
+        shell(
+            cwd,
+            ShellOptions {
+                isolated: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    }
+
+    pub(super) fn output() -> (Channel<TerminalEvent>, Receiver<Value>) {
         let (tx, rx) = channel();
         (
             Channel::new(move |body| {
@@ -525,7 +548,7 @@ mod tests {
     fn rejects_invalid_inputs_and_unknown_sessions() {
         assert!(dimensions(0, 30).is_err());
         assert!(dimensions(80, u16::MAX).is_err());
-        assert!(shell(Some("../unknown".into())).is_err());
+        assert!(shell(Some("../unknown".into()), ShellOptions::default()).is_err());
         let state = TerminalState::default();
         assert!(state.lookup("unknown").is_err());
         state.close("unknown");
@@ -537,9 +560,22 @@ mod tests {
     fn live_powershell_uses_conpty_without_persistent_history() {
         let state = TerminalState::default();
         let (stream, rx) = output();
+        // The prompt can vary between Windows PowerShell and PowerShell 7.
+        // Signal that the startup script ran without depending on its glyphs.
+        let mut launch = isolated(None);
+        launch
+            .command
+            .get_argv_mut()
+            .last_mut()
+            .unwrap()
+            .push("\n[Console]::WriteLine('BB-PTY-READY')\n");
         let id = state
-            .open(None, dimensions(160, 32).unwrap(), stream)
+            .open(launch, dimensions(160, 32).unwrap(), stream)
             .unwrap();
+        assert!(matches!(
+            rx.recv().unwrap()["name"].as_str(),
+            Some("PowerShell" | "pwsh")
+        ));
         let session = state.lookup(&id).unwrap();
         let deadline = Instant::now() + Duration::from_secs(20);
         let mut text = String::new();
@@ -547,7 +583,7 @@ mod tests {
         loop {
             let event = rx
                 .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-                .unwrap();
+                .unwrap_or_else(|e| panic!("waiting for PowerShell: {e}, got {text:?}"));
             match event["type"].as_str().unwrap() {
                 "data" => {
                     let start = text.len();
@@ -560,7 +596,7 @@ mod tests {
                     {
                         session.write("\x1b[1;1R".into(), false).unwrap();
                     }
-                    if !submitted && text.contains("PS ") && text.contains('❯') {
+                    if !submitted && text.contains("BB-PTY-READY") {
                         submitted = true;
                         session.resize(dimensions(170, 36).unwrap()).unwrap();
                         session.write(
@@ -593,8 +629,13 @@ mod tests {
             .into_owned();
         let (stream, rx) = output();
         let id = state
-            .open(Some(cwd.clone()), dimensions(80, 24).unwrap(), stream)
+            .open(
+                isolated(Some(cwd.clone())),
+                dimensions(80, 24).unwrap(),
+                stream,
+            )
             .unwrap();
+        assert_eq!(rx.recv().unwrap()["name"], "zsh");
         let session = state.lookup(&id).unwrap();
         session.resize(dimensions(111, 37).unwrap()).unwrap();
         assert!(session.write("x".repeat(MAX_INPUT + 1), false).is_err());
@@ -627,7 +668,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    fn read_through(session: &Session, rx: &Receiver<Value>, marker: &str) -> String {
+    pub(super) fn read_through(session: &Session, rx: &Receiver<Value>, marker: &str) -> String {
         let deadline = Instant::now() + Duration::from_secs(8);
         let mut text = String::new();
         while !text.contains(marker) {
@@ -635,8 +676,17 @@ mod tests {
                 .recv_timeout(deadline.saturating_duration_since(Instant::now()))
                 .unwrap_or_else(|e| panic!("waiting for {marker:?}: {e}, got {text:?}"));
             assert_eq!(event["type"], "data", "{event:?}");
+            let start = text.len();
             text.push_str(event["data"].as_str().unwrap());
             session.ack();
+            // Fish waits for the terminal's primary device attributes on
+            // startup. An actual xterm view replies to this query itself.
+            if text.as_bytes()[start.saturating_sub(3)..]
+                .windows(4)
+                .any(|s| s == b"\x1b[0c")
+            {
+                session.write("\x1b[?1;2c".into(), false).unwrap();
+            }
         }
         text
     }
@@ -647,7 +697,7 @@ mod tests {
         use std::fs;
         use std::os::unix::fs::PermissionsExt;
 
-        let startup = zsh_startup().unwrap();
+        let startup = isolated(None).startup.unwrap();
         assert_eq!(
             startup.path().metadata().unwrap().permissions().mode() & 0o777,
             0o700
@@ -666,13 +716,14 @@ mod tests {
         let (stream, rx) = output();
         let id = state
             .open(
-                Some(project.to_string_lossy().into_owned()),
+                isolated(Some(project.to_string_lossy().into_owned())),
                 dimensions(200, 36).unwrap(),
                 stream,
             )
             .unwrap();
         let session = state.lookup(&id).unwrap();
         let prompt = "\x1b]633;B\x07";
+        assert_eq!(rx.recv().unwrap()["name"], "zsh");
         let first = read_through(&session, &rx, prompt);
         let clean = project.to_string_lossy().replace('\u{7}', "");
         assert!(
@@ -717,13 +768,14 @@ mod tests {
         let (stream, rx) = output();
         let id = state
             .open(
-                Some(dir.path().to_string_lossy().into_owned()),
+                isolated(Some(dir.path().to_string_lossy().into_owned())),
                 dimensions(120, 24).unwrap(),
                 stream,
             )
             .unwrap();
         let session = state.lookup(&id).unwrap();
         let prompt = "\x1b]633;B\x07";
+        assert_eq!(rx.recv().unwrap()["name"], "zsh");
         read_through(&session, &rx, prompt);
         session
             .write("git commit -m '测试' $(touch MARK) # safe".into(), false)
@@ -762,8 +814,9 @@ mod tests {
         let state = TerminalState::default();
         let (stream, rx) = output();
         let id = state
-            .open(None, dimensions(80, 24).unwrap(), stream)
+            .open(isolated(None), dimensions(80, 24).unwrap(), stream)
             .unwrap();
+        assert_eq!(rx.recv().unwrap()["name"], "zsh");
         let session = state.lookup(&id).unwrap();
         // Signal readiness from the child, without matching the PTY echo.
         session
@@ -801,11 +854,12 @@ mod tests {
         let state = TerminalState::default();
         let (stream, rx) = output();
         let first = state
-            .open(None, dimensions(80, 24).unwrap(), stream)
+            .open(isolated(None), dimensions(80, 24).unwrap(), stream)
             .unwrap();
+        assert_eq!(rx.recv().unwrap()["name"], "zsh");
         let (stream, _rx) = output();
         let second = state
-            .open(None, dimensions(80, 24).unwrap(), stream)
+            .open(isolated(None), dimensions(80, 24).unwrap(), stream)
             .unwrap();
         assert_ne!(first, second);
         let session = state.lookup(&first).unwrap();
@@ -836,7 +890,7 @@ mod tests {
         assert!(other.flow.lock().unwrap().reaped);
         assert!(state.lookup(&second).is_err());
         assert!(state
-            .open(None, dimensions(80, 24).unwrap(), output().0)
+            .open(isolated(None), dimensions(80, 24).unwrap(), output().0)
             .is_err());
     }
 }

@@ -1048,7 +1048,7 @@ function Settings({ theme = 'dark' }: { theme?: ThemeMode }) {
                 id="about-title"
                 className="text-[15px] font-semibold tracking-[-0.1px] text-foreground"
               >BinBot Editor</h2>
-              <p className="mt-1 font-mono text-[11px] text-muted-foreground">版本 0.20.0</p>
+              <p className="mt-1 font-mono text-[11px] text-muted-foreground">版本 0.21.0</p>
               <p className="mt-5 max-w-sm text-[13px] leading-6 text-muted-foreground">
                 一款支持语法高亮与多标签页的现代代码编辑器
               </p>

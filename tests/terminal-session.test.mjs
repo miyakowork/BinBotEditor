@@ -31,11 +31,31 @@ function open(options = {}) {
   return connectTerminal({
     cwd: '/temporary', cols: 90, rows: 28,
     render: (_, parsed) => parsed(),
+    onShell: () => {},
     onState: (state) => states.push(state),
     ...options,
   });
 }
 const matching = (cmd) => calls.filter(([name]) => name === cmd).map(([, args]) => args);
+
+test('各会话独立选择启动环境，Shell 名称只用于展示，关闭后忽略迟到的名称', async () => {
+  const names = [];
+  const first = open({ onShell: name => names.push(['first', name]) });
+  streams[0].onmessage({ type: 'shell', name: 'fish' });
+  assert.deepEqual(states, []);
+  await tick();
+  const split = open({ isolated: true, onShell: name => names.push(['split', name]) });
+  await tick();
+  streams[1].onmessage({ type: 'shell', name: 'zsh' });
+  assert.deepEqual(matching('terminal_open').map(o => o.isolated), [false, true]);
+  assert.deepEqual(states, [{ status: 'running' }, { status: 'running' }]);
+  assert.equal(matching('terminal_ack').length, 0);
+  assert.equal(matching('terminal_close').length, 0);
+  first.dispose();
+  streams[0].onmessage({ type: 'shell', name: 'stale' });
+  assert.deepEqual(names, [['first', 'fish'], ['split', 'zsh']]);
+  split.dispose();
+});
 
 test('终端分配独立的目录、尺寸和输出流，在各自解析完数据后确认', async () => {
   const frames = [];

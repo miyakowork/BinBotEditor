@@ -16,12 +16,16 @@ describe('Faq', () => {
     await user.click(question)
 
     expect(question).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText(/v0\.20\.0 支持 macOS（Apple Silicon）与 Windows x64/)).toBeVisible()
-    const releaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.20.0'
+    expect(screen.getByText(/v0\.21\.0 支持 macOS（Apple Silicon）与 Windows x64/)).toBeVisible()
+    const releaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.21.0'
     expect(screen.getByRole('link', { name: /Windows x64/ })).toHaveAttribute('href', releaseUrl)
     await user.click(screen.getByRole('button', { name: '什么时候可以下载？' }))
     expect(screen.getByText(/已开放下载，无需登录 GitHub/)).toBeVisible()
     expect(screen.getByRole('link', { name: /Windows x64/ })).toHaveAttribute('href', releaseUrl)
+
+    await user.click(screen.getByRole('button', { name: '系统终端能用的命令，在编辑器里找不到怎么办？' }))
+    expect(screen.getByText(/终端设置 → 启动环境.*用户环境.*隔离环境/)).toBeVisible()
+    expect(screen.queryByRole('link', { name: /Windows x64/ })).not.toBeInTheDocument()
 
     const localFilesQuestion = screen.getByRole('button', {
       name: '代码会上传到云端吗？',

@@ -16,7 +16,7 @@ export type WorkspaceTarget = 'launcher' | 'terminal' | ToolId;
 
 type UtilityTab = { id: string; name: string; path: null } & (
   | { kind: 'launcher' }
-  | { kind: 'terminal'; directory: string | null; status: TerminalStatus }
+  | { kind: 'terminal'; directory: string | null; status: TerminalStatus; autoNumber?: number }
   | { kind: 'tool'; tool: ToolId }
 );
 
@@ -36,6 +36,3 @@ export function hasUnreviewedShell(current: WorkspaceTab[], reviewed: WorkspaceT
   const ids = new Set(reviewed.filter(hasLiveShell).map(tab => tab.id));
   return current.some(tab => hasLiveShell(tab) && !ids.has(tab.id));
 }
-
-export const shellName = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)
-  ? 'PowerShell' : 'zsh';

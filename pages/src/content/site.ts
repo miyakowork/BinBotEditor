@@ -24,12 +24,12 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.20.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.21.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.20.0/BinBotEditor-0.20.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.21.0/BinBotEditor-0.21.0-macOS-arm64.dmg',
 } as const
 
-export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.20.0'
+export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.21.0'
 
 export const navigationItems = [
   { label: '产品能力', href: '#capabilities' },
@@ -69,9 +69,22 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.20.0',
+    version: 'v0.21.0',
     date: '2026-12-24',
     latest: true,
+    summary: '内置终端默认加载你的 Shell 配置，修复了部分命令在系统终端可用、在编辑器里却找不到的问题。',
+    highlights: [
+      'macOS 支持 zsh、Bash 和 fish，启动时读取登录配置，让自定义路径、别名和函数生效。',
+      'Windows 支持 Windows PowerShell 和 PowerShell 7，按安装情况和个人配置选择版本，加载对应的 Profile。',
+      '改善与高亮插件、自动建议和自定义提示符的兼容性，保留 Git 分支、命令区块和执行耗时。',
+      '在「终端设置 → 启动环境」中，可从默认的「用户环境」切换到「隔离环境」，跳过个人启动脚本。切换只影响新建或重开的终端和分屏。',
+      '版本升级至 0.21.0 · build 14。',
+    ],
+  },
+  {
+    version: 'v0.20.0',
+    date: '2026-12-24',
+    latest: false,
     summary: '在同一个标签页里分屏运行两个终端，一边查看服务日志，一边执行测试。',
     highlights: [
       '支持左右或上下分屏，两个终端独立运行。拖动分隔线即可调整大小。',
@@ -419,14 +432,19 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.20.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
+    answer: 'v0.21.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
     releaseUrl: windowsReleaseUrl,
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.20.0 已开放下载，无需登录 GitHub。',
+    answer: 'v0.21.0 已开放下载，无需登录 GitHub。',
     releaseUrl: windowsReleaseUrl,
+  },
+  {
+    id: 'terminal-environment',
+    question: '系统终端能用的命令，在编辑器里找不到怎么办？',
+    answer: '打开「终端设置 → 启动环境」，确认选择了「用户环境」，然后新建终端。若仍然找不到命令，请核对状态栏中的 Shell 名称和该 Shell 的启动配置。如果插件影响终端启动，可以切换到「隔离环境」后重开终端。',
   },
   {
     id: 'local-files',
