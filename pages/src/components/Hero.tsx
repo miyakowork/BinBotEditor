@@ -1,0 +1,35 @@
+import { ReleaseButton } from './ReleaseButton'
+
+const heroMetrics = [
+  { value: '30+', label: '语言支持' },
+  { value: 'JSON', label: '结构化编辑' },
+  { value: '核心编辑', label: '无需云端' },
+] as const
+
+export function Hero() {
+  return (
+    <div className="hero-copy">
+      <p className="hero-status">
+        <i className="status-dot" aria-hidden="true" />
+        v0.19.0 · macOS Apple Silicon
+      </p>
+      <h1 id="hero-title" aria-label="在 Mac 上，专注编辑文件。">
+        <span aria-hidden="true">在 Mac 上，</span>
+        <span aria-hidden="true">专注编辑文件。</span>
+      </h1>
+      <p className="hero-summary">打开本地文件夹，编辑代码、预览 Markdown、跨文件搜索。新建标签页，直接输入或粘贴文本，也能打开终端和 8 项本地工具。</p>
+      <div className="hero-actions">
+        <ReleaseButton className="button button--primary" />
+        <a className="text-link" href="#capabilities">探索产品能力 <span aria-hidden="true">→</span></a>
+      </div>
+      <ul className="hero-metrics" aria-label="产品能力摘要">
+        {heroMetrics.map((metric) => (
+          <li key={metric.label}>
+            <strong>{metric.value}</strong>
+            <span>{metric.label}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
