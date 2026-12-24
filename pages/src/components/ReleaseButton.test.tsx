@@ -5,16 +5,16 @@ import { ReleaseButton } from './ReleaseButton'
 afterEach(cleanup)
 
 describe('ReleaseButton', () => {
-  it('links directly to the public Apple Silicon release asset', () => {
+  it('links directly to the Apple Silicon release asset in the editor repository', () => {
     render(<ReleaseButton />)
 
     expect(screen.getByRole('link', { name: '下载 macOS 正式版' })).toHaveAttribute(
       'href',
-      'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.19.0/BinBotEditor-0.19.0-macOS-arm64.dmg',
+      'https://github.com/miyakowork/BinBotEditor/releases/download/v0.19.0/BinBotEditor-0.19.0-macOS-arm64.dmg',
     )
     expect(screen.getByText('下载 macOS 正式版')).toHaveClass('button-label')
     expect(screen.getByText(
-      'v0.19.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+      '需使用有仓库访问权限的 GitHub 账号登录。v0.19.0 适用于 Apple Silicon，未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
     )).toBeVisible()
   })
 

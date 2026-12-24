@@ -2,16 +2,17 @@
 
 BinBotEditor 的中文产品官网。当前版本为 `v0.19.0`（Build 11），支持 macOS Apple Silicon 和 Windows x64。
 
-在线访问：[https://miyakowork.github.io/BinBotEditorOfficialPage/](https://miyakowork.github.io/BinBotEditorOfficialPage/)
+官网源码位于主仓库的 `pages/`，依赖和构建产物独立。下载时请先登录有 [BinBotEditor 仓库](https://github.com/miyakowork/BinBotEditor) 访问权限的 GitHub 账号。
 
 ## 本地开发
 
 ```bash
-npm install
+cd pages
+npm ci
 npm run dev
 ```
 
-默认开发地址为 `http://localhost:5173`。
+默认开发地址为 `http://localhost:5173/BinBotEditor/`。
 
 ## 验证
 
@@ -31,11 +32,13 @@ npm run build
 - JSON 与 JSONC 语法诊断，深度解析与压缩复制保留大整数精度和重复键
 - 文件树、多标签编辑、跨文件搜索、自动保存、外部修改检测与文件会话恢复
 - 可选的 AI 文件命名，使用自备 API Key
-- 官网提供 macOS 正式版下载，常见问题中提供 Windows x64 的 [GitHub Release 入口](https://github.com/miyakowork/BinBotEditorOfficialPage/releases/tag/v0.19.0)
+- 官网提供 macOS 正式版下载，常见问题中提供 Windows x64 的 [GitHub Release 入口](https://github.com/miyakowork/BinBotEditor/releases/tag/v0.19.0)
 - 桌面、平板和手机响应式布局
 
 macOS 下载按钮指向 GitHub Release 中带版本号的 DMG。当前 macOS 安装包未经 Apple 公证，首次启动时可能需要在“隐私与安全性”中确认打开。
 
-## 自动部署
+## 持续集成与部署
 
-推送到 `main` 后，GitHub Actions 会依次运行测试和生产构建，并在验证成功后自动发布到 GitHub Pages。也可以从仓库的 Actions 页面手动触发部署。
+推送 `pages/` 或 `.github/workflows/deploy-pages.yml` 的变更到 `main` 后，GitHub Actions 会运行官网测试和生产构建。也可以从 Actions 手动触发。
+
+当前私有仓库未启用 GitHub Pages。仓库启用 Pages 并选择 GitHub Actions 为部署源后，工作流才会将 `main` 的 `pages/dist/` 发布到 `/BinBotEditor/`。安装包由主仓库的 Release 提供，访问权限与仓库一致。
