@@ -2,7 +2,9 @@
 
 BinBotEditor 的中文产品官网。当前版本为 `v0.19.0`（Build 11），支持 macOS Apple Silicon 和 Windows x64。
 
-官网源码位于主仓库的 `pages/`，依赖和构建产物独立。下载时请先登录有 [BinBotEditor 仓库](https://github.com/miyakowork/BinBotEditor) 访问权限的 GitHub 账号。
+访问 [BinBotEditor 官网](https://miyakowork.github.io/BinBotEditor/) 或从 [GitHub Releases](https://github.com/miyakowork/BinBotEditor/releases/latest) 直接下载安装包，无需登录。
+
+官网源码位于主仓库的 `pages/`，依赖和构建产物独立。
 
 ## 本地开发
 
@@ -41,4 +43,4 @@ macOS 下载按钮指向 GitHub Release 中带版本号的 DMG。当前 macOS �
 
 推送 `pages/` 或 `.github/workflows/deploy-pages.yml` 的变更到 `main` 后，GitHub Actions 会运行官网测试和生产构建。也可以从 Actions 手动触发。
 
-当前私有仓库未启用 GitHub Pages。仓库启用 Pages 并选择 GitHub Actions 为部署源后，工作流才会将 `main` 的 `pages/dist/` 发布到 `/BinBotEditor/`。安装包由主仓库的 Release 提供，访问权限与仓库一致。
+在仓库的 Settings → Pages 中启用 GitHub Pages，并选择 GitHub Actions 为部署源。只有 `main` 分支通过测试和构建后，工作流才会将 `pages/dist/` 部署到 [官网](https://miyakowork.github.io/BinBotEditor/)。

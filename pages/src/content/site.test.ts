@@ -17,7 +17,7 @@ describe('site content contract', () => {
   it('keeps product and release claims consistent', () => {
     expect(releaseStatus).toEqual({
       label: '下载 macOS 正式版',
-      notice: '需使用有仓库访问权限的 GitHub 账号登录。v0.19.0 适用于 Apple Silicon，未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+      notice: 'v0.19.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
       available: true,
       downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.19.0/BinBotEditor-0.19.0-macOS-arm64.dmg',
     })

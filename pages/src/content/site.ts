@@ -24,7 +24,7 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: '需使用有仓库访问权限的 GitHub 账号登录。v0.19.0 适用于 Apple Silicon，未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.19.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
   downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.19.0/BinBotEditor-0.19.0-macOS-arm64.dmg',
 } as const
@@ -393,13 +393,13 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.19.0 支持 macOS（Apple Silicon）与 Windows x64。登录有仓库访问权限的 GitHub 账号后即可下载。',
+    answer: 'v0.19.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
     releaseUrl: windowsReleaseUrl,
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.19.0 已发布。请先用有仓库访问权限的 GitHub 账号登录，再选择对应平台的安装包。',
+    answer: 'v0.19.0 已开放下载，无需登录 GitHub。',
     releaseUrl: windowsReleaseUrl,
   },
   {
