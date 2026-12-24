@@ -100,6 +100,63 @@ test('终端绑定创建时的项目，每个标签有独立状态，启动和�
   assert.equal(state().getActiveTab(), undefined);
 });
 
+test('从新建页原地打开终端或直接新建终端都收起侧栏，切回文件恢复原偏好', () => {
+  state().openFolder('/project', [{ path: '/project/main.ts', name: 'main.ts', is_dir: false }]);
+  const file = open();
+  state().startTextTab(file);
+  const launcher = open();
+  state().openWorkspaceTab('terminal', launcher);
+  assert.equal(active().id, launcher);
+  assert.equal(state().terminalSidebarVisible, false);
+  state().toggleSidebar();
+  assert.equal(state().terminalSidebarVisible, true);
+  assert.equal(state().sidebarVisible, true);
+
+  const second = open('terminal');
+  assert.equal(state().terminalSidebarVisible, false);
+  state().toggleSidebar();
+  state().closeTab(second);
+  assert.equal(active().id, launcher);
+  assert.equal(state().terminalSidebarVisible, false);
+  state().setActiveTab(file);
+  assert.equal(state().sidebarVisible, true);
+
+  state().toggleSidebar();
+  state().setActiveTab(launcher);
+  assert.equal(state().terminalSidebarVisible, false);
+  state().toggleSidebar();
+  assert.equal(state().terminalSidebarVisible, true);
+  state().closeTab(launcher);
+  assert.equal(active().id, file);
+  assert.equal(state().sidebarVisible, false);
+});
+
+test('终端临时展开仅在离开后重置，后台关闭、刷新、重复选中和进程变化不干扰', () => {
+  const other = open('json');
+  const terminal = open('terminal');
+  state().restoreFolder('/project', []);
+  assert.equal(state().terminalSidebarVisible, false);
+  state().openFolder('/project', []);
+  assert.equal(state().terminalSidebarVisible, true);
+  state().toggleSidebar();
+  assert.equal(state().terminalSidebarVisible, false);
+  state().toggleSidebar();
+  state().setActiveTab(terminal);
+  state().setTerminalStatus(terminal, 'running');
+  state().refreshFolderTree([]);
+  state().closeTab(other);
+  assert.equal(state().terminalSidebarVisible, true);
+  const tool = open('diff');
+  assert.equal(state().sidebarVisible, true);
+  state().setActiveTab(terminal);
+  assert.equal(state().terminalSidebarVisible, false);
+  state().toggleSidebar();
+  state().setActiveTab(tool);
+  state().closeTab(tool);
+  assert.equal(active().id, terminal);
+  assert.equal(state().terminalSidebarVisible, false);
+});
+
 test('工具、终端和启动页不响应文件修改、重命名、保存结果与丢失事件，不能进入会话或搜索', () => {
   assert.equal(Object.keys(toolNames).length, 8);
   for (const type of ['launcher', 'terminal', ...Object.keys(toolNames)]) {

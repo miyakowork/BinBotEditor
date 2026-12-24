@@ -24,25 +24,23 @@ test('Markdown Outline derives live items from active tab content and jumps by l
   assert.match(outlineSource, /\{modeToggle\}/);
 });
 
-test('App defaults Markdown to persisted Outline while non-Markdown falls back to files', () => {
-  assert.match(appSource, /localStorage\.getItem\('markdownSidebarMode'\)/);
-  assert.match(appSource, /saved === 'files' \? 'files' : 'outline'/);
-  assert.match(appSource, /localStorage\.setItem\('markdownSidebarMode', mode\)/);
-  assert.match(appSource, /const effectiveSidebarMode = activeIsMarkdown \? markdownSidebarMode : 'files'/);
-  assert.match(appSource, /effectiveSidebarMode === 'outline'[\s\S]*?<MarkdownOutline/);
+test('opening Markdown defaults to visible Outline regardless of old file tree and hidden preferences', () => {
+  assert.doesNotMatch(appSource, /localStorage\.(?:getItem|setItem)\('markdownSidebarMode'/);
+  assert.match(appSource, /const markdownSidebarMode = markdownSidebar\?\.mode \?\? 'outline'/);
+  assert.match(appSource, /const sidebarVisible = activeIsMarkdown\s*\? markdownSidebar\?\.visible \?\? true/);
+  assert.match(appSource, /const showOutline = activeIsMarkdown && markdownSidebarMode === 'outline'/);
+  assert.match(appSource, /showOutline && \(\s*<MarkdownOutline\s+key=\{activeTab\.id\}/);
 });
 
-test('sidebar mode toggle lives in the sidebar header and persists the choice', () => {
-  const handler = appSource.match(
-    /const handleMarkdownSidebarMode = useCallback\([\s\S]*?\n  \}, \[\]\);/,
-  )?.[0] ?? '';
-  assert.match(handler, /localStorage\.setItem\('markdownSidebarMode', mode\)/);
-  assert.match(handler, /const \{ sidebarVisible, toggleSidebar \} = useEditorStore\.getState\(\);/);
-  assert.match(handler, /if \(!sidebarVisible\) toggleSidebar\(\);/);
-  assert.doesNotMatch(handler, /prepareDefaultFolder|handleToggleSidebar/);
+test('manual mode is scoped to the active Markdown tab and the file tree stays mounted behind Outline', () => {
+  assert.match(appSource, /const markdownTabId = activeIsMarkdown \? activeTab\.id : null/);
+  assert.match(appSource, /markdownSidebar\.tabId !== markdownTabId\) \{\s*setMarkdownSidebar\(null\)/);
+  assert.match(appSource, /<MarkdownSidebarModeToggle\s+mode=\{markdownSidebarMode\}\s+onModeChange=\{\(mode\) => setMarkdownSidebar\(\{ tabId: markdownTabId, mode, visible: true \}\)/);
+  assert.match(appSource, /<MarkdownOutline[\s\S]*?modeToggle=\{markdownModeToggle\}/);
+  assert.match(appSource, /<div className=\{showOutline \? 'hidden' : 'contents'\}>\s*<FileTree[^>]+modeToggle=\{showOutline \? null : markdownModeToggle\}/);
+});
 
-  assert.match(appSource, /<MarkdownOutline[\s\S]*?modeToggle=\{activeIsMarkdown \? \([\s\S]*?<MarkdownSidebarModeToggle[\s\S]*?mode=\{markdownSidebarMode\}[\s\S]*?onModeChange=\{handleMarkdownSidebarMode\}/);
-  assert.match(appSource, /<FileTree[\s\S]*?modeToggle=\{activeIsMarkdown \? \([\s\S]*?<MarkdownSidebarModeToggle/);
+test('sidebar mode toggle lives in the sidebar header', () => {
   assert.doesNotMatch(appSource, /<Editor[\s\S]*?onMarkdownSidebarModeChange=/);
 
   assert.match(sidebarToggleSource, /aria-label="Markdown 侧栏视图"/);
@@ -55,18 +53,20 @@ test('sidebar mode toggle lives in the sidebar header and persists the choice', 
   assert.equal((sidebarToggleSource.match(/<FocusSafeButton\b/g) ?? []).length, 2);
 });
 
-test('toolbar sidebar toggle shows or hides the Markdown sidebar without opening a folder', () => {
+test('toolbar and palette toggle only the current Markdown sidebar without opening a folder', () => {
   const handler = appSource.slice(
     appSource.indexOf('const handleToggleSidebar ='),
     appSource.indexOf('// 引导弹窗'),
   );
-  assert.match(handler, /currentTab\?\.language === 'markdown'[\s\S]*?toggleSidebar\(\);[\s\S]*?return;/);
+  assert.match(handler, /currentTab\?\.language === 'markdown'[\s\S]*?setMarkdownSidebar[\s\S]*?visible: !\(current\?\.visible \?\? true\)[\s\S]*?return;/);
+  assert.match(appSource, /<Toolbar\s+[^>]*?onOpenSearch=[\s\S]*?onToggleSidebar=\{handleToggleSidebar\}/);
+  assert.match(appSource, /<CommandPalette\s+onToggleSidebar=\{handleToggleSidebar\}/);
 });
 
 test('Markdown can show the sidebar without a folder and files mode has an empty state', () => {
   assert.match(
     appSource,
-    /sidebarVisible && \(activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)\)/,
+    /const hasSidebarContent = activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)/,
   );
   assert.match(fileTreeSource, /未打开文件夹/);
   assert.match(fileTreeSource, /modeToggle\?: ReactNode/);

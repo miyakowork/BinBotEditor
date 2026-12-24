@@ -27,7 +27,8 @@ interface EditorState {
   folderPath: string | null;        // 当前打开的文件夹路径
   folderTree: DirEntry[] | null;    // 文件夹树结构
   folderTreeVersion: number;        // 文件夹树刷新版本
-  sidebarVisible: boolean;          // 侧边栏是否可见
+  sidebarVisible: boolean;          // 非终端标签的侧边栏偏好
+  terminalSidebarVisible: boolean;  // 仅在本次激活终端期间临时展开
 
   // Tab actions
   openWorkspaceTab: (target: WorkspaceTarget, replaceId?: string) => void;
@@ -111,6 +112,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   folderTree: null,
   folderTreeVersion: 0,
   sidebarVisible: true,
+  terminalSidebarVisible: false,
 
   // Global Search
   globalSearchOpen: false,
@@ -139,7 +141,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       : target === 'terminal'
         ? { id, path: null, kind: 'terminal', directory: folderPath, status: 'starting', name: `${shellName} · ${nextTerminal++}` }
         : { id, path: null, kind: 'tool', tool: target, name: toolNames[target] };
-    set({ tabs: replaceId ? tabs.map(t => t.id === id ? tab : t) : [...tabs, tab], activeTabId: id });
+    set({
+      tabs: replaceId ? tabs.map(t => t.id === id ? tab : t) : [...tabs, tab],
+      activeTabId: id,
+      terminalSidebarVisible: false,
+    });
   },
 
   startTextTab: (id, content = '', paste = false) => {
@@ -223,12 +229,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   closeTab: (id) => {
-    const { tabs, activeTabId } = get();
+    const { tabs, activeTabId, terminalSidebarVisible } = get();
     const index = tabs.findIndex((tab) => tab.id === id);
     if (index === -1) return;
     const remaining = tabs.filter((tab) => tab.id !== id);
     set({
       tabs: remaining,
+      terminalSidebarVisible: activeTabId !== id && terminalSidebarVisible,
       activeTabId: activeTabId === id
         ? (remaining[index] ?? remaining[index - 1])?.id ?? null
         : activeTabId,
@@ -237,8 +244,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   setActiveTab: (id) => {
-    if (!get().tabs.some((tab) => tab.id === id)) return;
-    set({ activeTabId: id });
+    const { tabs, activeTabId } = get();
+    if (id === activeTabId || !tabs.some((tab) => tab.id === id)) return;
+    set({ activeTabId: id, terminalSidebarVisible: false });
     saveSession(get());
   },
 
@@ -340,6 +348,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       folderTree: tree,
       folderTreeVersion: state.folderTreeVersion + 1,
       sidebarVisible: true,
+      terminalSidebarVisible: state.tabs.find(t => t.id === state.activeTabId)?.kind === 'terminal',
     }));
     saveSession(get());
   },
@@ -366,7 +375,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   toggleSidebar: () => {
-    set((state) => ({ sidebarVisible: !state.sidebarVisible }));
+    set((state) => state.tabs.find(t => t.id === state.activeTabId)?.kind === 'terminal'
+      ? { terminalSidebarVisible: !state.terminalSidebarVisible }
+      : { sidebarVisible: !state.sidebarVisible });
   },
 
   getFileTab: (id) => {

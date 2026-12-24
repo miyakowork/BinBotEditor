@@ -101,7 +101,8 @@ function App() {
   const openFolderState = useEditorStore((s) => s.openFolder);
   const folderPath = useEditorStore((s) => s.folderPath);
   const folderTree = useEditorStore((s) => s.folderTree);
-  const sidebarVisible = useEditorStore((s) => s.sidebarVisible);
+  const editorSidebarVisible = useEditorStore((s) => s.sidebarVisible);
+  const terminalSidebarVisible = useEditorStore((s) => s.terminalSidebarVisible);
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const activeWorkspace = tabs.find((tab) => tab.id === activeTabId);
   const activeTab = isFileTab(activeWorkspace) ? activeWorkspace : undefined;
@@ -145,12 +146,24 @@ function App() {
     const saved = localStorage.getItem('sidebarWidth');
     return clampSidebarWidth(saved ? Number(saved) : SIDEBAR_DEFAULT_WIDTH);
   });
-  const [markdownSidebarMode, setMarkdownSidebarMode] = useState<'files' | 'outline'>(() => {
-    const saved = localStorage.getItem('markdownSidebarMode');
-    return saved === 'files' ? 'files' : 'outline';
-  });
-  const effectiveSidebarMode = activeIsMarkdown ? markdownSidebarMode : 'files';
-  const shouldShowSidebar = sidebarVisible && (activeIsMarkdown || Boolean(folderPath && folderTree?.length));
+  // 手动切换只在本次查看 Markdown 时生效，编辑内容和移动光标不重置侧栏。
+  const markdownTabId = activeIsMarkdown ? activeTab.id : null;
+  const [markdownSidebar, setMarkdownSidebar] = useState<{
+    tabId: string;
+    mode: 'files' | 'outline';
+    visible: boolean;
+  } | null>(null);
+  if (markdownSidebar && markdownSidebar.tabId !== markdownTabId) {
+    setMarkdownSidebar(null);
+  }
+  const markdownSidebarMode = markdownSidebar?.mode ?? 'outline';
+  const showOutline = activeIsMarkdown && markdownSidebarMode === 'outline';
+  const sidebarVisible = activeIsMarkdown
+    ? markdownSidebar?.visible ?? true
+    : activeWorkspace?.kind === 'terminal' ? terminalSidebarVisible : editorSidebarVisible;
+  const hasSidebarContent = activeIsMarkdown || Boolean(folderPath && folderTree?.length);
+  // 保留文件树的展开位置，切回文件时无需重新展开目录。
+  const shouldMountSidebar = hasSidebarContent && (sidebarVisible || editorSidebarVisible);
   const isResizing = useRef(false);
   const isFocusSyncing = useRef(false);
   const startupReady = useRef<Promise<void>>(Promise.resolve());
@@ -263,12 +276,12 @@ function App() {
     localStorage.setItem('sidebarWidth', String(SIDEBAR_DEFAULT_WIDTH));
   }, []);
 
-  const handleMarkdownSidebarMode = useCallback((mode: 'files' | 'outline') => {
-    setMarkdownSidebarMode(mode);
-    localStorage.setItem('markdownSidebarMode', mode);
-    const { sidebarVisible, toggleSidebar } = useEditorStore.getState();
-    if (!sidebarVisible) toggleSidebar();
-  }, []);
+  const markdownModeToggle = markdownTabId ? (
+    <MarkdownSidebarModeToggle
+      mode={markdownSidebarMode}
+      onModeChange={(mode) => setMarkdownSidebar({ tabId: markdownTabId, mode, visible: true })}
+    />
+  ) : null;
 
   // ---- File drop handlers ----
   const isFileDrag = (event: React.DragEvent<HTMLDivElement>) => event.dataTransfer.types.includes('Files');
@@ -570,7 +583,11 @@ ${hint}`.trim(), { kind: 'error' });
     const state = useEditorStore.getState();
     const currentTab = state.getActiveTab();
     if (currentTab?.language === 'markdown') {
-      state.toggleSidebar();
+      setMarkdownSidebar((current) => ({
+        tabId: currentTab.id,
+        mode: current?.mode ?? 'outline',
+        visible: !(current?.visible ?? true),
+      }));
       return;
     }
     const { folderPath: currentFolder, toggleSidebar } = state;
@@ -954,31 +971,20 @@ ${error instanceof Error ? error.message : String(error)}`, { kind: 'error' });
 
       <div className="flex-1 min-h-0 flex">
         {/* 侧边栏 */}
-        {shouldShowSidebar && (
-          <>
-            {effectiveSidebarMode === 'outline' && activeTab ? (
+        {shouldMountSidebar && (
+          <div className={sidebarVisible ? 'contents' : 'hidden'}>
+            {showOutline && (
               <MarkdownOutline
+                key={activeTab.id}
                 width={sidebarWidth}
                 content={activeTab.content}
                 documentName={activeTab.name}
-                modeToggle={activeIsMarkdown ? (
-                  <MarkdownSidebarModeToggle
-                    mode={markdownSidebarMode}
-                    onModeChange={handleMarkdownSidebarMode}
-                  />
-                ) : null}
-              />
-            ) : (
-              <FileTree
-                width={sidebarWidth}
-                modeToggle={activeIsMarkdown ? (
-                  <MarkdownSidebarModeToggle
-                    mode={markdownSidebarMode}
-                    onModeChange={handleMarkdownSidebarMode}
-                  />
-                ) : null}
+                modeToggle={markdownModeToggle}
               />
             )}
+            <div className={showOutline ? 'hidden' : 'contents'}>
+              <FileTree width={sidebarWidth} modeToggle={showOutline ? null : markdownModeToggle} />
+            </div>
             {/* 可拖拽的分隔条：1px 发丝线 + 两侧各 4px 透明命中区，双击恢复默认宽度 */}
             <div
               title="拖动调整侧边栏宽度，双击恢复默认"
@@ -988,7 +994,7 @@ ${error instanceof Error ? error.message : String(error)}`, { kind: 'error' });
             >
               <span aria-hidden="true" className="absolute inset-y-0 -left-1 -right-1 cursor-col-resize" />
             </div>
-          </>
+          </div>
         )}
 
         {/* 主区：标签 + 画布 + 状态栏 */}
@@ -1052,6 +1058,7 @@ ${error instanceof Error ? error.message : String(error)}`, { kind: 'error' });
       {/* 命令面板 ⌘K */}
       {commandPaletteOpen && (
         <CommandPalette
+          onToggleSidebar={handleToggleSidebar}
           onNewTab={handleNewTab}
           onNewTerminal={handleNewTerminal}
           onClose={() => setCommandPaletteOpen(false)}

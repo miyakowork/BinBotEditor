@@ -12,9 +12,14 @@ test('file workspace shows the sidebar for Markdown Outline or a non-empty opene
   assert.match(appSource, /const folderTree = useEditorStore\(\(s\) => s\.folderTree\)/);
   assert.match(
     appSource,
-    /const shouldShowSidebar = sidebarVisible && \(activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)\)/,
+    /const hasSidebarContent = activeIsMarkdown \|\| Boolean\(folderPath && folderTree\?\.length\)/,
   );
-  assert.match(appSource, /\{shouldShowSidebar && \([\s\S]*?<MarkdownOutline[\s\S]*?<FileTree[\s\S]*?cursor-col-resize/);
+  assert.match(appSource, /const shouldMountSidebar = hasSidebarContent && \(sidebarVisible \|\| editorSidebarVisible\)/);
+});
+
+test('terminal visibility hides the entire sidebar including its divider without unmounting an expanded file tree', () => {
+  assert.match(appSource, /activeWorkspace\?\.kind === 'terminal' \? terminalSidebarVisible : editorSidebarVisible/);
+  assert.match(appSource, /\{shouldMountSidebar && \(\s*<div className=\{sidebarVisible \? 'contents' : 'hidden'\}>[\s\S]*?<MarkdownOutline[\s\S]*?<FileTree[\s\S]*?cursor-col-resize/);
 });
 
 test('sidebar divider exposes a wide drag hit area, clamps width and persists it', () => {

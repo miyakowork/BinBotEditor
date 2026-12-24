@@ -20,6 +20,7 @@ interface CommandPaletteProps {
   onNewFile: () => void;
   onOpenFile: () => void;
   onOpenFolder: () => void;
+  onToggleSidebar: () => void;
   onSave: () => void;
 }
 
@@ -39,11 +40,10 @@ interface PaletteRow {
 
 const KBD = 'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-input px-1 font-mono text-[10px] text-muted-foreground';
 
-function CommandPalette({ onClose, onNewTab, onNewTerminal, onNewFile, onOpenFile, onOpenFolder, onSave }: CommandPaletteProps) {
+function CommandPalette({ onClose, onNewTab, onNewTerminal, onNewFile, onOpenFile, onOpenFolder, onToggleSidebar, onSave }: CommandPaletteProps) {
   const folderPath = useEditorStore((s) => s.folderPath);
   const addTab = useEditorStore((s) => s.addTab);
   const openGlobalSearch = useEditorStore((s) => s.openGlobalSearch);
-  const toggleSidebar = useEditorStore((s) => s.toggleSidebar);
   const shortcuts = useSettingsStore(s => s.settings.shortcuts);
   const openSettings = useSettingsStore((s) => s.openSettings);
 
@@ -84,7 +84,7 @@ function CommandPalette({ onClose, onNewTab, onNewTerminal, onNewFile, onOpenFil
     },
     {
       id: 'cmd-sidebar', label: '切换侧边栏', icon: PanelLeft,
-      run: () => { onClose(); toggleSidebar(); },
+      run: () => { onClose(); onToggleSidebar(); },
     },
     {
       id: 'cmd-settings', label: '打开设置', meta: formatAccel('CmdOrCtrl+,'), icon: Settings,
@@ -94,7 +94,7 @@ function CommandPalette({ onClose, onNewTab, onNewTerminal, onNewFile, onOpenFil
       id: `tool-${tool}`, label: toolNames[tool], meta: '工具', icon: toolIcons[tool],
       run: () => { onClose(); useEditorStore.getState().openWorkspaceTab(tool); },
     })),
-  ], [shortcuts, onClose, onNewTab, onNewTerminal, onNewFile, onOpenFile, onOpenFolder, onSave, openGlobalSearch, toggleSidebar, openSettings]);
+  ], [shortcuts, onClose, onNewTab, onNewTerminal, onNewFile, onOpenFile, onOpenFolder, onToggleSidebar, onSave, openGlobalSearch, openSettings]);
 
   const trimmed = query.trim().toLowerCase();
   const filteredCommands = trimmed

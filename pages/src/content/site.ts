@@ -24,12 +24,12 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.19.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.19.1 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.19.0/BinBotEditor-0.19.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.19.1/BinBotEditor-0.19.1-macOS-arm64.dmg',
 } as const
 
-export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.19.0'
+export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.19.1'
 
 export const navigationItems = [
   { label: '产品能力', href: '#capabilities' },
@@ -69,9 +69,21 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.19.0',
+    version: 'v0.19.1',
     date: '2026-12-24',
     latest: true,
+    summary: '切换标签时，侧边栏会为终端让出空间，打开 Markdown 时则自动显示文档大纲。',
+    highlights: [
+      '新建或切回终端标签时，侧边栏自动收起。需要查看项目文件时，可以临时展开侧边栏。',
+      '打开或切回 Markdown 文档时，左侧默认显示 Outline 大纲。可以手动切换到文件树或收起侧边栏，编辑时会保留当前选择。',
+      '切回普通文件后，侧边栏恢复原来的显示状态，文件树中已展开的目录也会保留。',
+      '版本升级至 0.19.1 · build 12。',
+    ],
+  },
+  {
+    version: 'v0.19.0',
+    date: '2026-12-24',
+    latest: false,
     summary: '新建标签页可以直接输入或粘贴文本，也能打开独立的本地终端，或从 8 项本地工具中选择一项。',
     highlights: [
       '在当前项目中打开终端，每个标签独立运行。macOS 使用 zsh，Windows 使用 PowerShell。终端默认跳过个人启动脚本，自定义别名和部分环境变量可能需要手动加载。',
@@ -393,13 +405,13 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.19.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
+    answer: 'v0.19.1 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
     releaseUrl: windowsReleaseUrl,
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.19.0 已开放下载，无需登录 GitHub。',
+    answer: 'v0.19.1 已开放下载，无需登录 GitHub。',
     releaseUrl: windowsReleaseUrl,
   },
   {

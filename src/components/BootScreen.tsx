@@ -83,7 +83,7 @@ function BootScreen({ leaving = false }: BootScreenProps) {
       <div className="boot-progress" role="progressbar" aria-label="启动进度">
         <i style={{ transform: `scaleX(${progress})` }} />
       </div>
-      <div className="boot-version">v0.19.0</div>
+      <div className="boot-version">v0.19.1</div>
     </div>
   );
 }
