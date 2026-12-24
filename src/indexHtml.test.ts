@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import indexHtml from '../index.html?raw'
 
 describe('index.html metadata', () => {
-  it('describes the current local-first macOS product story', () => {
+  it('describes the local editor on both supported platforms', () => {
     expect(indexHtml).toContain(
-      '<title>BinBotEditor — 本地优先的 macOS 编辑器</title>',
+      '<title>BinBotEditor — 本地优先的 macOS 和 Windows 编辑器</title>',
     )
     expect(indexHtml).toContain(
-      '<meta name="description" content="BinBotEditor 是一款面向 macOS 的本地文件编辑器，支持 30+ 种语言语法高亮、跨文件搜索、Markdown 预览模式与 JSON 编辑。" />',
+      '<meta name="description" content="BinBotEditor 是适用于 macOS 和 Windows 的本地文件编辑器，支持 30+ 种语言语法高亮、跨文件搜索、Markdown 预览、独立终端与 8 项本地工具。" />',
     )
   })
 

@@ -24,10 +24,12 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.18.2 适用于 Apple Silicon，当前版本未经 Apple 公证；首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.19.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.18.2/BinBotEditor-0.18.2-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/download/v0.19.0/BinBotEditor-0.19.0-macOS-arm64.dmg',
 } as const
+
+export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditorOfficialPage/releases/tag/v0.19.0'
 
 export const navigationItems = [
   { label: '产品能力', href: '#capabilities' },
@@ -60,16 +62,30 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
   {
     id: 'json', index: '03', eyebrow: 'JSON 编辑',
     title: 'JSON 不只是纯文本。',
-    description: '格式化、深度解析、折叠与展开、转义与反转义、压缩复制集中完成。',
+    description: '格式化 JSON 和 JSONC，直接定位语法错误。深度解析和压缩复制都能保留大整数原值与重复键。',
     metric: '{}',
   },
 ]
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
+    version: 'v0.19.0',
+    date: '2026-12-24',
+    latest: true,
+    summary: '新建标签页可以直接输入或粘贴文本，也能打开独立的本地终端，或从 8 项本地工具中选择一项。',
+    highlights: [
+      '在当前项目中打开终端，每个标签独立运行。macOS 使用 zsh，Windows 使用 PowerShell。终端默认跳过个人启动脚本，自定义别名和部分环境变量可能需要手动加载。',
+      '8 项本地工具涵盖 JSON 格式化、文本对比、时间戳转换、URL 编解码、Base64 编解码、正则测试、UUID 生成和颜色转换。',
+      '切换标签后仍按设置自动保存。保存期间继续输入会保留未保存标记，检测到外部修改时停止覆盖，退出前提示处理未保存的文件。',
+      'JSON 深度解析和压缩复制保留大整数精度与重复键。粘贴以注释开头的 JSONC 也能识别。',
+      '搜索结果可以跳回未命名标签。文件夹搜索补齐 JSONC、Kotlin、Swift 等类型，超过 2,000 条时提示结果未全部显示。',
+      '版本升级至 0.19.0 · build 11。',
+    ],
+  },
+  {
     version: 'v0.18.2',
     date: '2026-12-23',
-    latest: true,
+    latest: false,
     summary: '侧边栏细节更新：移除无实际效果的「显示隐藏文件夹」眼睛按钮及相关设置，文件夹标题前新增文件夹图标并支持悬停查看完整路径。',
     highlights: [
       '移除侧边栏标题区的「显示隐藏文件夹」眼睛按钮，并移除设置面板同名开关及对应设置项；以 . 开头的隐藏目录仍保持默认不显示。',
@@ -368,21 +384,23 @@ export const releaseHistory: readonly ReleaseEntry[] = [
 ]
 
 export const workflowItems: readonly WorkflowItem[] = [
-  { id: 'search', index: '01', title: '跨文件搜索', description: '搜索当前文件夹或已打开的文件，按文件查看结果，点击即可定位到对应行。' },
-  { id: 'tabs', index: '02', title: '文件树与多标签', description: '路径、打开状态与编辑上下文始终保持清楚。' },
-  { id: 'session', index: '03', title: '自动保存与会话恢复', description: '可设置自动保存间隔。重新打开时，先恢复当前文件，再加载其余标签。' },
+  { id: 'search', index: '01', title: '跨文件搜索', description: '在文件夹或已打开的标签中搜索，点击结果即可定位到对应行，未命名的文本也能找回。' },
+  { id: 'tabs', index: '02', title: '文件树与多标签', description: '从文件树打开文档，或在新标签里输入文本、启动终端、使用本地工具。' },
+  { id: 'session', index: '03', title: '自动保存与会话恢复', description: '开启自动保存后，切换标签也会按时保存文件。重启时恢复文档，终端会话和工具输入仅在本次使用中保留。' },
 ]
 
 export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.18.2 支持 macOS（Apple Silicon）与 Windows x64；官网下载按钮提供 macOS 正式版，Windows 安装包可在 GitHub Release 获取。',
+    answer: 'v0.19.0 支持 macOS（Apple Silicon）与 Windows x64。官网下载按钮提供 macOS 正式版。',
+    releaseUrl: windowsReleaseUrl,
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.18.2 已开放下载：macOS Apple Silicon 正式版可直接从官网下载，Windows x64 安装包见 GitHub Release。',
+    answer: 'v0.19.0 已开放下载。macOS Apple Silicon 用户可直接点击官网下载按钮。',
+    releaseUrl: windowsReleaseUrl,
   },
   {
     id: 'local-files',

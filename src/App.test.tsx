@@ -18,6 +18,8 @@ describe('App', () => {
     render(<App />)
 
     expect(screen.getByRole('heading', { level: 1, name: '在 Mac 上，专注编辑文件。' })).toBeVisible()
+    expect(screen.getByText('v0.19.0 · macOS Apple Silicon')).toBeVisible()
+    expect(screen.getByText(/打开终端和 8 项本地工具/)).toBeVisible()
     const metrics = screen.getByRole('list', { name: '产品能力摘要' })
     expect(within(metrics).getByText('30+')).toBeVisible()
     expect(within(metrics).getByText('JSON')).toBeVisible()
@@ -31,6 +33,6 @@ describe('App', () => {
     expect(screen.getAllByText('settings.json')).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: '下载 macOS 正式版' })).toHaveLength(3)
     expect(screen.getByRole('heading', { name: '把最新变化，留在眼前。' })).toBeVisible()
-    expect(screen.getByText('BinBotEditor v0.18.2 已开放下载。')).toBeVisible()
+    expect(screen.getByText('BinBotEditor v0.19.0 已开放下载。')).toBeVisible()
   })
 })

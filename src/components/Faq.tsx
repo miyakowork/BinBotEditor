@@ -26,7 +26,12 @@ export function Faq() {
                 <span>{item.question}</span>
                 <span className="faq-icon" aria-hidden="true">{isOpen ? '−' : '+'}</span>
               </button>
-              {isOpen ? <p id={answerId}>{item.answer}</p> : null}
+              {isOpen ? (
+                <p id={answerId}>
+                  {item.answer}
+                  {'releaseUrl' in item && <a className="text-link" href={item.releaseUrl}>在 GitHub Release 下载 Windows x64 版 ↗</a>}
+                </p>
+              ) : null}
             </article>
           )
         })}
