@@ -40,7 +40,7 @@ jobs:
         run: npx tauri build --bundles nsis
 
       - name: Test terminal profiles and ConPTY on Windows
-        run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --lib terminal::
+        run: 'cargo test --locked --release --manifest-path src-tauri/Cargo.toml --lib terminal::'
 
       - name: Verify installer
         shell: pwsh
