@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorState, type Extension } from '@codemirror/state';
-import { foldable, foldEffect, unfoldEffect } from '@codemirror/language';
+import { ensureSyntaxTree, foldable, foldEffect, unfoldEffect } from '@codemirror/language';
 import { javascript } from '@codemirror/lang-javascript';
 import { json } from '@codemirror/lang-json';
 import { markdown } from '@codemirror/lang-markdown';
@@ -9,7 +9,10 @@ import { python } from '@codemirror/lang-python';
 import { editorFoldGutter, foldTarget } from '../src/editor/foldGutter.ts';
 
 function editor(doc: string, language: Extension = javascript()) {
-  return EditorState.create({ doc, extensions: [language, editorFoldGutter()] });
+  const state = EditorState.create({ doc, extensions: [language, editorFoldGutter()] });
+  // Headless tests have no EditorView to finish a time-sliced parse in the background.
+  ensureSyntaxTree(state, state.doc.length, 500);
+  return state.update({}).state;
 }
 
 function arrow(state: EditorState, number: number) {

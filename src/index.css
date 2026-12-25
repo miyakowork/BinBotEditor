@@ -241,6 +241,7 @@ aside.sidebar-content {
 }
 
 .cm-editor {
+  --cm-guide-origin: 6px;
   background: transparent;
   color: rgb(var(--foreground));
 }
@@ -460,7 +461,21 @@ aside.sidebar-content {
   );
   background-size: calc(var(--cm-guide-width) * 1ch) 100%;
   background-repeat: no-repeat;
-  background-position: 6px 0;
+  background-position: var(--cm-guide-origin) 0;
+}
+
+.cm-editor .cm-line[data-active-indent] {
+  position: relative;
+}
+
+.cm-editor .cm-line[data-active-indent]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--cm-guide-origin) + var(--cm-active-column) * 1ch);
+  width: 1px;
+  background: rgb(var(--primary) / 0.72);
+  pointer-events: none;
 }
 
 /* ============================================================

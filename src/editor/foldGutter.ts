@@ -40,8 +40,8 @@ function sectionAt(state: EditorState, pos: number): Range | null {
   return null;
 }
 
-/** Use the same boundaries as the gutter arrow, including a closing brace at column one. */
-export function foldTarget(state: EditorState, line: Range): FoldTarget | null {
+/** Shared by the gutter and active indent guide. Avoid indexing Markdown sections on cursor moves. */
+export function codeFoldTarget(state: EditorState, line: Range): FoldTarget | null {
   const hidden = foldedAt(state, line);
   if (hidden) return { ...hidden, folded: true };
   const direct = foldable(state, line.from, line.to);
@@ -59,6 +59,12 @@ export function foldTarget(state: EditorState, line: Range): FoldTarget | null {
     if (range && range.to >= line.from) return { ...range, folded: false };
   }
 
+  return null;
+}
+
+export function foldTarget(state: EditorState, line: Range): FoldTarget | null {
+  const code = codeFoldTarget(state, line);
+  if (code) return code;
   const section = sectionAt(state, line.from);
   return section && { ...section, folded: false };
 }

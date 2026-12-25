@@ -24,12 +24,12 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.23.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.24.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.23.0/BinBotEditor-0.23.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.24.0/BinBotEditor-0.24.0-macOS-arm64.dmg',
 } as const
 
-export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.23.0'
+export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.24.0'
 
 export const navigationItems = [
   { label: '产品能力', href: '#capabilities' },
@@ -69,9 +69,21 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.23.0',
+    version: 'v0.24.0',
     date: '2026-12-25',
     latest: true,
+    summary: '缩进参考线会随光标高亮，让你一眼看清当前代码块从哪里开始、在哪里结束。',
+    highlights: [
+      '在多行 JSON 数组中，点击字段名或任一侧的方括号，就能看到连接首尾的绿色竖线。',
+      '光标移入嵌套对象时，高亮会切换到内层，其他层级的参考线保持原色。',
+      '折叠代码块时高亮线随之隐藏，展开后恢复。深色和亮色主题都支持。',
+      '版本升级至 0.24.0 · build 17。',
+    ],
+  },
+  {
+    version: 'v0.23.0',
+    date: '2026-12-25',
+    latest: false,
     summary: '新建标签页换了新布局。折叠代码时，点击行号右侧的高亮区域就能收起整个代码块。',
     highlights: [
       '文本编辑器、终端和工具各有独立图标。可以用方向键选择、回车打开，也可以直接输入或粘贴文本。',
@@ -458,13 +470,13 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.23.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
+    answer: 'v0.24.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
     releaseUrl: windowsReleaseUrl,
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.23.0 已开放下载，无需登录 GitHub。',
+    answer: 'v0.24.0 已开放下载，无需登录 GitHub。',
     releaseUrl: windowsReleaseUrl,
   },
   {
