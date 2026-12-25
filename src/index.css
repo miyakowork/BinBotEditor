@@ -365,6 +365,25 @@ aside.sidebar-content {
   color: rgb(var(--accent-foreground));
 }
 
+/* 侧边栏拉宽时，为活动标签和新建按钮留出空间。 */
+@container (max-width: 440px) {
+  .editor-view-switch {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+}
+
+@container (max-width: 360px) {
+  .editor-view-switch > [aria-hidden] {
+    display: none;
+  }
+  .editor-view-switch[aria-checked="true"] {
+    border-color: rgb(var(--primary));
+    color: rgb(var(--primary));
+    background-color: rgb(var(--primary) / 0.1);
+  }
+}
+
 /* 当前文件查找：浮在画布右上角，不挤压代码内容。 */
 .cm-editor > .cm-panels-top:has(.binbot-search-panel-host) {
   position: absolute;

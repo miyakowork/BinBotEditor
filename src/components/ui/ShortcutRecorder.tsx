@@ -1,91 +1,113 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import { eventToAccel, formatAccel } from '../../utils/shortcuts';
+import { watchRecordedShortcut } from '../../utils/windowShortcut';
 import FocusSafeButton from './FocusSafeButton';
 
 interface ShortcutRecorderProps {
-  /** 当前加速键字符串（空字符串表示未绑定）。 */
+  label: string;
   value: string;
-  /** 是否与默认值不同（用于显示重置按钮）。 */
-  isModified: boolean;
-  /** 录制到新组合时回调；返回错误信息（如冲突）则保持录制态并提示。 */
-  onChange: (accel: string) => string | null;
-  /** 重置为默认绑定。 */
-  onReset: () => void;
+  defaultValue: string;
+  global: boolean;
+  disabled: boolean;
+  /** 成功时返回 null，失败时给出提示并保留旧绑定。 */
+  onChange: (accel: string) => Promise<string | null>;
 }
 
-/**
- * 快捷键录制控件：点击进入录制态，按下组合键即捕获；
- * Esc 取消，Backspace/Delete 清除绑定。支持展示冲突错误。
- */
 export default function ShortcutRecorder({
+  label,
   value,
-  isModified,
+  defaultValue,
+  global,
+  disabled,
   onChange,
-  onReset,
 }: ShortcutRecorderProps) {
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const pending = useRef(false);
+
+  const cancel = () => {
+    setRecording(false);
+    setError(null);
+  };
+
+  const submit = async (accel: string) => {
+    if (pending.current) return;
+    pending.current = true;
+    try {
+      const message = await onChange(accel);
+      setError(message);
+      if (!message) setRecording(false);
+    } finally {
+      pending.current = false;
+    }
+  };
+
+  // 父组件更新时不重复开启原生录制，也不丢弃尚未松开的组合键。
+  const submitRef = useRef(submit);
+  useEffect(() => { submitRef.current = submit; });
 
   useEffect(() => {
     if (!recording) return;
 
+    let held: string | null = null;
     const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
-
-      // Esc 取消录制。
+      if (pending.current || e.repeat || e.isComposing) return;
       if (e.key === 'Escape') {
-        setRecording(false);
-        setError(null);
+        cancel();
         return;
       }
-      // Backspace / Delete 清除绑定。
       if (e.key === 'Backspace' || e.key === 'Delete') {
-        const err = onChange('');
-        if (err) {
-          setError(err);
-        } else {
-          setRecording(false);
-          setError(null);
-        }
+        held = null;
+        void submitRef.current('');
         return;
       }
-
-      const accel = eventToAccel(e);
-      if (!accel) return; // 仅按下修饰键，继续等待主键。
-
-      const err = onChange(accel);
-      if (err) {
-        setError(err);
-      } else {
-        setRecording(false);
-        setError(null);
-      }
+      const accel = eventToAccel(e, global);
+      if (!accel) return;
+      // 松开组合键后才向系统注册，避免长按的重复事件立刻隐藏窗口。
+      if (global) held = accel;
+      else void submitRef.current(accel);
+    };
+    const onKeyUp = () => {
+      if (!held) return;
+      void submitRef.current(held);
+      held = null;
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) cancel();
     };
 
-    // 捕获阶段监听，抢在其它全局快捷键处理之前拦截。
+    // 已被系统注册的组合键可能不会到达 WebView。
+    const unwatch = watchRecordedShortcut((accel) => void submitRef.current(accel));
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [recording, onChange]);
-
-  const startRecording = () => {
-    setError(null);
-    setRecording(true);
-  };
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('blur', cancel);
+    return () => {
+      unwatch();
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('blur', cancel);
+    };
+  }, [recording, global]);
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div ref={root} className="flex shrink-0 items-center gap-1.5">
       {error && (
-        <span className="text-[11px] text-destructive max-w-[140px] text-right leading-tight">
+        <span role="alert" className="max-w-[140px] text-right text-[11px] leading-tight text-destructive">
           {error}
         </span>
       )}
       <FocusSafeButton
-        onClick={startRecording}
-        onBlur={() => {
-          setRecording(false);
+        aria-label={`${label}，${recording ? '按下快捷键' : formatAccel(value)}`}
+        disabled={disabled}
+        onClick={() => {
           setError(null);
+          setRecording(true);
         }}
         className={`press-key min-w-[92px] px-2.5 py-1 text-xs font-mono rounded border text-center ${
           recording
@@ -97,9 +119,10 @@ export default function ShortcutRecorder({
       >
         {recording ? '按下快捷键…' : formatAccel(value)}
       </FocusSafeButton>
-      {isModified && (
+      {value !== defaultValue && (
         <FocusSafeButton
-          onClick={onReset}
+          disabled={disabled}
+          onClick={() => void submit(defaultValue)}
           title="恢复默认"
           variant="ghost" size="icon" className="size-6"
         >
@@ -108,10 +131,8 @@ export default function ShortcutRecorder({
       )}
       {recording && (
         <FocusSafeButton
-          onClick={() => {
-            setRecording(false);
-            setError(null);
-          }}
+          disabled={disabled}
+          onClick={cancel}
           title="取消"
           variant="ghost" size="icon" className="size-6"
         >

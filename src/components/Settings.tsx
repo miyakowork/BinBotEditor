@@ -12,11 +12,13 @@ import Tooltip from './ui/Tooltip';
 import ShortcutRecorder from './ui/ShortcutRecorder';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import FocusSafeButton from './ui/FocusSafeButton';
+import { setWindowShortcut, useWindowShortcutError } from '../utils/windowShortcut';
 import {
   SHORTCUT_DEFS,
   EDITOR_BUILTIN_SHORTCUTS,
   defaultShortcuts,
-  shortcutDef,
+  shortcutError,
+  type ShortcutDef,
   formatAccel,
   syncMenuShortcuts,
 } from '../utils/shortcuts';
@@ -158,7 +160,6 @@ function Settings({ theme = 'dark' }: { theme?: ThemeMode }) {
   const settings = useSettingsStore((s) => s.settings);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const updateShortcut = useSettingsStore((s) => s.updateShortcut);
-  const resetShortcut = useSettingsStore((s) => s.resetShortcut);
   const resetAllShortcuts = useSettingsStore((s) => s.resetAllShortcuts);
   const closeSettings = useSettingsStore((s) => s.closeSettings);
   const openFolder = useEditorStore((s) => s.openFolder);
@@ -167,6 +168,9 @@ function Settings({ theme = 'dark' }: { theme?: ThemeMode }) {
   const [category, setCategory] = useState<Category>('editor');
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
   const [fontsLoading, setFontsLoading] = useState(true);
+  const [shortcutBusy, setShortcutBusy] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const startupError = useWindowShortcutError();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -207,35 +211,39 @@ function Settings({ theme = 'dark' }: { theme?: ThemeMode }) {
     }
   };
 
-  // 修改单个快捷键：先做冲突检测，通过后写入并同步至原生菜单。
-  // 返回非空字符串表示错误信息（供录制控件展示）。
-  const handleShortcutChange = (id: string, accel: string): string | null => {
-    if (accel) {
-      const conflict = SHORTCUT_DEFS.find(
-        (d) => d.id !== id && (settings.shortcuts[d.id] ?? d.defaultAccel) === accel,
-      );
-      if (conflict) return `与「${conflict.label}」冲突`;
+  // 在系统接受新绑定前保留原配置，期间暂停其他录制和重置。
+  const applyWindowShortcut = async (accel: string) => {
+    setShortcutBusy(true);
+    setResetError(null);
+    try {
+      return await setWindowShortcut(accel);
+    } finally {
+      setShortcutBusy(false);
     }
-    const nextShortcuts = { ...settings.shortcuts, [id]: accel };
-    updateShortcut(id, accel);
-    syncMenuShortcuts(nextShortcuts);
+  };
+
+  const handleShortcutChange = async (def: ShortcutDef, accel: string) => {
+    const conflict = shortcutError(def.id, accel, settings.shortcuts);
+    if (conflict) return conflict;
+    if (def.owner === 'global') {
+      const error = await applyWindowShortcut(accel);
+      if (error) return error;
+    }
+    updateShortcut(def.id, accel);
+    if (def.owner === 'menu') syncMenuShortcuts({ ...settings.shortcuts, [def.id]: accel });
     return null;
   };
 
-  // 单个快捷键恢复默认。
-  const handleShortcutReset = (id: string) => {
-    const def = shortcutDef(id);
-    if (!def) return;
-    const nextShortcuts = { ...settings.shortcuts, [id]: def.defaultAccel };
-    resetShortcut(id);
-    syncMenuShortcuts(nextShortcuts);
-  };
-
-  // 全部恢复默认。
-  const handleShortcutResetAll = () => {
-    const defaults = defaultShortcuts();
+  const handleShortcutResetAll = async () => {
+    if (settings.shortcuts['toggle-window']) {
+      const error = await applyWindowShortcut('');
+      if (error) {
+        setResetError(error);
+        return;
+      }
+    }
     resetAllShortcuts();
-    syncMenuShortcuts(defaults);
+    syncMenuShortcuts(defaultShortcuts());
   };
 
   return (
@@ -518,10 +526,11 @@ function Settings({ theme = 'dark' }: { theme?: ThemeMode }) {
             <>
               <div className="flex items-start justify-between gap-3 pb-2">
                 <p className="flex-1 text-xs leading-relaxed text-muted-foreground">
-                  点击快捷键进行录制，直接按下新组合键；Esc 取消，删除键清除绑定。
+                  点击快捷键后按下新组合键。Esc 取消，删除键清除绑定。
                 </p>
                 <FocusSafeButton
                   onClick={handleShortcutResetAll}
+                  disabled={shortcutBusy}
                   variant="outline" size="sm" className="shrink-0"
                 >
                   全部恢复默认
@@ -538,12 +547,24 @@ function Settings({ theme = 'dark' }: { theme?: ThemeMode }) {
                         key={d.id}
                         className="flex items-center justify-between gap-4 border-b border-border py-2.5"
                       >
-                        <span className="text-[13px] text-foreground">{d.label}</span>
+                        <div className="min-w-0">
+                          <div className="text-[13px] text-foreground">{d.label}</div>
+                          {d.owner === 'global' && (
+                            <div className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                              应用运行时在任何窗口都可使用，未设置即关闭。
+                              {(resetError || startupError) && (
+                                <div role="alert" className="text-destructive">{resetError || startupError}</div>
+                              )}
+                            </div>
+                          )}
+                        </div>
                         <ShortcutRecorder
+                          label={d.label}
+                          global={d.owner === 'global'}
+                          disabled={shortcutBusy}
                           value={current}
-                          isModified={current !== d.defaultAccel}
-                          onChange={(accel) => handleShortcutChange(d.id, accel)}
-                          onReset={() => handleShortcutReset(d.id)}
+                          defaultValue={d.defaultAccel}
+                          onChange={(accel) => handleShortcutChange(d, accel)}
                         />
                       </div>
                     );
@@ -583,7 +604,7 @@ function Settings({ theme = 'dark' }: { theme?: ThemeMode }) {
                 id="about-title"
                 className="text-[15px] font-semibold tracking-[-0.1px] text-foreground"
               >BinBot Editor</h2>
-              <p className="mt-1 font-mono text-[11px] text-muted-foreground">版本 0.24.0</p>
+              <p className="mt-1 font-mono text-[11px] text-muted-foreground">版本 0.25.0</p>
               <p className="mt-5 max-w-sm text-[13px] leading-6 text-muted-foreground">
                 一款支持语法高亮与多标签页的现代代码编辑器
               </p>

@@ -8,11 +8,11 @@ import { invoke } from '@tauri-apps/api/core';
  *   这样菜单绑定的快捷键可直接发送给 Rust 重建菜单。
  * - `owner` 决定该快捷键由谁处理：
  *   - 'menu'     —— 由原生菜单加速键（Rust）处理，可通过重建菜单动态更新；
- *   - 'frontend' —— 由前端 keydown 处理（如标签导航）。
- * - 所有绑定统一以规范化 token 顺序存储，便于做冲突检测（字符串直接比较）。
+ *   - 'frontend' —— 由前端 keydown 处理（如标签导航）；
+ *   - 'global'   —— 由原生层向操作系统注册，窗口失焦时也能响应。
  */
 
-export type ShortcutOwner = 'menu' | 'frontend';
+export type ShortcutOwner = 'menu' | 'frontend' | 'global';
 
 export interface ShortcutDef {
   id: string;
@@ -24,6 +24,7 @@ export interface ShortcutDef {
 
 /** 可自定义的快捷键定义。 */
 export const SHORTCUT_DEFS: ShortcutDef[] = [
+  { id: 'toggle-window', label: '呼出 / 隐藏编辑器', group: '全局快捷键', owner: 'global', defaultAccel: '' },
   { id: 'new-tab', label: '新建标签页', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+T' },
   { id: 'new-terminal', label: '新建终端', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+Shift+T' },
   { id: 'new-file', label: '新建文件', group: '文件操作', owner: 'menu', defaultAccel: 'CmdOrCtrl+N' },
@@ -94,7 +95,7 @@ const KEY_SYMBOL: Record<string, string> = {
   Esc: 'Esc',
 };
 
-const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'ContextMenu']);
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'ContextMenu']);
 
 function normalizeKey(k: string): string {
   if (!k) return '';
@@ -162,6 +163,38 @@ function requiredRawMods(p: ParsedAccel): {
   return { meta, ctrl, alt: p.alt, shift: p.shift };
 }
 
+/** 比较真实按键，例如 Windows 上的 CmdOrCtrl 与 Ctrl 是同一个键。 */
+export function shortcutError(id: string, accel: string, shortcuts: Record<string, string>): string | null {
+  if (!accel) return null;
+  const parsed = parseAccel(accel);
+  const mods = requiredRawMods(parsed);
+  const matches = (other: string) => {
+    const candidate = parseAccel(other);
+    const required = requiredRawMods(candidate);
+    return parsed.key === candidate.key && mods.meta === required.meta && mods.ctrl === required.ctrl
+      && mods.alt === required.alt && mods.shift === required.shift;
+  };
+  const conflict = SHORTCUT_DEFS.find((d) => d.id !== id && matches(shortcuts[d.id] ?? d.defaultAccel));
+  if (conflict) return `与「${conflict.label}」冲突`;
+  if (shortcutDef(id)?.owner !== 'global') return null;
+
+  if (!mods.ctrl && !mods.alt && !(isMac && mods.meta)) {
+    return isMac ? '请同时按下 ⌘、⌥ 或 ⌃' : '请同时按下 Ctrl 或 Alt';
+  }
+  const builtin = EDITOR_BUILTIN_SHORTCUTS.find((d) => matches(d.accel));
+  if (builtin) return `与「${builtin.label}」冲突`;
+  const reserved = [
+    'CmdOrCtrl+A', 'CmdOrCtrl+C', 'CmdOrCtrl+V', 'CmdOrCtrl+X', 'CmdOrCtrl+Y', 'CmdOrCtrl+Z',
+    'CmdOrCtrl+Shift+Z', 'CmdOrCtrl+Shift+V', 'CmdOrCtrl+Q', 'CmdOrCtrl+,', 'Ctrl+C',
+    ...(isMac ? ['Cmd+Tab', 'Cmd+Space', 'Cmd+M'] : ['Alt+Tab', 'Alt+F4', 'Alt+Space']),
+  ];
+  if (reserved.some(matches)) return '请避开系统和编辑常用快捷键';
+  if (!/^([A-Z0-9]|F[1-9]|F1[0-9]|Space|Tab|Enter|Up|Down|Left|Right)$/.test(parsed.key)) {
+    return '请用字母、数字、功能键、空格、方向键、Tab 或回车';
+  }
+  return null;
+}
+
 /** 判断一次 keydown 事件是否匹配给定加速键。 */
 export function eventMatchesAccel(e: KeyboardEvent, accel: string): boolean {
   if (!accel) return false;
@@ -179,9 +212,11 @@ export function eventMatchesAccel(e: KeyboardEvent, accel: string): boolean {
  * 将一次 keydown 事件转换为规范化的加速键字符串。
  * 若只按下修饰键（无主键），返回 null 表示尚未构成完整快捷键。
  */
-export function eventToAccel(e: KeyboardEvent): string | null {
+export function eventToAccel(e: KeyboardEvent, global = false): string | null {
   if (MODIFIER_KEYS.has(e.key)) return null;
-  const key = normalizeKey(e.key);
+  // 全局注册使用物理键，避免把 ⌥+J 录成 ∆ 或 Shift+1 录成 !。
+  const physical = global && /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code);
+  const key = physical ? physical[1] ?? physical[2] : normalizeKey(e.key);
   if (!key) return null;
 
   const tokens: string[] = [];

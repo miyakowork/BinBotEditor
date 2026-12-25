@@ -24,12 +24,12 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.24.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.25.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.24.0/BinBotEditor-0.24.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.25.0/BinBotEditor-0.25.0-macOS-arm64.dmg',
 } as const
 
-export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.24.0'
+export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.25.0'
 
 export const navigationItems = [
   { label: '产品能力', href: '#capabilities' },
@@ -55,8 +55,8 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
   },
   {
     id: 'markdown', index: '02', eyebrow: 'Markdown 工作流',
-    title: '写作与预览，不必来回切换。',
-    description: '代码 / 预览两态切换、文档大纲、GFM 和代码块高亮，让技术文档与代码处于同一工作区。',
+    title: '写好 Markdown，随时预览。',
+    description: '在标签栏右侧切换自动换行和预览，用文档大纲定位章节。支持 GFM 和代码块高亮。',
     metric: 'MD',
   },
   {
@@ -69,9 +69,22 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.24.0',
+    version: 'v0.25.0',
     date: '2026-12-25',
     latest: true,
+    summary: '用全局快捷键呼出或隐藏编辑器，在标签栏右侧直接切换自动换行。',
+    highlights: [
+      '在「设置 → 快捷键 → 全局快捷键」中自定义组合键。默认未绑定，仅在应用运行时生效。新组合键有冲突时会保留原绑定。',
+      '编辑器在前台时，按下快捷键即可隐藏窗口。在后台时，按下同一组键即可呼出。终端里的命令会继续运行。',
+      '文本编辑区的「自动换行」开关与设置双向同步，只改变长行的显示方式，不会向文件写入换行符。',
+      'Markdown 源码模式下，「自动换行」和「预览」开关并排显示。进入预览后只保留「预览」开关。窗口较窄时，开关会自动调整布局。',
+      '版本升级至 0.25.0 · build 18。',
+    ],
+  },
+  {
+    version: 'v0.24.0',
+    date: '2026-12-25',
+    latest: false,
     summary: '缩进参考线会随光标高亮，让你一眼看清当前代码块从哪里开始、在哪里结束。',
     highlights: [
       '在多行 JSON 数组中，点击字段名或任一侧的方括号，就能看到连接首尾的绿色竖线。',
@@ -470,13 +483,13 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.24.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
+    answer: 'v0.25.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
     releaseUrl: windowsReleaseUrl,
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.24.0 已开放下载，无需登录 GitHub。',
+    answer: 'v0.25.0 已开放下载，无需登录 GitHub。',
     releaseUrl: windowsReleaseUrl,
   },
   {

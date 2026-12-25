@@ -10,6 +10,7 @@ import { setBootStatus } from './utils/boot';
 import BootScreen from './components/BootScreen';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { isMac, syncMenuShortcuts } from './utils/shortcuts';
+import { restoreWindowShortcut } from './utils/windowShortcut';
 import { detectLanguage } from './utils/languages';
 import { detectPastedFile, isEditablePasteTarget, pastedUntitledName } from './utils/pasteToFile';
 import { createUntitledName } from './utils/untitledName';
@@ -294,7 +295,7 @@ function App() {
   // 命令面板：⌘K / Ctrl+K 切换（捕获阶段，先于 CodeMirror 处理）。
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (busy()) return;
+      if (busy() || useSettingsStore.getState().isOpen) return;
       if (event.ctrlKey && event.target instanceof Element && event.target.closest('[data-terminal-pane]')) return;
       if (
         (event.metaKey || event.ctrlKey)
@@ -347,6 +348,7 @@ function App() {
     // Guard against React StrictMode double-invocation in dev.
     if (startupStarted) return;
     startupStarted = true;
+    void restoreWindowShortcut(useSettingsStore.getState().settings.shortcuts);
 
     startupReady.current = (async () => {
       setBootStatus('正在初始化应用…');

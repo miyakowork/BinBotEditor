@@ -2,6 +2,7 @@ mod commands;
 mod system_open;
 mod terminal;
 mod terminal_links;
+mod window_shortcut;
 #[cfg(target_os = "macos")]
 mod macos_exit;
 
@@ -38,6 +39,8 @@ fn exit_guard_armed(app: &tauri::AppHandle) -> bool {
 
 fn request_editor_exit(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        #[cfg(target_os = "macos")]
+        app.show().ok();
         window.unminimize().ok();
         window.show().ok();
         window.set_focus().ok();
@@ -84,6 +87,8 @@ pub fn run() {
         .manage(PendingOpenFiles::default())
         .manage(ExitGuard::default())
         .manage(terminal::TerminalState::default())
+        .manage(window_shortcut::WindowShortcut::default())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             // Restore only persistent application windows. Keep visibility under
@@ -156,6 +161,9 @@ pub fn run() {
             // Reveal the main window once its inline boot layer has painted.
             let win_boot = main_window.clone();
             app.listen_any("boot-painted", move |_| {
+                if window_shortcut::manually_hidden(&win_boot) {
+                    return;
+                }
                 win_boot.show().ok();
                 win_boot.set_focus().ok();
                 win_boot.emit("main-window-shown", ()).ok();
@@ -166,6 +174,9 @@ pub fn run() {
             // `listen_any` so the event is caught regardless of its target.
             let win_ready = main_window.clone();
             app.listen_any("app-ready", move |_| {
+                if window_shortcut::manually_hidden(&win_ready) {
+                    return;
+                }
                 win_ready.show().ok();
                 win_ready.set_focus().ok();
                 win_ready.emit("main-window-shown", ()).ok();
@@ -177,7 +188,9 @@ pub fn run() {
             let win_fallback = main_window.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(15000));
-                if !win_fallback.is_visible().unwrap_or(true) {
+                if !window_shortcut::manually_hidden(&win_fallback)
+                    && !win_fallback.is_visible().unwrap_or(true)
+                {
                     win_fallback.show().ok();
                     win_fallback.set_focus().ok();
                     win_fallback.emit("main-window-shown", ()).ok();
@@ -211,6 +224,8 @@ pub fn run() {
             terminal::terminal_resize,
             terminal::terminal_ack,
             terminal::terminal_close,
+            window_shortcut::set_window_shortcut,
+            window_shortcut::record_window_shortcut,
             apply_shortcuts,
         ])
         .build(tauri::generate_context!())
@@ -369,6 +384,7 @@ fn setup_menu(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // Handle menu events
     app.on_menu_event(move |app_handle, event| match event.id().as_ref() {
+        id if window_shortcut::capture_action(app_handle, id) => (),
         "quit-editor" => {
             if exit_guard_armed(app_handle) {
                 request_editor_exit(app_handle);

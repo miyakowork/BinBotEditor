@@ -1,7 +1,9 @@
 use std::collections::HashSet;
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter, Manager, State, Url};
+#[cfg(target_os = "macos")]
+use tauri::{AppHandle, Emitter, Manager, Url};
+use tauri::State;
 
 #[derive(Default)]
 pub(crate) struct PendingOpenFiles(Mutex<Vec<String>>);
@@ -60,6 +62,7 @@ pub(crate) fn handle_opened_urls(app_handle: &AppHandle, urls: Vec<Url>) {
     // The main window is shown immediately with its in-window boot screen;
     // restore a minimized or hidden main window for subsequent Finder opens.
     if let Some(window) = app_handle.get_webview_window("main") {
+        app_handle.show().ok();
         window.unminimize().ok();
         window.show().ok();
         window.set_focus().ok();

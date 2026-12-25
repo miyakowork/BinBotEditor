@@ -117,12 +117,20 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
   const layoutKeyRef = useRef('');
   const cancelDragRef = useRef<() => void>(() => undefined);
 
-  // A launcher can become a longer title without changing its id.
+  // The sidebar and view switches can shrink the strip without changing tabs.
   const activeName = tabs.find(tab => tab.id === activeTabId)?.name;
   useLayoutEffect(() => {
-    if (pointerDragRef.current?.dragging) return;
-    tabListRef.current?.querySelector('[role="tab"][aria-selected="true"]')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const list = tabListRef.current;
+    if (!list) return;
+    const revealActive = () => {
+      if (pointerDragRef.current?.dragging || list.scrollWidth <= list.clientWidth) return;
+      list.querySelector('[role="tab"][aria-selected="true"]')
+        ?.closest('[data-tab-id]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    revealActive();
+    const observer = new ResizeObserver(revealActive);
+    observer.observe(list);
+    return () => observer.disconnect();
   }, [activeTabId, activeName]);
 
   const activeLine = useSelectionLine(dragVisual ? null : activeTabId);
@@ -518,7 +526,7 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
-      className="flex items-end h-10 bg-card border-b border-border select-none px-2"
+      className="flex min-w-0 items-end h-10 bg-card border-b border-border select-none px-2 [container-type:inline-size]"
     >
       {/* 标签：直边；当前 = 与画布同底 + 顶部 2px 绿线 */}
       <div
@@ -633,6 +641,7 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
 
       {/* Remaining draggable area */}
       <div data-tauri-drag-region className="flex-1 min-w-[40px] h-full" />
+      <div id="editor-view-switches" className="flex h-full shrink-0 items-center gap-1.5" />
 
       {/* 拖动 ghost：跟随指针，松手 / 取消时 160ms 吸附回空隙或原位 */}
       {dragVisual && ghostTab && GhostIcon && (() => {

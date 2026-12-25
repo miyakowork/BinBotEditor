@@ -16,8 +16,8 @@ describe('Faq', () => {
     await user.click(question)
 
     expect(question).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText(/v0\.24\.0 支持 macOS（Apple Silicon）与 Windows x64/)).toBeVisible()
-    const releaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.24.0'
+    expect(screen.getByText(/v0\.25\.0 支持 macOS（Apple Silicon）与 Windows x64/)).toBeVisible()
+    const releaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.25.0'
     expect(screen.getByRole('link', { name: /Windows x64/ })).toHaveAttribute('href', releaseUrl)
     await user.click(screen.getByRole('button', { name: '什么时候可以下载？' }))
     expect(screen.getByText(/已开放下载，无需登录 GitHub/)).toBeVisible()

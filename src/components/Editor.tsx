@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   EditorView,
   ViewUpdate,
@@ -43,7 +44,7 @@ import ContextMenu, { type MenuItem } from './ContextMenu';
 import JsonToolbar, { type JsonToolStatus } from './JsonToolbar';
 import MarkdownToolbar from './MarkdownToolbar';
 import MarkdownPreview from './MarkdownPreview';
-import MarkdownViewSwitch from './MarkdownViewSwitch';
+import EditorViewSwitch from './EditorViewSwitch';
 import {
   cursorTargetForContextMenu,
   getContextMenuAvailability,
@@ -279,6 +280,7 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
   const fontFamily = useSettingsStore((s) => s.settings.fontFamily);
   const tabSize = useSettingsStore((s) => s.settings.tabSize);
   const wordWrap = useSettingsStore((s) => s.settings.wordWrap);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
   const showLineNumbers = useSettingsStore((s) => s.settings.lineNumbers);
   const bracketMatchingOn = useSettingsStore((s) => s.settings.bracketMatching);
   const editorLineHeight = useSettingsStore((s) => s.settings.editorLineHeight);
@@ -299,6 +301,11 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
   const mountedTabId = useRef<string | null>(null);
 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  // The first editor and its tab strip can mount in the same commit.
+  const [switchHost, setSwitchHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setSwitchHost(document.getElementById('editor-view-switches'));
+  }, []);
   const [markdownViewMode, setMarkdownViewMode] = useState<'code' | 'preview'>(() => (
     localStorage.getItem('markdownViewMode') === 'preview' ? 'preview' : 'code'
   ));
@@ -706,6 +713,23 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {switchHost && createPortal(<>
+        {!markdownPreviewMode && (
+          <EditorViewSwitch
+            label="自动换行"
+            checked={wordWrap}
+            onChange={(checked) => updateSetting('wordWrap', checked)}
+          />
+        )}
+        {showMarkdownToolbar && (
+          <EditorViewSwitch
+            label="预览"
+            ariaLabel="预览模式"
+            checked={markdownPreviewMode}
+            onChange={(preview) => handleMarkdownViewModeChange(preview ? 'preview' : 'code')}
+          />
+        )}
+      </>, switchHost)}
       {showJsonToolbar && (
         <JsonToolbar
           status={jsonToolStatus}
@@ -733,12 +757,6 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
           onContextMenu={handleContextMenu}
           className={markdownPreviewMode ? 'hidden' : 'flex-1 min-h-0 overflow-hidden bg-background'}
         />
-        {showMarkdownToolbar && (
-          <MarkdownViewSwitch
-            preview={markdownPreviewMode}
-            onChange={(preview) => handleMarkdownViewModeChange(preview ? 'preview' : 'code')}
-          />
-        )}
       </div>
       {contextMenu && (
         <ContextMenu

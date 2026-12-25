@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EditorState } from '@codemirror/state';
-import { foldEffect, unfoldEffect } from '@codemirror/language';
+import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { ensureSyntaxTree, foldEffect, unfoldEffect } from '@codemirror/language';
+import { EditorView } from '@codemirror/view';
 import { json } from '@codemirror/lang-json';
 import { javascript } from '@codemirror/lang-javascript';
 import { codeFoldTarget, editorFoldGutter } from '../src/editor/foldGutter.ts';
@@ -21,7 +22,12 @@ const data = `{
     "other": []
   }
 }`;
-const editor = (doc = data) => EditorState.create({ doc, extensions: [json(), editorFoldGutter()] });
+function editor(doc = data, extensions: Extension = [json(), editorFoldGutter()]) {
+  const state = EditorState.create({ doc, extensions });
+  // No EditorView is present to finish a time-sliced parse during headless tests.
+  assert.ok(ensureSyntaxTree(state, state.doc.length, 500));
+  return state.update({}).state;
+}
 
 function guides(state: EditorState, row: number, visible?: number[], offset = 0) {
   const anchor = state.doc.line(row).from + offset;
@@ -65,6 +71,20 @@ test('entering a nested value switches to its own scope and ignores bracket text
   assert.deepEqual(guides(state, 3, [6, 7, 8]), expected(4, 6, 7, 8));
 });
 
+test('toggling soft wrap preserves text, selection and the active guide', () => {
+  const wrap = new Compartment();
+  const state = editor(data, [json(), editorFoldGutter(), wrap.of([])]);
+  const field = state.doc.line(3);
+  const selected = state.update({ selection: { anchor: field.from + 5, head: field.to } }).state;
+  let current = selected;
+  for (const enabled of [true, false]) {
+    current = current.update({ effects: wrap.reconfigure(enabled ? [EditorView.lineWrapping] : []) }).state;
+    assert.equal(current.doc, selected.doc);
+    assert.ok(current.selection.eq(selected.selection));
+    assert.deepEqual(readGuides(current), expected(4, 4, 5, 6, 7, 8, 9, 10));
+  }
+});
+
 test('folding and reopening a field hides and restores its guide', () => {
   const state = editor();
   const target = codeFoldTarget(state, state.doc.line(3));
@@ -79,7 +99,7 @@ test('folding and reopening a field hides and restores its guide', () => {
 test('columns use actual indentation including mixed tabs and spaces, without drawing over text', () => {
   const doc = '{\n \t  "items": [\n\t\t\t1,\n2,\n\n\t\t\t3\n \t  ]\n}';
   for (const tabSize of [4, 8]) {
-    const state = EditorState.create({ doc, extensions: [json(), EditorState.tabSize.of(tabSize)] });
+    const state = editor(doc, [json(), EditorState.tabSize.of(tabSize)]);
     assert.deepEqual(guides(state, 2), expected(tabSize + 2, 3, 5, 6));
   }
 });
@@ -88,6 +108,6 @@ test('unpaired, single-line and adjacent brackets do not produce stray guides', 
   for (const doc of ['[\n  1,\n  2', '[1, 2]', '{\n}', '"[not a scope]"']) {
     assert.deepEqual(guides(editor(doc), 1), []);
   }
-  const state = EditorState.create({ doc: 'function run() {\n  return true\n}', extensions: [javascript()] });
+  const state = editor('function run() {\n  return true\n}', javascript());
   assert.deepEqual(guides(state, 1), expected(0, 2));
 });
