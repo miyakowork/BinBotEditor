@@ -24,12 +24,12 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.21.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.22.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.21.0/BinBotEditor-0.21.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.22.0/BinBotEditor-0.22.0-macOS-arm64.dmg',
 } as const
 
-export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.21.0'
+export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.22.0'
 
 export const navigationItems = [
   { label: '产品能力', href: '#capabilities' },
@@ -69,9 +69,22 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
+    version: 'v0.22.0',
+    date: '2026-12-25',
+    latest: true,
+    summary: '在新建标签选择页直接粘贴 JSON，编辑器会自动排版，方便从第一行开始阅读。',
+    highlights: [
+      '粘贴完整的 JSON 对象或数组时，编辑器会按你的缩进设置排版，并将光标和视图移回左上角。',
+      '排版时保留大整数、重复键和原有转义写法。粘贴 JSONC 时保留原文。',
+      '打开右键菜单时，侧边栏不再短暂消失。打开终端时，侧边栏仍会自动收起。',
+      '折叠箭头移到行号右侧，标记空格的圆点颜色更淡。',
+      '版本升级至 0.22.0 · build 15。',
+    ],
+  },
+  {
     version: 'v0.21.0',
     date: '2026-12-24',
-    latest: true,
+    latest: false,
     summary: '内置终端默认加载你的 Shell 配置，修复了部分命令在系统终端可用、在编辑器里却找不到的问题。',
     highlights: [
       'macOS 支持 zsh、Bash 和 fish，启动时读取登录配置，让自定义路径、别名和函数生效。',
@@ -432,13 +445,13 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.21.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
+    answer: 'v0.22.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
     releaseUrl: windowsReleaseUrl,
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.21.0 已开放下载，无需登录 GitHub。',
+    answer: 'v0.22.0 已开放下载，无需登录 GitHub。',
     releaseUrl: windowsReleaseUrl,
   },
   {

@@ -35,6 +35,7 @@ export default function Reveal({ open, children, keepMounted, sidebar }: RevealP
   return (
     <div
       ref={region}
+      data-state={open ? 'open' : 'closed'}
       aria-hidden={!open}
       className={`reveal ${sidebar ? 'reveal-sidebar' : 'reveal-row'} ${!open && !present ? 'hidden' : ''}`}
     >

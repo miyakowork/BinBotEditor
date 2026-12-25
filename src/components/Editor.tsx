@@ -119,11 +119,10 @@ const brandHighlightStyle = HighlightStyle.define([
   { tag: [tags.invalid], color: 'rgb(var(--destructive))', textDecoration: 'underline wavy' },
 ]);
 
-// 始终启用的基础扩展（等价于 basicSetup，但剔除可切换的 lineNumbers / bracketMatching）。
+// 通用基础扩展。行号和折叠栏按显示顺序单独注册。
 const baseExtensions = [
   highlightSpecialChars(),
   history(),
-  foldGutter(),
   search({
     top: true,
     createPanel: createBinBotSearchPanel,
@@ -162,7 +161,7 @@ function buildSettingsTheme(fontSize: number, fontFamily: string, lineHeight: nu
       lineHeight: String(lineHeight),
     },
     '.cm-content': { paddingLeft: '4px' },
-    '.cm-lineNumbers .cm-gutterElement': { paddingRight: '12px' },
+    '.cm-lineNumbers .cm-gutterElement': { paddingLeft: '10px', paddingRight: '7px' },
   });
 }
 
@@ -417,6 +416,7 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
       extensions: [
         baseExtensions,
         lineNumbersComp.current.of(s.lineNumbers ? [lineNumbers()] : []),
+        foldGutter(),
         bracketMatchingComp.current.of(s.bracketMatching ? [bracketMatching()] : []),
         tabSizeComp.current.of(EditorState.tabSize.of(s.tabSize)),
         wordWrapComp.current.of(s.wordWrap ? [EditorView.lineWrapping] : []),

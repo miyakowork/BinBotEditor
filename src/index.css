@@ -158,7 +158,9 @@ svg.lucide {
   z-index: 10;
   --offset: translateX(-8px);
 }
-.reveal-sidebar[aria-hidden="true"] {
+/* Menus temporarily set aria-hidden on the background. Only Reveal's
+   own state should move or fade a panel. */
+.reveal-sidebar[data-state="closed"] {
   position: absolute;
   inset: 0 auto 0 0;
 }
@@ -171,7 +173,7 @@ svg.lucide {
 .reveal {
   animation: reveal-panel var(--motion-panel) var(--ease-out);
 }
-.reveal[aria-hidden="true"] {
+.reveal[data-state="closed"] {
   pointer-events: none;
   opacity: 0;
   animation: conceal-panel var(--motion-base) var(--ease-in);
@@ -403,7 +405,7 @@ aside.sidebar-content {
    CodeMirror 空白点与缩进参考线（仿 IntelliJ Show Whitespaces）
    ============================================================ */
 .cm-ws-space {
-  background-image: radial-gradient(circle, rgb(var(--dim) / 0.6) 0.9px, transparent 1.2px);
+  background-image: radial-gradient(circle, rgb(var(--dim) / 0.28) 0.9px, transparent 1.2px);
   background-position: 50% 68%;
   background-repeat: no-repeat;
   background-size: 100% 100%;

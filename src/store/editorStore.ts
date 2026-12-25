@@ -1,6 +1,8 @@
 import { isFileTab, toolNames, type TerminalStatus, type WorkspaceTab, type WorkspaceTarget } from '../utils/workspaceTabs.ts';
 import { createUntitledName } from '../utils/untitledName.ts';
-import { detectPastedFile, pastedUntitledName } from '../utils/pasteToFile.ts';
+import { inspectPastedText, pastedUntitledName } from '../utils/pasteToFile.ts';
+import { formatJson } from '../editor/jsonTools.ts';
+import { useSettingsStore } from './settingsStore.ts';
 import { create } from 'zustand';
 import type { DirEntry, FileTab } from '../types.ts';
 import { detectLanguage } from '../utils/languages.ts';
@@ -158,14 +160,29 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   startTextTab: (id, content = '', paste = false) => {
     const { tabs, activeTabId } = get();
     if (activeTabId !== id || !tabs.some(t => t.id === id && t.kind === 'launcher')) return;
-    const detected = paste ? detectPastedFile(content) : null;
+    const pasted = paste ? inspectPastedText(content) : null;
+    const detected = pasted?.fileType;
     const baseName = createUntitledName();
-    const lines = content.split(/\r\n?|\n/);
+    let cursorLine = 1;
+    let cursorCol = 1;
+    if (pasted?.jsonSource) {
+      // 在创建视图前完成排版，避免先滚到长行末尾再跳回文首。
+      try {
+        const formatted = formatJson(pasted.jsonSource, useSettingsStore.getState().settings.tabSize);
+        if (!formatted.issues.length) content = formatted.text;
+      } catch {
+        // 深层嵌套等情况可能超出解析器的限制，仍保留完整粘贴原文。
+      }
+    } else {
+      const lines = content.split(/\r\n?|\n/);
+      cursorLine = lines.length;
+      cursorCol = lines[lines.length - 1].length + 1;
+    }
     const file: FileTab = {
       id, path: null, content, isDirty: content.length > 0, isMissing: false,
       name: detected ? pastedUntitledName(baseName, detected.language) : baseName,
       language: detected?.language ?? 'plaintext',
-      cursorLine: lines.length, cursorCol: lines[lines.length - 1].length + 1,
+      cursorLine, cursorCol,
     };
     set({ tabs: tabs.map(t => t.id === id ? file : t) });
     saveSession(get());

@@ -85,17 +85,23 @@ function isCurlCommand(text: string): boolean {
   return /(?:https?:\/\/[^\s'"\\]+|localhost(?::\d+)?(?:\/[^\s'"\\]*)?)/i.test(command);
 }
 
-function isJsonDocument(text: string): boolean {
+// JSON 和 JSONC 共用语言模式，但只有严格 JSON 在新建页粘贴时自动排版。
+export function inspectPastedText(rawText: string) {
+  const text = rawText.trim();
   if (text.startsWith('{') || text.startsWith('[')) {
     try {
       JSON.parse(text);
-      return true;
+      return { fileType: PASTED_FILE_TYPES.json, jsonSource: text };
     } catch {
       // Comments and trailing commas require the JSONC parser.
     }
-  } else if (!text.startsWith('//') && !text.startsWith('/*')) {
-    return false;
   }
+  return { fileType: detectOtherFileType(text), jsonSource: null };
+}
+
+function isJsoncDocument(text: string): boolean {
+  if (!text.startsWith('{') && !text.startsWith('[')
+    && !text.startsWith('//') && !text.startsWith('/*')) return false;
 
   // A leading comment is common to many languages. Stop at the first syntax
   // error and require a complete JSONC object or array, never just a scalar.
@@ -527,13 +533,16 @@ function markdownScore(text: string): number {
 }
 
 export function detectPastedFile(rawText: string): PastedFileType | null {
-  const text = rawText.replace(/^\uFEFF/, '').trim();
+  return inspectPastedText(rawText).fileType;
+}
+
+function detectOtherFileType(text: string): PastedFileType | null {
   if (!text) return null;
 
   const shebang = shebangLanguage(text);
   if (shebang) return PASTED_FILE_TYPES[shebang];
 
-  if (isJsonDocument(text)) return PASTED_FILE_TYPES.json;
+  if (isJsoncDocument(text)) return PASTED_FILE_TYPES.json;
   if (isCurlCommand(text)) return PASTED_FILE_TYPES.shell;
   if (/^<\?php\b/i.test(text) || /^<\?=/.test(text)) return PASTED_FILE_TYPES.php;
   if (/^<!doctype\s+html\b/i.test(text) || /^<html[\s>]/i.test(text)) return PASTED_FILE_TYPES.html;

@@ -24,6 +24,13 @@ test('CodeMirror inherits one set of geometry metrics from its scroller', () => 
   assert.doesNotMatch(editorSource, /const fontRendering = \{/);
 });
 
+test('the fold gutter follows line numbers and remains available when numbers are disabled', () => {
+  assert.match(
+    editorSource,
+    /lineNumbersComp\.current\.of\(s\.lineNumbers \? \[lineNumbers\(\)\] : \[\]\),\s*foldGutter\(\),/,
+  );
+});
+
 test('the editor is constructed only after the native main window becomes visible', () => {
   assert.match(editorSource, /const \[mainWindowShown, setMainWindowShown\] = useState\(false\)/);
   assert.match(editorSource, /listen\('main-window-shown', markMainWindowShown\)/);

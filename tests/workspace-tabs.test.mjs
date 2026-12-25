@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saveSession, useEditorStore } from '../src/store/editorStore.ts';
+import { useSettingsStore } from '../src/store/settingsStore.ts';
 import { searchOpenTabs } from '../src/utils/globalSearch.ts';
 import { hasLiveShell, hasUnreviewedShell, isFileTab, toolNames } from '../src/utils/workspaceTabs.ts';
 import { createDocumentSaver } from '../src/utils/documentSave.ts';
@@ -57,6 +58,58 @@ test('直接输入与纯文本粘贴保留中文、表情、换行和光标，�
     assert.equal(file.cursorLine, 3);
     assert.equal(file.cursorCol, 3);
     assert.equal(session.tabs.at(-1).content, text);
+  }
+});
+
+test('新建页粘贴 JSON 按当前缩进格式化，光标和草稿从左上角开始，首次保存不丢数字精度或重复键', async () => {
+  const id = open();
+  const raw = '{"id":9007199254740993,"id":1.2300e+03,"nested":"{\\"ok\\":true}","items":[1,2]}';
+  const expected = [
+    '{', '    "id": 9007199254740993,', '    "id": 1.2300e+03,',
+    '    "nested": "{\\"ok\\":true}",', '    "items": [', '        1,', '        2', '    ]', '}', '',
+  ].join('\n');
+  state().startTextTab(id, raw, true);
+  const file = active();
+  assert.equal(file.id, id);
+  assert.equal(file.language, 'json');
+  assert.match(file.name, /\.json$/);
+  assert.equal(file.isDirty, true);
+  assert.equal(file.path, null);
+  for (const tab of [file, session.tabs[0]]) {
+    assert.equal(tab.content, expected);
+    assert.deepEqual([tab.cursorLine, tab.cursorCol], [1, 1]);
+  }
+  const writes = [];
+  const docs = createDocumentSaver({ createFile: async (...args) => writes.push(args) });
+  await docs.save(file, { kind: 'create', path: '/qa/formatted.json' });
+  assert.deepEqual(writes, [['/qa/formatted.json', expected]]);
+  assert.equal(active().isDirty, false);
+});
+
+test('带 BOM 的长 JSON 数组使用修改后的缩进，重新激活时保留用户后续移动的光标', () => {
+  const previous = useSettingsStore.getState().settings;
+  try {
+    useSettingsStore.setState({ settings: { ...previous, tabSize: 2 } });
+    const id = open();
+    const long = 'x'.repeat(4096);
+    state().startTextTab(id, '\uFEFF  ["' + long + '",false]\r\n', true);
+    assert.deepEqual([active().cursorLine, active().cursorCol], [1, 1]);
+    assert.equal(active().content, '[\n  "' + long + '",\n  false\n]\n');
+    state().updateCursor(id, 2, 8);
+    open('terminal');
+    state().setActiveTab(id);
+    assert.deepEqual([active().cursorLine, active().cursorCol], [2, 8]);
+  } finally {
+    useSettingsStore.setState({ settings: previous });
+  }
+});
+
+test('直接输入、残缺 JSON 和 JSON 标量保持原文与原有光标行为', () => {
+  for (const [text, paste] of [['{"a":1}', false], ['{"a":', true], ['[1,,2]', true], ['123', true]]) {
+    state().startTextTab(open(), text, paste);
+    assert.notEqual(active().language, 'json');
+    assert.equal(active().content, text);
+    assert.deepEqual([active().cursorLine, active().cursorCol], [1, text.length + 1]);
   }
 });
 

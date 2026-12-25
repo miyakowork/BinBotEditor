@@ -13,7 +13,7 @@ test('editor renders whitespace dots and indent guides through a CodeMirror plug
   assert.match(pluginSource, /'data-indent-guides': ''/);
   assert.match(pluginSource, /--cm-guide-width:\$\{units \* tabSize\};--cm-guide-unit:\$\{tabSize\}/);
   assert.match(pluginSource, /update\.docChanged[\s\S]*?update\.viewportChanged[\s\S]*?update\.geometryChanged/);
-  assert.match(css, /\.cm-ws-space \{[\s\S]*?radial-gradient\(circle, rgb\(var\(--dim\) \/ 0\.6\)/);
+  assert.match(css, /\.cm-ws-space \{[^}]*radial-gradient\(circle, rgb\(var\(--dim\) \/ 0\.28\)/);
   assert.match(css, /\.cm-editor \.cm-line\[data-indent-guides\] \{[\s\S]*?repeating-linear-gradient\([\s\S]*?rgb\(var\(--dim\) \/ 0\.3\)[\s\S]*?background-size: calc\(var\(--cm-guide-width\) \* 1ch\) 100%;/);
   assert.doesNotMatch(css, /\.cm-editor \.cm-gutters \{[^}]*opacity: 0/);
   assert.match(css, /\.cm-editor \.cm-foldGutter \{[^}]*opacity: 0;[^}]*transition: opacity var\(--motion-base\)/);

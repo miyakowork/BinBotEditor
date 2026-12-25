@@ -54,7 +54,7 @@
   animation: terminal-unfold var(--motion-panel) var(--ease-out);
 }
 .terminal-surface > .reveal-row { display: contents; }
-.terminal-surface > .reveal-row[aria-hidden="true"] .terminal-find {
+.terminal-surface > .reveal-row[data-state="closed"] .terminal-find {
   animation: terminal-unfold var(--motion-base) var(--ease-out) reverse both;
   pointer-events: none;
 }
