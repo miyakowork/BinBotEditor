@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saveSession, useEditorStore } from '../src/store/editorStore.ts';
 import { createAutoSaveScheduler, createDocumentSaver, nextExitTab } from '../src/utils/documentSave.ts';
-import { pathMutationCoordinator } from '../src/ai/pathMutationCoordinator.ts';
+import { pathMutationCoordinator } from '../src/utils/pathMutationCoordinator.ts';
 
 const state = useEditorStore.getState;
 const active = () => state().getActiveTab();
@@ -40,8 +40,27 @@ function gate() {
   return { wait, release };
 }
 
+test('a scratch name persists and saving keeps the chosen filename on both platforms', async () => {
+  const id = open(null, 'draft');
+  state().renameUnsavedTab(id, '未命名.md');
+  assert.equal(session.tabs[0].name, '未命名.md');
+  const docs = createDocumentSaver(io);
+  await docs.save(active(), { kind: 'create', path: '/work/未命名.md' });
+  state().renameUnsavedTab(id, 'other.md');
+  state().updateContent(id, '# Heading');
+  await docs.save(active());
+  assert.equal(active().name, '未命名.md');
+  assert.equal(disk.get('/work/未命名.md'), '# Heading');
+
+  const copy = 'C:\\work\\untitled.md';
+  await docs.save(active(), { kind: 'saveAs', path: copy });
+  assert.equal(active().name, 'untitled.md');
+  assert.equal(session.tabs[0].path, copy);
+  assert.deepEqual([...disk.keys()], ['/work/未命名.md', copy]);
+});
+
 for (const kind of ['manual', 'create', 'saveAs']) {
-  test(kind + ' preserves later input, updates the disk baseline and withholds close and rename', async () => {
+  test(kind + ' preserves later input, updates the disk baseline and keeps the tab open', async () => {
     const entered = gate();
     const unblock = gate();
     const id = open(kind === 'create' ? null : '/a');

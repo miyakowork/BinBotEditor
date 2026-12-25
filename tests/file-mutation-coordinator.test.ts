@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPathMutationCoordinator } from '../../src/ai/pathMutationCoordinator.ts';
+import { createPathMutationCoordinator } from '../src/utils/pathMutationCoordinator.ts';
 
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { promise, resolve }; }
 
@@ -138,7 +138,7 @@ test('serializes a directory rename with a descendant write', async () => {
 });
 
 test('computes rename destinations for slash and backslash paths', async () => {
-  const { renameDestinationPath } = await import('../../src/ai/pathMutationCoordinator.ts');
+  const { renameDestinationPath } = await import('../src/utils/pathMutationCoordinator.ts');
   assert.equal(renameDestinationPath('/work/a.ts', 'b.ts'), '/work/b.ts');
   assert.equal(renameDestinationPath('C:\\work\\a.ts', 'b.ts'), 'C:\\work\\b.ts');
 });

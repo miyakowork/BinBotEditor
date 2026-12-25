@@ -258,12 +258,55 @@ aside.sidebar-content {
 
 /* 行号常驻；仅折叠箭头所在的 fold gutter 默认隐藏（保留列宽占位），鼠标悬停行号栏时淡入。 */
 .cm-editor .cm-foldGutter {
+  position: relative;
+  width: max(16px, 1em);
   opacity: 0;
   transition: opacity var(--motion-base) var(--ease-out);
 }
 
 .cm-editor .cm-gutters:hover .cm-foldGutter {
   opacity: 1;
+}
+
+/* Paint a single band across the gaps between markers. Leave hits on the gutter. */
+.cm-editor .cm-foldGutter[data-fold-hover] {
+  cursor: pointer;
+}
+.cm-editor .cm-foldGutter[data-fold-hover]::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: var(--fold-top);
+  height: var(--fold-height);
+  border-radius: var(--radius);
+  background: rgb(var(--foreground) / 0.1);
+  pointer-events: none;
+}
+.cm-editor .cm-foldGutter span {
+  position: relative;
+  display: block;
+  height: 100%;
+  max-height: 1lh;
+}
+.cm-editor .cm-foldGutter span::before,
+.cm-editor .cm-foldGutter[data-fold-hover="range"]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.44em;
+  height: 0.44em;
+  border: solid rgb(var(--muted-foreground));
+  border-width: 0 1.5px 1.5px 0;
+  transform: translate(-50%, -70%) rotate(45deg);
+  pointer-events: none;
+}
+.cm-editor .cm-foldGutter .cm-foldClosed::before {
+  transform: translate(-70%, -50%) rotate(-45deg);
+}
+.cm-editor .cm-foldGutter[data-fold-hover="range"]::after {
+  top: calc(var(--fold-top) + var(--fold-height) - 0.5lh);
+  transform: translate(-50%, -30%) rotate(-135deg);
 }
 
 .cm-editor .cm-activeLineGutter {
@@ -292,10 +335,6 @@ aside.sidebar-content {
   border-left-width: 2px;
   box-shadow: var(--glow);
   animation-duration: 1s;
-}
-
-.cm-editor .cm-foldGutter span {
-  color: rgb(var(--dim));
 }
 
 .cm-editor .cm-selectionMatch {

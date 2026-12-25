@@ -1,4 +1,3 @@
-mod ai;
 mod commands;
 mod system_open;
 mod terminal;
@@ -81,7 +80,6 @@ pub fn setup_macos_dock_icon() {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let ai_service = ai::build_ai_service().expect("failed to initialize AI providers");
     tauri::Builder::default()
         .manage(PendingOpenFiles::default())
         .manage(ExitGuard::default())
@@ -95,10 +93,7 @@ pub fn run() {
                 .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
                 .build(),
         )
-        .setup(move |app| {
-            let vault_path = app.path().app_data_dir()?.join("ai-secrets.v1.json");
-            app.manage(ai::AiState::vault(ai_service, vault_path));
-
+        .setup(|app| {
             // Set macOS Dock icon as early as possible to avoid terminal icon flash
             #[cfg(target_os = "macos")]
             setup_macos_dock_icon();
@@ -208,19 +203,6 @@ pub fn run() {
             commands::ensure_default_folder,
             commands::list_system_fonts,
             commands::search_files,
-            ai::secrets::ai_secret_set,
-            ai::secrets::ai_secret_validate_and_set,
-            ai::secrets::ai_secret_delete,
-            ai::secrets::ai_secret_is_configured,
-            ai::secrets::ai_vault_status,
-            ai::secrets::ai_vault_initialize,
-            ai::secrets::ai_vault_unlock,
-            ai::secrets::ai_vault_lock,
-            ai::secrets::ai_vault_change_password,
-            ai::secrets::ai_vault_reset,
-            ai::secrets::ai_provider_catalog,
-            ai::secrets::ai_provider_validate,
-            ai::secrets::ai_complete,
             system_open::take_pending_open_files,
             terminal_links::terminal_open_url,
             terminal_links::terminal_file_path,

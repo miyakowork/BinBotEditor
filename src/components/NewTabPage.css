@@ -1,31 +1,168 @@
 .new-tab-page {
-  container-type: inline-size;
-  padding: 12px 0;
+  container-type: size;
+  padding-block: 12px;
 }
 
 .new-tab-content {
-  width: min(620px, 90%);
-  /* Keep the buttons stationary as the list opens, including in a split workspace. */
-  top: max(0px, calc(50% - 157px));
-  padding-bottom: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(684px, 92%);
+  /* Reserve the space below the choices without moving them when tools open. */
+  top: max(0px, min(50% - 148px, 100% - 408px));
+  padding-bottom: 16px;
 }
 
-.new-tab-choice > svg {
+.new-tab-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.new-tab-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0 22px;
+  border-radius: var(--radius);
+}
+
+.new-tab-choice + .new-tab-choice::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 24px;
+  bottom: 32px;
+  width: 1px;
+  background: rgb(var(--border));
+}
+
+.new-tab-art {
+  width: min(72%, 132px);
+  color: rgb(var(--dim));
   transition: color var(--motion-base) var(--ease-out);
 }
+.new-tab-art .art-back {
+  fill: rgb(var(--muted));
+  stroke: rgb(var(--input));
+}
+.new-tab-art .art-paper { fill: rgb(var(--card)); }
+.new-tab-art .art-rule {
+  stroke: rgb(var(--dim));
+  stroke-width: 2.5;
+}
+.new-tab-art .art-ink { stroke: rgb(var(--muted-foreground)); }
+.new-tab-art .art-front,
+.new-tab-art .art-ink {
+  transition: transform var(--motion-panel) var(--ease-out), stroke var(--motion-base) var(--ease-out);
+}
+
+.new-tab-title {
+  position: relative;
+  margin-top: 12px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.new-tab-title > svg {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: calc(50% - 7.5px);
+  color: rgb(var(--muted-foreground));
+  transition: transform var(--motion-panel) var(--ease-out);
+}
+.new-tab-choice[aria-expanded="true"] .new-tab-title > svg {
+  transform: rotate(180deg);
+}
+
+.new-tab-caption {
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 20px;
+  color: rgb(var(--muted-foreground));
+}
+
+.new-tab-choice .selection-line {
+  bottom: 0;
+  width: 34px;
+  margin-inline: auto;
+  border-radius: 1px;
+}
+
+.new-tab-choice[aria-pressed="true"] {
+  color: rgb(var(--primary));
+}
+.new-tab-choice[aria-pressed="true"] .new-tab-art,
+.new-tab-choice[aria-pressed="true"] .new-tab-title > svg {
+  color: inherit;
+}
+.new-tab-choice[aria-pressed="true"] .art-ink { stroke: currentColor; }
+.new-tab-choice:hover .new-tab-art { color: inherit; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .new-tab-choice:hover .art-front { transform: translateY(-3px); }
+}
+
+.new-tab-hints,
+.new-tab-content > .reveal-row {
+  grid-area: 2 / 1;
+  align-self: start;
+}
+
+.new-tab-hints {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin-top: 36px;
+  font-size: 12px;
+  color: rgb(var(--muted-foreground));
+}
+/* Wait for the closing tool rows to leave the shared grid cell. */
+.new-tab-hints:has(+ .reveal-row) { visibility: hidden; }
+.new-tab-hints span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.new-tab-hints kbd {
+  border: 1px solid rgb(var(--input));
+  border-radius: var(--radius);
+  width: 23px;
+  text-align: center;
+  font: 15px/20px var(--code-font-family);
+}
+.new-tab-hints kbd:last-child { margin-right: 4px; }
 
 .new-tab-tools {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+  margin: 20px 12px 0;
 }
-
+.new-tab-tools > button { min-height: 44px; }
 .new-tab-tools > button:nth-child(n+3) {
   border-top: 1px solid rgb(var(--border));
 }
 
 @container (max-width: 560px) {
-  .new-tab-caption { display: none; }
-  .new-tab-choice > svg { width: 30px; height: 30px; }
-  .new-tab-choice > span { font-size: 14px; }
-  .new-tab-tools { grid-template-columns: 1fr; }
+  .new-tab-content { top: max(0px, min(50% - 142px, 100% - 522px)); }
+  .new-tab-art { width: min(86%, 106px); }
+  .new-tab-title { font-size: 15px; margin-top: 6px; }
+  .new-tab-caption { font-size: 12px; }
+  .new-tab-tools { grid-template-columns: 1fr; margin-top: 14px; }
+  .new-tab-tools > button { min-height: 40px; }
   .new-tab-tools > button:nth-child(2) { border-top: 1px solid rgb(var(--border)); }
+}
+
+@container (max-width: 560px) and (max-height: 520px) {
+  .new-tab-content { top: max(0px, 50% - 214px); padding-bottom: 8px; }
+  .new-tab-choice { padding: 6px 0 12px; }
+  .new-tab-art { width: min(86%, 80px); }
+  .new-tab-title { margin-top: 4px; line-height: 22px; }
+  .new-tab-caption { margin-top: 2px; }
+  .new-tab-tools > button { min-height: 36px; }
+}
+
+@container (max-width: 460px) {
+  .new-tab-caption { display: none; }
+  .new-tab-choice { padding-bottom: 14px; }
+  .new-tab-hints { margin-top: 24px; }
 }

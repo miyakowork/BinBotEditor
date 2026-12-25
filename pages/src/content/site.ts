@@ -24,12 +24,12 @@ export interface WorkflowItem {
 
 export const releaseStatus = {
   label: '下载 macOS 正式版',
-  notice: 'v0.22.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
+  notice: 'v0.23.0 适用于 Apple Silicon，当前版本未经 Apple 公证。首次启动时可能需要在“隐私与安全性”中确认打开。',
   available: true,
-  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.22.0/BinBotEditor-0.22.0-macOS-arm64.dmg',
+  downloadUrl: 'https://github.com/miyakowork/BinBotEditor/releases/download/v0.23.0/BinBotEditor-0.23.0-macOS-arm64.dmg',
 } as const
 
-export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.22.0'
+export const windowsReleaseUrl = 'https://github.com/miyakowork/BinBotEditor/releases/tag/v0.23.0'
 
 export const navigationItems = [
   { label: '产品能力', href: '#capabilities' },
@@ -69,9 +69,22 @@ export const capabilityChapters: readonly CapabilityChapter[] = [
 
 export const releaseHistory: readonly ReleaseEntry[] = [
   {
-    version: 'v0.22.0',
+    version: 'v0.23.0',
     date: '2026-12-25',
     latest: true,
+    summary: '新建标签页换了新布局。折叠代码时，点击行号右侧的高亮区域就能收起整个代码块。',
+    highlights: [
+      '文本编辑器、终端和工具各有独立图标。可以用方向键选择、回车打开，也可以直接输入或粘贴文本。',
+      '将鼠标移到行号右侧，查看代码块的起止位置。点击高亮区域的任意位置即可折叠，点击折叠行的同一区域即可展开。',
+      '嵌套时优先折叠鼠标所在的内层代码块。重新展开外层后，内层原有的折叠状态仍会保留。',
+      '移除 AI 文件命名、模型设置和密钥管理。手动保存和自动保存都保留原文件名。旧版的本地加密凭据文件会保留，本版不再读取。',
+      '版本升级至 0.23.0 · build 16。',
+    ],
+  },
+  {
+    version: 'v0.22.0',
+    date: '2026-12-25',
+    latest: false,
     summary: '在新建标签选择页直接粘贴 JSON，编辑器会自动排版，方便从第一行开始阅读。',
     highlights: [
       '粘贴完整的 JSON 对象或数组时，编辑器会按你的缩进设置排版，并将光标和视图移回左上角。',
@@ -445,13 +458,13 @@ export const faqItems = [
   {
     id: 'platforms',
     question: 'BinBotEditor 支持哪些平台？',
-    answer: 'v0.22.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
+    answer: 'v0.23.0 支持 macOS（Apple Silicon）与 Windows x64。官网的下载按钮提供 macOS 安装包。',
     releaseUrl: windowsReleaseUrl,
   },
   {
     id: 'release-date',
     question: '什么时候可以下载？',
-    answer: 'v0.22.0 已开放下载，无需登录 GitHub。',
+    answer: 'v0.23.0 已开放下载，无需登录 GitHub。',
     releaseUrl: windowsReleaseUrl,
   },
   {
@@ -462,6 +475,6 @@ export const faqItems = [
   {
     id: 'local-files',
     question: '代码会上传到云端吗？',
-    answer: '文件编辑与搜索都在本机完成。使用 AI 命名时，应用会将文件开头的内容发送给你选择的服务商，默认最多 1,024 个字符。自动命名默认关闭。开启后，手动保存或自动保存“未命名”文件都可能触发 AI 命名。',
+    answer: '文件编辑和搜索都在本机完成。文件保存在你选择的目录中。如果该目录启用了云同步，文件会按同步服务的设置上传。',
   },
 ] as const

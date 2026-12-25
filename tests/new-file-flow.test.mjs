@@ -42,6 +42,17 @@ test('first save of an untitled tab opens the app NewFileDialog instead of the s
   );
 });
 
+test('first save only needs file metadata and submits once via the form', () => {
+  const firstSaveDialog = appSource.match(/<NewFileDialog[\s\S]*?\/>/)?.[0] ?? '';
+  assert.match(firstSaveDialog, /initialBaseName=\{pendingNewFileSaveTab\.name/);
+  assert.match(firstSaveDialog, /initialLanguage=\{pendingNewFileSaveTab\.language\}/);
+  assert.doesNotMatch(firstSaveDialog, /pendingNewFileSaveTab\.content/);
+  assert.match(dialogSource, /<form\s+onSubmit=[\s\S]*?event\.preventDefault\(\);\s*void handleSubmit\(\);/);
+  assert.match(dialogSource, /if \(submitting\) return;/);
+  assert.match(dialogSource, /disabled=\{submitting\}\s+type="submit"/);
+  assert.doesNotMatch(dialogSource, /onKeyDown=|onClick=\{[^}]*handleSubmit/);
+});
+
 test('duplicate create failures stay visible in the new-file dialog for retry', () => {
   assert.match(
     appSource,
@@ -55,8 +66,6 @@ test('duplicate create failures stay visible in the new-file dialog for retry', 
     /const handleSubmit = async \(\) => \{[\s\S]*?await onConfirm\(name, selectedLang, targetDir\)[\s\S]*?catch \(error\)[\s\S]*?setSubmitError/,
   );
   assert.match(dialogSource, /<p[\s\S]*?role="alert"[\s\S]*?>\s*\{submitError\}\s*<\/p>/);
-  assert.match(
-    dialogSource,
-    /submitting \? '正在创建…' : isGenerating \? '等待 AI 命名…' : '创建'/,
-  );
+  assert.match(dialogSource, /submitting \? '正在创建…' : '创建'/);
+  assert.match(dialogSource, /aria-describedby=\{submitError \? 'new-file-submit-error' : undefined\}/);
 });

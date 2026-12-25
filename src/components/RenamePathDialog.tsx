@@ -1,23 +1,11 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
-import { generateFilenameSuggestion } from '../ai/generateFilename';
-import { useAiCatalogStore } from '../ai/catalogStore';
-import { ensureAiVaultUnlocked } from '../ai/vaultStore';
-import { useSettingsStore } from '../store/settingsStore';
-import { aiFilenameErrorMessage } from '../editor/contextMenuActions';
+import { FormEvent, useRef, useState } from 'react';
 import { validatePathName } from '../utils/pathRename';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import FocusSafeButton from './ui/FocusSafeButton';
 
-export interface RenamePathAiSource {
-  load: () => Promise<{ content: string; language: string }>;
-}
-
 interface RenamePathDialogProps {
   currentName: string;
-  suggestion?: string;
-  aiSource?: RenamePathAiSource;
   parentPath: string;
   renaming: boolean;
   error: string | null;
@@ -27,83 +15,22 @@ interface RenamePathDialogProps {
 
 function RenamePathDialog({
   currentName,
-  suggestion,
-  aiSource,
   parentPath,
   renaming,
   error,
   onConfirm,
   onCancel,
 }: RenamePathDialogProps) {
-  const [name, setName] = useState(suggestion ?? currentName);
+  const [name, setName] = useState(currentName);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
-  const [aiMessage, setAiMessage] = useState<{
-    tone: 'status' | 'success' | 'error';
-    text: string;
-    configure?: boolean;
-  } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const selectOnFirstFocus = useRef(true);
-  const aiRequestId = useRef(0);
-  const catalogStatus = useAiCatalogStore((state) => state.status);
-  const openSettings = useSettingsStore((state) => state.openSettings);
-
-  useEffect(() => () => {
-    aiRequestId.current += 1;
-  }, []);
-
-  const busy = renaming || isGeneratingAi;
 
   const submit = () => {
-    if (busy) return;
+    if (renaming) return;
     const problem = validatePathName(name);
     setValidationError(problem);
     if (!problem) onConfirm(name);
-  };
-
-  const handleGenerateAiTitle = async () => {
-    if (!aiSource || catalogStatus !== 'ready' || isGeneratingAi) return;
-
-    const requestId = ++aiRequestId.current;
-    setIsGeneratingAi(true);
-    setAiMessage({ tone: 'status', text: '正在解锁 AI 保险库…' });
-    if (!await ensureAiVaultUnlocked()) {
-      if (aiRequestId.current === requestId) {
-        setIsGeneratingAi(false);
-        setAiMessage(null);
-      }
-      return;
-    }
-    if (aiRequestId.current !== requestId) return;
-
-    const settings = useSettingsStore.getState().settings;
-    setAiMessage({ tone: 'status', text: 'AI 正在分析文件内容并生成标题…' });
-    try {
-      const source = await aiSource.load();
-      const suggestion = await generateFilenameSuggestion({
-        providerId: settings.aiProviderId,
-        modelId: settings.aiModelByProvider[settings.aiProviderId],
-        language: source.language,
-        currentName: name,
-        content: source.content,
-        maxChars: settings.aiFilenameMaxChars,
-      });
-      if (aiRequestId.current !== requestId) return;
-      setName(suggestion);
-      setValidationError(null);
-      setAiMessage({ tone: 'success', text: 'AI 标题已生成，可继续调整。' });
-    } catch (generationError) {
-      if (aiRequestId.current !== requestId) return;
-      const notConfigured = (generationError as { code?: string } | null)?.code === 'not_configured';
-      setAiMessage({
-        tone: 'error',
-        text: aiFilenameErrorMessage(generationError),
-        configure: notConfigured,
-      });
-    } finally {
-      if (aiRequestId.current === requestId) setIsGeneratingAi(false);
-    }
   };
 
   const handleSubmit = (event: FormEvent) => {
@@ -136,52 +63,16 @@ function RenamePathDialog({
                 event.currentTarget.select();
               }}
               value={name}
-              disabled={busy}
+              disabled={renaming}
               onChange={(event) => {
                 setName(event.target.value);
                 setValidationError(null);
               }}
             />
             {visibleError && <p role="alert" className="mt-2 text-xs text-destructive">{visibleError}</p>}
-            {aiMessage && (
-              <div
-                role={aiMessage.tone === 'error' ? 'alert' : 'status'}
-                className={`mt-2 flex items-center justify-between gap-3 text-xs ${
-                  aiMessage.tone === 'error'
-                    ? 'text-destructive'
-                    : aiMessage.tone === 'success'
-                      ? 'text-foreground'
-                      : 'text-muted-foreground'
-                }`}
-              >
-                <span>{aiMessage.text}</span>
-                {aiMessage.configure && (
-                  <FocusSafeButton
-                    onClick={() => openSettings('ai')}
-                    variant="link"
-                    size="plain"
-                    className="shrink-0"
-                  >
-                    前往 AI 设置
-                  </FocusSafeButton>
-                )}
-              </div>
-            )}
           </div>
 
           <div className="mt-5 flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
-            {aiSource && (
-              <FocusSafeButton
-                disabled={busy || catalogStatus !== 'ready'}
-                onClick={() => void handleGenerateAiTitle()}
-                variant="outline"
-                size="default"
-                className="mr-auto"
-              >
-                {isGeneratingAi && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>AI 标题</span>
-              </FocusSafeButton>
-            )}
             <FocusSafeButton
               disabled={renaming}
               onClick={onCancel}
@@ -191,12 +82,12 @@ function RenamePathDialog({
               取消
             </FocusSafeButton>
             <FocusSafeButton
-              disabled={busy}
+              disabled={renaming}
               type="submit"
               variant="default"
               size="default"
             >
-              {renaming ? '正在重命名…' : isGeneratingAi ? '正在生成…' : '重命名'}
+              {renaming ? '正在重命名…' : '重命名'}
             </FocusSafeButton>
           </div>
         </form>

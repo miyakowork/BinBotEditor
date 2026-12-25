@@ -27,7 +27,7 @@ test('CodeMirror inherits one set of geometry metrics from its scroller', () => 
 test('the fold gutter follows line numbers and remains available when numbers are disabled', () => {
   assert.match(
     editorSource,
-    /lineNumbersComp\.current\.of\(s\.lineNumbers \? \[lineNumbers\(\)\] : \[\]\),\s*foldGutter\(\),/,
+    /lineNumbersComp\.current\.of\(s\.lineNumbers \? \[lineNumbers\(\)\] : \[\]\),\s*editorFoldGutter\(\),/,
   );
 });
 

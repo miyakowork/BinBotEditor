@@ -5,7 +5,7 @@ import { useSelectionLine } from '../hooks/useSelectionLine';
 import { isFileTab } from '../utils/workspaceTabs';
 import { workspaceIcon } from './workspaceIcons';
 import { listDirectory, renamePath, revealInFileManager } from '../utils/fileOps';
-import { directoryOf, samePath } from '../utils/filePath';
+import { directoryOf } from '../utils/filePath';
 import {
   getInitialTabGapIndex,
   getTabGapIndex,
@@ -13,7 +13,7 @@ import {
   resolveTabGapDrop,
 } from '../utils/tabOrder';
 import { formatAccel } from '../utils/shortcuts';
-import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
+import { pathMutationCoordinator, renameDestinationPath } from '../utils/pathMutationCoordinator';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import Tooltip from './ui/Tooltip';
 import FocusSafeButton from './ui/FocusSafeButton';
@@ -101,7 +101,7 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
   const reorderTab = useEditorStore((s) => s.reorderTab);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const [pendingRename, setPendingRename] = useState<{ tabId: string; path: string; name: string } | null>(null);
+  const [pendingRename, setPendingRename] = useState<{ path: string; name: string } | null>(null);
   const [terminalLabel, setTerminalLabel] = useState<{ id: string; name: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -444,7 +444,7 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
         onClick: () => {
           if (tabPath) {
             setRenameError(null);
-            setPendingRename({ tabId, path: tabPath, name: targetTab.name });
+            setPendingRename({ path: tabPath, name: targetTab.name });
           }
         },
         disabled: !tabPath,
@@ -687,15 +687,6 @@ function TabBar({ onNewTab, onCloseTabs }: TabBarProps) {
         <RenamePathDialog
           currentName={pendingRename.name}
           parentPath={renameParentPath}
-          aiSource={{
-            load: async () => {
-              const currentTab = useEditorStore.getState().tabs.find((tab) => tab.id === pendingRename.tabId);
-              if (!isFileTab(currentTab) || !samePath(currentTab.path, pendingRename.path)) {
-                throw new Error('文件状态已变化，请重新打开重命名弹窗');
-              }
-              return { content: currentTab.content, language: currentTab.language };
-            },
-          }}
           renaming={renaming}
           error={renameError}
           onConfirm={handleRename}

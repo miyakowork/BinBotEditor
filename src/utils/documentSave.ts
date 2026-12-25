@@ -1,6 +1,6 @@
 import type { FileTab } from '../types.ts';
 import { useEditorStore } from '../store/editorStore.ts';
-import { pathMutationCoordinator } from '../ai/pathMutationCoordinator.ts';
+import { pathMutationCoordinator } from './pathMutationCoordinator.ts';
 import { samePath, sameTabPath } from './filePath.ts';
 
 interface Disk {
@@ -51,7 +51,7 @@ export function createDocumentSaver(disk: Disk) {
       checkDestination(tab.id, target);
       state().markSaved(tab.id, tab.content, moving ? target : undefined);
       const saved = findTab(tab.id);
-      // A newer edit still needs saving. Never close or AI-rename this tab.
+      // A newer edit still needs saving. Keep this tab open.
       return saved && !saved.isDirty && saved.content === tab.content ? saved : undefined;
     };
 

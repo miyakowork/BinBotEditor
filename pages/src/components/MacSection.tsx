@@ -4,11 +4,11 @@ export function MacSection() {
       <div className="mac-copy">
         <h2 id="mac-title">为你的 Mac，也为你的习惯。</h2>
         <p>本地文件直接读写，熟悉的桌面快捷键、字号与换行方式都由你决定。</p>
-        <blockquote>智能功能适时出现，但不会接管你的工作流。</blockquote>
+        <blockquote>从上次停下的地方继续写。</blockquote>
         <ul>
           <li>本地文件工作流</li>
           <li>快捷键与字号可配置</li>
-          <li>AI 自动命名可选启用</li>
+          <li>恢复上次打开的文件</li>
         </ul>
       </div>
       <div className="mac-visual" aria-hidden="true">

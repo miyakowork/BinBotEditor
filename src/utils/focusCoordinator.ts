@@ -15,8 +15,7 @@ export function restoreEditorFocus(): void {
   editorFallback?.();
 }
 
-// Base UI normally restores focus. A nested vault prompt can temporarily
-// disable the filename field and leave focus on the body after it closes.
+// Only restore focus if the dialog closed without returning it to an active control.
 export function restoreDialogFocus(previous: HTMLElement | null, owner: Document): void {
   if (owner.activeElement !== owner.body) return;
   if (previous !== owner.body && isFocusEligible(previous)) {

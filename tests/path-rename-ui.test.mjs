@@ -36,16 +36,25 @@ test('file-tree context menu exposes rename for both files and directories', () 
 });
 
 test('shared rename dialog validates full names and reports backend errors', () => {
+  assert.match(dialogSource, /const \[name, setName\] = useState\(currentName\)/);
   assert.match(dialogSource, /<DialogContent initialFocus=\{inputRef\}/);
   assert.match(dialogSource, /<Input[\s\S]*?ref=\{inputRef\}[\s\S]*?event\.currentTarget\.select\(\)/);
   assert.match(dialogSource, /<form onSubmit=\{handleSubmit\}>/);
   assert.match(dialogSource, /event\.preventDefault\(\);\s*submit\(\);/);
-  assert.match(dialogSource, /disabled=\{busy\}\s*type="submit"/);
+  assert.match(dialogSource, /disabled=\{renaming\}\s*type="submit"/);
   assert.doesNotMatch(dialogSource, /onKeyDown=|onClick=\{submit\}/);
   assert.match(dialogSource, /onOpenChange=[^\n]*if \(!open && !renaming\) onCancel\(\)/);
   assert.match(dialogSource, /validatePathName\(name\)[\s\S]*?if \(!problem\) onConfirm\(name\)/);
   assert.match(dialogSource, /const visibleError = validationError \|\| error/);
   assert.match(dialogSource, /role="alert"[^>]*>\{visibleError\}/);
+});
+
+test('manual rename from a tab or the tree needs no file body', () => {
+  for (const source of [tabSource, treeSource]) {
+    const dialog = source.match(/<RenamePathDialog[\s\S]*?\/>/)?.[0] ?? '';
+    assert.match(dialog, /currentName=\{pendingRename\.name\}/);
+    assert.doesNotMatch(dialog, /readFile\(|\.content\b/);
+  }
 });
 
 test('rename invokes the disk first, synchronizes open paths, and refreshes the tree', () => {

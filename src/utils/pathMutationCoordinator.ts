@@ -1,4 +1,4 @@
-import { belongsToFolder, directoryOf, joinPath, pathKey, relativeToFolder } from '../utils/filePath.ts';
+import { belongsToFolder, directoryOf, joinPath, pathKey, relativeToFolder } from './filePath.ts';
 
 export function renameDestinationPath(sourcePath: string, newName: string): string {
   return joinPath(directoryOf(sourcePath), newName);
@@ -83,7 +83,7 @@ export function createPathMutationCoordinator() {
   };
 
   // The singleton queue covers only each short, real disk mutation: create,
-  // write, rename, or delete. AI requests, conflict probes, reads, and tree/UI
+  // write, rename, or delete. Conflict probes, reads, and tree/UI
   // refreshes remain outside this global critical section.
   const exclusiveDiskMutation = async <T>(operation: () => Promise<T>): Promise<T> => {
     const previous = diskTail;

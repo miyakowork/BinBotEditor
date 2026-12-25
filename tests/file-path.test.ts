@@ -4,7 +4,7 @@ import { useEditorStore } from '../src/store/editorStore.ts';
 import { belongsToFolder, directoryOf, joinPath, pathKey, relativeToFolder, samePath, sameTabPath } from '../src/utils/filePath.ts';
 import { isPathAffected } from '../src/utils/fileTreeActions.ts';
 import { openSystemPaths } from '../src/utils/systemOpenFiles.ts';
-import { createPathMutationCoordinator, renameDestinationPath } from '../src/ai/pathMutationCoordinator.ts';
+import { createPathMutationCoordinator, renameDestinationPath } from '../src/utils/pathMutationCoordinator.ts';
 
 test('new files and rename targets use native separators and retain drive, share and POSIX roots', () => {
   assert.equal(joinPath('C:\\work/', 'draft.txt'), 'C:\\work\\draft.txt');

@@ -11,9 +11,8 @@ import {
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { DirEntry } from '../types';
-import { deletePath, listDirectory, openFile, readFile, renamePath, revealInFileManager } from '../utils/fileOps';
-import { detectLanguage } from '../utils/languages';
-import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
+import { deletePath, listDirectory, openFile, renamePath, revealInFileManager } from '../utils/fileOps';
+import { pathMutationCoordinator, renameDestinationPath } from '../utils/pathMutationCoordinator';
 import { isPathAffected } from '../utils/fileTreeActions';
 import { directoryOf, samePath } from '../utils/filePath';
 import { getFileIcon } from '../utils/fileIcons';
@@ -339,21 +338,6 @@ function TreeNode({ entry, depth, style, refreshVersion }: TreeNodeProps) {
         <RenamePathDialog
           currentName={pendingRename.name}
           parentPath={directoryOf(pendingRename.path)}
-          aiSource={pendingRename.is_dir ? undefined : {
-            load: async () => {
-              const openTab = useEditorStore.getState().tabs.find(
-                (tab) => samePath(tab.path, pendingRename.path),
-              );
-              if (isFileTab(openTab)) {
-                return { content: openTab.content, language: openTab.language };
-              }
-              const content = await readFile(pendingRename.path);
-              return {
-                content,
-                language: detectLanguage(pendingRename.path, content),
-              };
-            },
-          }}
           renaming={renaming}
           error={renameError}
           onConfirm={handleRename}

@@ -20,7 +20,6 @@ const temporarySurfaceSources = {
   DeletePathDialog: readSource('src/components/DeletePathDialog.tsx'),
   Settings: readSource('src/components/Settings.tsx'),
   GlobalSearch: readSource('src/components/GlobalSearch.tsx'),
-  AiVaultDialog: readSource('src/components/AiVaultDialog.tsx'),
   StatusBar: readSource('src/components/StatusBar.tsx'),
 };
 const contextMenuSource = readSource('src/components/ContextMenu.tsx');
@@ -97,6 +96,13 @@ test('context menus start with neutral popup focus and let Base UI restore it', 
   assert.match(contextMenuSource, /<FocusSafeMenuItem/);
   assert.match(menuSource, /<ContextMenu\.Popup/);
   assert.doesNotMatch(contextMenuSource, /firstItemRef|useTemporaryFocus|finalFocus=\{false\}/);
+});
+
+test('closing a dialog restores focus only when the regular target is unavailable', () => {
+  const sharedDialog = readSource('src/components/ui/dialog.tsx');
+  assert.match(sharedDialog, /const \[previous\] = useState\([\s\S]*?document\.activeElement/);
+  assert.match(sharedDialog, /props\.finalFocus === undefined/);
+  assert.match(sharedDialog, /requestAnimationFrame\(\(\) => restoreDialogFocus\(previous, document\)\)/);
 });
 
 test('dialog Enter behavior uses native button and form semantics exactly once', () => {

@@ -27,14 +27,10 @@ import {
   getFileInfo,
   ensureDefaultFolder,
   fileExists,
-  renamePath,
 } from './utils/fileOps';
-import { generateFilenameSuggestion } from './ai/generateFilename';
-import { createAutoFilenameCoordinator } from './ai/autoRename';
 import { createAutoSaveScheduler, createDocumentSaver, nextExitTab } from './utils/documentSave';
 import { belongsToFolder, joinPath, samePath } from './utils/filePath';
 import type { FileTab } from './types';
-import { useAiCatalogStore } from './ai/catalogStore';
 import { hasLiveShell, hasUnreviewedShell, isFileTab, type WorkspaceTab } from './utils/workspaceTabs';
 import NewTabPage from './components/NewTabPage';
 import TabBar from './components/TabBar';
@@ -53,8 +49,6 @@ import TerminalCloseDialog from './components/TerminalCloseDialog';
 import SaveChangesDialog from './components/SaveChangesDialog';
 import MarkdownOutline from './components/MarkdownOutline';
 import MarkdownSidebarModeToggle from './components/MarkdownSidebarModeToggle';
-import AiVaultDialog from './components/AiVaultDialog';
-import { loadAiVaultStatus } from './ai/vaultStore';
 import { applyTheme, getStoredTheme, setStoredTheme, type ThemeMode } from './theme/tokens';
 
 const TerminalPane = memo(lazy(() => import('./components/TerminalPane')));
@@ -97,7 +91,6 @@ function App() {
   const tabs = useEditorStore((s) => s.tabs);
   const addTab = useEditorStore((s) => s.addTab);
   const closeTab = useEditorStore((s) => s.closeTab);
-  const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
   const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
   const openFolderState = useEditorStore((s) => s.openFolder);
   const folderPath = useEditorStore((s) => s.folderPath);
@@ -139,10 +132,6 @@ function App() {
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const settingsOpen = useSettingsStore((s) => s.isOpen);
 
-  useEffect(() => {
-    void loadAiVaultStatus();
-  }, []);
-
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const saved = localStorage.getItem('sidebarWidth');
     return clampSidebarWidth(saved ? Number(saved) : SIDEBAR_DEFAULT_WIDTH);
@@ -168,40 +157,6 @@ function App() {
   const isResizing = useRef(false);
   const isFocusSyncing = useRef(false);
   const startupReady = useRef<Promise<void>>(Promise.resolve());
-  const autoFilenameCoordinator = useRef<ReturnType<typeof createAutoFilenameCoordinator> | null>(null);
-  if (!autoFilenameCoordinator.current) {
-    autoFilenameCoordinator.current = createAutoFilenameCoordinator({
-      getSettings: () => {
-        const catalog = useAiCatalogStore.getState();
-        const settings = useSettingsStore.getState().settings;
-        const providerId = settings.aiProviderId;
-        const modelId = settings.aiModelByProvider[providerId] ?? '';
-        return {
-          enabled: catalog.status === 'ready' && settings.aiAutoFilename,
-          providerId,
-          modelId,
-          maxChars: settings.aiFilenameMaxChars,
-        };
-      },
-      isSelectionCurrent: (providerId, modelId) => {
-        const { aiProviderId, aiModelByProvider } = useSettingsStore.getState().settings;
-        return aiProviderId === providerId && aiModelByProvider[providerId] === modelId;
-      },
-      getTab: (tabId) => useEditorStore.getState().getFileTab(tabId),
-      generateFilenameSuggestion,
-      fileExists,
-      renamePath,
-      renameOpenPaths,
-      getOpenedFolder: () => useEditorStore.getState().folderPath,
-      listDirectory,
-      refreshFolderTree,
-      notify: (text, error) => {
-        console.error(text, error);
-        void message(text, { kind: 'warning' });
-      },
-    });
-  }
-
   // 默认工作目录引导弹窗（首次启动且未设置默认目录时显示）
   const [defaultFolderGuideOpen, setDefaultFolderGuideOpen] = useState(false);
 
@@ -392,7 +347,6 @@ function App() {
     // Guard against React StrictMode double-invocation in dev.
     if (startupStarted) return;
     startupStarted = true;
-    void useAiCatalogStore.getState().load();
 
     startupReady.current = (async () => {
       setBootStatus('正在初始化应用…');
@@ -521,17 +475,9 @@ function App() {
     root.style.setProperty('--ui-font-family', uiFontFamily);
   }, [uiFontSize, uiFontFamily]);
 
-  const nameAfterSave = (saved?: FileTab) => {
-    if (!saved || exiting.current || closing.current?.has(saved.id)) return;
-    void autoFilenameCoordinator.current?.afterSuccessfulSave({
-      tabId: saved.id, path: saved.path, name: saved.name,
-      content: saved.content, language: saved.language,
-    });
-  };
-
   const saveExisting = async (tab: FileTab, automatic = false) => {
     try {
-      nameAfterSave(await documents.save(tab));
+      await documents.save(tab);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       const hint = automatic ? '已暂停此文件的自动保存，请手动保存或另存为。' : '';
@@ -780,7 +726,6 @@ ${String(error)}`, { kind: 'error' });
       setPendingNewFileSave(null);
       if (closeAfterSave && saved) completePendingTabClose(tab.id);
       if (closeAfterSave && !saved) setCloseSaveError('保存期间文档又有修改，请再次确认。');
-      if (!closeAfterSave) nameAfterSave(saved);
 
       const openedFolder = useEditorStore.getState().folderPath;
       if (openedFolder && belongsToFolder(path, openedFolder)) {
@@ -808,7 +753,7 @@ ${String(error)}`, { kind: 'error' });
       const path = await pickFileToSave(tab.name);
       if (!path || busy()) return;
       const live = useEditorStore.getState().tabs.find(t => t.id === tab.id);
-      if (isFileTab(live)) nameAfterSave(await documents.save(live, { kind: 'saveAs', path }));
+      if (isFileTab(live)) await documents.save(live, { kind: 'saveAs', path });
     } catch (error) {
       await message(`另存为失败。
 ${error instanceof Error ? error.message : String(error)}`, { kind: 'error' });
@@ -929,8 +874,6 @@ ${error instanceof Error ? error.message : String(error)}`, { kind: 'error' });
           initialBaseName={pendingNewFileSaveTab.name.replace(/\.[^.]+$/, '')}
           initialLanguage={pendingNewFileSaveTab.language}
           defaultDir={pendingNewFileSave.defaultDir}
-          sourceContent={pendingNewFileSaveTab.content}
-          onConfigureAi={() => useSettingsStore.getState().openSettings('ai')}
           onConfirm={handleNewFileSaveConfirm}
           onCancel={() => setPendingNewFileSave(null)}
         />
@@ -1053,7 +996,6 @@ ${error instanceof Error ? error.message : String(error)}`, { kind: 'error' });
       {/* 设置面板（居中模态对话框，自带遮罩） */}
       {settingsOpen && <Settings theme={theme} />}
 
-      <AiVaultDialog />
 
       {/* 全局搜索弹窗（fixed overlay） */}
       {globalSearchOpen && <GlobalSearch />}

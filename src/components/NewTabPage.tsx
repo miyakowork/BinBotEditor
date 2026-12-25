@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useSelectionLine } from '../hooks/useSelectionLine';
 import { toolNames, type ToolId } from '../utils/workspaceTabs';
@@ -8,36 +8,62 @@ import FocusSafeButton from './ui/FocusSafeButton';
 import Reveal from './ui/Reveal';
 import './NewTabPage.css';
 
+const tools = Object.keys(toolNames) as ToolId[];
 const options = [
   {
-    title: '文本编辑器', caption: '直接输入或粘贴',
+    title: '文本编辑器', caption: '直接输入或粘贴文本',
     icon: (
       <>
-        <path d="M8 21H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8l5 5v3M12 2v6h6" />
-        <path d="m11 22 1-4 7-7a2 2 0 0 1 3 3l-7 7-4 1Zm6.5-9.5 3 3" />
+        <rect className="art-back" x="32" y="14" width="60" height="74" rx="5" transform="rotate(-10 62 51)" />
+        <g className="art-front">
+          <path className="art-paper" d="M48 10h38l17 17v56a5 5 0 0 1-5 5H48a5 5 0 0 1-5-5V15a5 5 0 0 1 5-5Z" />
+          <path d="M86 10v12a5 5 0 0 0 5 5h12" />
+          <path className="art-ink" strokeWidth="2.5" d="M55 35v-4h16v4m-8-4v18m-4 0h8" />
+          <path className="art-ink" d="M78 29v22" />
+          <path className="art-rule" d="M56 61h34m-34 9h22" />
+        </g>
       </>
     ),
   },
   {
-    title: '终端', caption: '在项目中打开本地 Shell',
+    title: '终端', caption: '在当前目录运行命令',
     icon: (
       <>
-        <rect x="2" y="4" width="20" height="16" rx="1.5" />
-        <path d="m7 9 3 3-3 3m5 0h5" />
+        <rect className="art-back" x="23" y="14" width="87" height="60" rx="6" transform="rotate(-6 67 44)" />
+        <g className="art-front">
+          <rect className="art-paper" x="18" y="21" width="96" height="64" rx="6" />
+          <path d="M18 38h96" />
+          <path strokeWidth="3" d="M28 29.5h.1m6.9 0h.1m6.9 0h.1" />
+          <path className="art-ink" strokeWidth="3" d="m32 51 8 7-8 7m15 0h12" />
+        </g>
       </>
     ),
   },
   {
-    title: '工具', caption: '选择本地工具',
+    title: '工具', caption: `格式化、对比等 ${tools.length} 项`,
     icon: (
       <>
-        <rect x="2" y="7" width="20" height="13" rx="1.5" />
-        <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12h8m4 0h8m-12-1h4v4h-4z" />
+        <g className="art-paper">
+          <rect x="26" y="12" width="35" height="35" rx="6" />
+          <rect x="26" y="53" width="35" height="35" rx="6" />
+          <rect x="67" y="53" width="35" height="35" rx="6" />
+        </g>
+        <g className="art-ink" strokeWidth="2">
+          <path d="M40 21c-6 0 0 8-6 8.5 6 .5 0 8.5 6 8.5m7-17c6 0 0 8 6 8.5-6 .5 0 8.5-6 8.5" />
+          <path d="M35 67h17l-4-4m4 11H35l4 4" />
+          <circle cx="84.5" cy="70.5" r="9" />
+          <path d="M84.5 65.5v5l3.5 2" />
+        </g>
+        <g className="art-front">
+          <g transform="rotate(10 87 27)">
+            <rect className="art-paper" x="70" y="9.5" width="35" height="35" rx="6" />
+            <path className="art-ink" strokeWidth="2.5" d="M79 27h17m-8.5-8.5v17" />
+          </g>
+        </g>
       </>
     ),
   },
 ];
-const tools = Object.keys(toolNames) as ToolId[];
 
 export default function NewTabPage({ tabId }: { tabId: string }) {
   const open = useEditorStore(s => s.openWorkspaceTab);
@@ -50,8 +76,11 @@ export default function NewTabPage({ tabId }: { tabId: string }) {
 
   function choose(index: number) {
     if (index === 0) startText(tabId);
-    if (index === 1) open('terminal', tabId);
-    if (index === 2) setSelected(index);
+    else if (index === 1) open('terminal', tabId);
+    else {
+      setSelected(selected === 2 ? 0 : 2);
+      input.current?.focus();
+    }
   }
 
   function navigate(event: KeyboardEvent<HTMLElement>) {
@@ -78,13 +107,12 @@ export default function NewTabPage({ tabId }: { tabId: string }) {
       event.preventDefault();
       setSelected((selected + (event.key === 'ArrowRight' ? 1 : 2)) % 3);
       input.current?.focus();
-    } else if (event.key === 'ArrowDown' && selected === 2) {
+    } else if (selected === 2 && (event.key === 'ArrowDown' || event.key === 'Enter')) {
       event.preventDefault();
       toolList.current?.querySelector('button')?.focus();
     } else if (event.key === 'Enter' && event.target === input.current) {
       event.preventDefault();
-      if (selected === 2) toolList.current?.querySelector('button')?.focus();
-      else choose(selected);
+      choose(selected);
     }
   }
 
@@ -109,7 +137,7 @@ export default function NewTabPage({ tabId }: { tabId: string }) {
       <div className="new-tab-content mx-auto relative">
         {/* 让系统输入法完成组词后再切换编辑器，保留首字与粘贴的原文。 */}
         <textarea
-          aria-label="直接输入或粘贴以新建文本，左右键选择类型"
+          aria-label={`已选${options[selected].title}，左右键切换，回车打开，直接输入或粘贴以新建文本`}
           ref={input}
           autoFocus
           spellCheck={false}
@@ -124,40 +152,49 @@ export default function NewTabPage({ tabId }: { tabId: string }) {
             if (!composing.current && event.target.value) startText(tabId, event.target.value);
           }}
         />
-        <div className="grid grid-cols-3 border-b border-input">
+        <div role="group" aria-label="选择标签类型" className="new-tab-choices">
           {options.map(({ title, caption, icon }, index) => (
             <FocusSafeButton
               key={title}
               aria-pressed={index === selected}
               aria-expanded={index === 2 ? selected === 2 : undefined}
+              aria-controls={index === 2 && selected === 2 ? 'new-tab-tools' : undefined}
               onFocus={() => setSelected(index)}
               onClick={() => choose(index)}
-              className={`new-tab-choice relative flex min-w-0 flex-col items-center pt-3 pb-5 gap-1.5 hover:text-primary ${index === selected ? 'text-primary' : 'text-foreground'}`}
+              className="new-tab-choice"
             >
-              <svg viewBox="0 0 24 24" width="44" height="44" fill="none" aria-hidden="true"
-                className={index === selected ? '' : 'text-muted-foreground'}
+              <svg viewBox="0 0 132 100" fill="none" aria-hidden="true" className="new-tab-art"
                 stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 {icon}
               </svg>
-              <span className="mt-1.5 text-[18px] leading-6 font-medium">{title}</span>
-              <span className="new-tab-caption text-[14px] leading-5 text-muted-foreground">{caption}</span>
-              <span ref={index === selected ? activeLine : undefined} aria-hidden="true" className="selection-line -bottom-px bg-primary" />
+              <span className="new-tab-title">
+                {title}
+                {index === 2 && <ChevronDown size={15} aria-hidden="true" />}
+              </span>
+              <span className="new-tab-caption">{caption}</span>
+              <span ref={index === selected ? activeLine : undefined} aria-hidden="true" className="selection-line bg-primary" />
             </FocusSafeButton>
           ))}
         </div>
+        {selected !== 2 && (
+          <div aria-hidden="true" className="new-tab-hints">
+            <span><kbd>←</kbd><kbd>→</kbd>切换</span>
+            <span><kbd>↵</kbd>打开</span>
+          </div>
+        )}
         <Reveal open={selected === 2}>
-          <div ref={toolList} className="new-tab-tools mt-[22px] grid gap-x-10">
+          <div id="new-tab-tools" ref={toolList} role="group" aria-label="本地工具" className="new-tab-tools grid">
             {tools.map(tool => {
               const Icon = toolIcons[tool];
               return (
                 <FocusSafeButton
                   key={tool}
                   onClick={() => open(tool, tabId)}
-                  className="group h-[54px] flex items-center gap-[18px] px-2.5 text-[16px] text-left hover:text-primary hover:bg-muted"
+                  className="group flex items-center gap-3 px-3 text-sm text-left hover:text-primary hover:bg-muted"
                 >
-                  <Icon className="text-muted-foreground group-hover:text-primary" strokeWidth={1.8} size={24} />
+                  <Icon className="text-muted-foreground group-hover:text-primary" size={18} />
                   {toolNames[tool]}
-                  <ChevronRight size={17} className="ml-auto text-muted-foreground group-hover:text-primary" />
+                  <ChevronRight size={15} className="ml-auto text-muted-foreground group-hover:text-primary" />
                 </FocusSafeButton>
               );
             })}

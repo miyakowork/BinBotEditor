@@ -15,7 +15,6 @@ import {
 import { EditorState, Compartment, Transaction } from '@codemirror/state';
 import {
   foldAll,
-  foldGutter,
   foldKeymap,
   indentOnInput,
   bracketMatching,
@@ -37,9 +36,9 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEditorStore } from '../store/editorStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { useAiCatalogStore } from '../ai/catalogStore';
 import { getLanguageSupport, loadLanguage } from '../utils/languages';
 import { markdownInput } from '../editor/markdownInput';
+import { editorFoldGutter } from '../editor/foldGutter';
 import ContextMenu, { type MenuItem } from './ContextMenu';
 import JsonToolbar, { type JsonToolStatus } from './JsonToolbar';
 import MarkdownToolbar from './MarkdownToolbar';
@@ -48,23 +47,11 @@ import MarkdownViewSwitch from './MarkdownViewSwitch';
 import {
   cursorTargetForContextMenu,
   getContextMenuAvailability,
-  aiFilenameErrorMessage,
   replacementForSelection,
 } from '../editor/contextMenuActions';
-import {
-  generateFilenameSuggestion,
-  isManualFilenameRequestCurrent,
-  type ManualFilenameRequestSnapshot,
-} from '../ai/generateFilename';
-import { listDirectory, renamePath } from '../utils/fileOps';
-import { directoryOf, sameTabPath } from '../utils/filePath';
-import { pathMutationCoordinator, renameDestinationPath } from '../ai/pathMutationCoordinator';
-import RenamePathDialog from './RenamePathDialog';
-import FocusSafeButton from './ui/FocusSafeButton';
 import { registerEditorFocusFallback } from '../utils/focusCoordinator';
 import { formatAccel } from '../utils/shortcuts';
 import type { ThemeMode } from '../theme/tokens';
-import { ensureAiVaultUnlocked } from '../ai/vaultStore';
 import {
   compactJson,
   deepParseJson,
@@ -286,9 +273,6 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
   const pendingGoToTabId = useEditorStore((s) => s.pendingGoToTabId);
   const setPendingGoToLine = useEditorStore((s) => s.setPendingGoToLine);
   const renameUnsavedTab = useEditorStore((s) => s.renameUnsavedTab);
-  const renameOpenPaths = useEditorStore((s) => s.renameOpenPaths);
-  const folderPath = useEditorStore((s) => s.folderPath);
-  const refreshFolderTree = useEditorStore((s) => s.refreshFolderTree);
 
   // 编辑器相关设置。
   const fontSize = useSettingsStore((s) => s.settings.fontSize);
@@ -298,10 +282,6 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
   const showLineNumbers = useSettingsStore((s) => s.settings.lineNumbers);
   const bracketMatchingOn = useSettingsStore((s) => s.settings.bracketMatching);
   const editorLineHeight = useSettingsStore((s) => s.settings.editorLineHeight);
-  const aiFilenameMaxChars = useSettingsStore((s) => s.settings.aiFilenameMaxChars);
-  const catalogStatus = useAiCatalogStore((s) => s.status);
-  const openSettings = useSettingsStore((s) => s.openSettings);
-
 
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -322,23 +302,7 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
   const [markdownViewMode, setMarkdownViewMode] = useState<'code' | 'preview'>(() => (
     localStorage.getItem('markdownViewMode') === 'preview' ? 'preview' : 'code'
   ));
-  const [isGeneratingFilename, setIsGeneratingFilename] = useState(false);
-  const [pendingFilenameRename, setPendingFilenameRename] = useState<{
-    tabId: string;
-    path: string | null;
-    currentName: string;
-    suggestion: string;
-  } | null>(null);
-  const [filenameRenameError, setFilenameRenameError] = useState<string | null>(null);
-  const [isRenamingFilename, setIsRenamingFilename] = useState(false);
-  const [filenameNotice, setFilenameNotice] = useState<{
-    tone: 'error' | 'warning';
-    message: string;
-    retryTreeRefresh?: boolean;
-    actionLabel?: string;
-  } | null>(null);
   const [jsonToolStatus, setJsonToolStatus] = useState<JsonToolStatus>(null);
-  const filenameRequestId = useRef(0);
   const jsonStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleEditorPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -355,9 +319,6 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
       return;
     }
 
-    filenameRequestId.current += 1;
-    setIsGeneratingFilename(false);
-    setPendingFilenameRename(null);
     setContextMenu(null);
     setJsonToolStatus(null);
 
@@ -416,7 +377,7 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
       extensions: [
         baseExtensions,
         lineNumbersComp.current.of(s.lineNumbers ? [lineNumbers()] : []),
-        foldGutter(),
+        editorFoldGutter(),
         bracketMatchingComp.current.of(s.bracketMatching ? [bracketMatching()] : []),
         tabSizeComp.current.of(EditorState.tabSize.of(s.tabSize)),
         wordWrapComp.current.of(s.wordWrap ? [EditorView.lineWrapping] : []),
@@ -729,146 +690,9 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
     }
   };
 
-  const handleGenerateFilename = async () => {
-    const view = viewRef.current;
-    const tabId = mountedTabId.current;
-    const tab = tabId ? useEditorStore.getState().getFileTab(tabId) : undefined;
-    if (!view || !tabId || !tab || catalogStatus !== 'ready' || isGeneratingFilename) return;
-
-    setIsGeneratingFilename(true);
-    if (!await ensureAiVaultUnlocked()) {
-      setIsGeneratingFilename(false);
-      return;
-    }
-
-    const requestId = ++filenameRequestId.current;
-    const settings = useSettingsStore.getState().settings;
-    const start: ManualFilenameRequestSnapshot = {
-      requestId,
-      tabId,
-      path: tab.path,
-      providerId: settings.aiProviderId,
-      modelId: settings.aiModelByProvider[settings.aiProviderId],
-    };
-    setFilenameRenameError(null);
-    setFilenameNotice(null);
-    try {
-      const suggestion = await generateFilenameSuggestion({
-        providerId: start.providerId,
-        modelId: start.modelId,
-        language: tab.language,
-        currentName: tab.name,
-        content: view.state.doc.toString(),
-        maxChars: aiFilenameMaxChars,
-      });
-      const currentTabId = mountedTabId.current ?? '';
-      const currentTab = useEditorStore.getState().getFileTab(currentTabId);
-      const currentSettings = useSettingsStore.getState().settings;
-      const current: ManualFilenameRequestSnapshot = {
-        requestId: filenameRequestId.current,
-        tabId: currentTabId,
-        path: currentTab?.path ?? null,
-        providerId: currentSettings.aiProviderId,
-        modelId: currentSettings.aiModelByProvider[currentSettings.aiProviderId],
-      };
-      if (!currentTab || !isManualFilenameRequestCurrent(start, current)) return;
-      setPendingFilenameRename({
-        tabId,
-        path: tab.path,
-        currentName: tab.name,
-        suggestion,
-      });
-    } catch (error) {
-      const currentTabId = mountedTabId.current ?? '';
-      const currentTab = useEditorStore.getState().getFileTab(currentTabId);
-      const currentSettings = useSettingsStore.getState().settings;
-      const current: ManualFilenameRequestSnapshot = {
-        requestId: filenameRequestId.current,
-        tabId: currentTabId,
-        path: currentTab?.path ?? null,
-        providerId: currentSettings.aiProviderId,
-        modelId: currentSettings.aiModelByProvider[currentSettings.aiProviderId],
-      };
-      if (!currentTab || !isManualFilenameRequestCurrent(start, current)) return;
-      const notConfigured = (error as { code?: string } | null)?.code === 'not_configured';
-      setFilenameNotice({
-        tone: 'error',
-        message: aiFilenameErrorMessage(error),
-        actionLabel: notConfigured ? '前往 AI 设置' : undefined,
-      });
-    } finally {
-      if (filenameRequestId.current === requestId) setIsGeneratingFilename(false);
-    }
-  };
-
-  const handleRefreshFolderTree = async () => {
-    if (!folderPath) return;
-    try {
-      const tree = await listDirectory(folderPath);
-      refreshFolderTree(tree);
-      setFilenameNotice(null);
-    } catch {
-      setFilenameNotice({
-        tone: 'warning',
-        message: '已重命名，文件树刷新失败',
-        retryTreeRefresh: true,
-      });
-    }
-  };
-
-  const handleFilenameRename = async (newName: string) => {
-    const pending = pendingFilenameRename;
-    if (!pending || isRenamingFilename) return;
-    const currentTab = useEditorStore.getState().getFileTab(pending.tabId);
-    if (!currentTab || !sameTabPath(currentTab.path, pending.path)) {
-      setPendingFilenameRename(null);
-      return;
-    }
-    if (newName === pending.currentName) {
-      setPendingFilenameRename(null);
-      return;
-    }
-    if (pending.path === null) {
-      renameUnsavedTab(pending.tabId, newName);
-      setPendingFilenameRename(null);
-      return;
-    }
-
-    setIsRenamingFilename(true);
-    setFilenameRenameError(null);
-    try {
-      const newPath = await pathMutationCoordinator.rename(
-        pending.path,
-        renameDestinationPath(pending.path, newName),
-        (currentPath) => renamePath(currentPath, newName),
-      );
-      if (newPath === null) return;
-      renameOpenPaths(pending.path, newPath, false);
-      setPendingFilenameRename(null);
-      if (folderPath) {
-        try {
-          const tree = await listDirectory(folderPath);
-          refreshFolderTree(tree);
-        } catch {
-          setFilenameNotice({
-            tone: 'warning',
-            message: '已重命名，文件树刷新失败',
-            retryTreeRefresh: true,
-          });
-        }
-      }
-    } catch (error) {
-      setFilenameRenameError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setIsRenamingFilename(false);
-    }
-  };
-
   const selection = viewRef.current?.state.selection.main ?? { from: 0, to: 0 };
   const availability = getContextMenuAvailability(selection);
   const menuItems: MenuItem[] = [
-    { label: 'AI 生成文件名', disabled: catalogStatus !== 'ready' || isGeneratingFilename, onClick: () => void handleGenerateFilename() },
-    { label: '', separator: true },
     { label: '剪切', shortcut: formatAccel('CmdOrCtrl+X'), disabled: !availability.cut, onClick: () => void handleCut() },
     { label: '复制', shortcut: formatAccel('CmdOrCtrl+C'), disabled: !availability.copy, onClick: () => void handleCopy() },
     { label: '粘贴', shortcut: formatAccel('CmdOrCtrl+V'), disabled: !availability.paste, onClick: () => void handlePaste() },
@@ -882,49 +706,6 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {filenameNotice && (
-        <div
-          role="status"
-          className={`flex items-center justify-between gap-3 border-b border-l-2 border-border bg-card px-3 py-2 text-xs text-foreground ${
-            filenameNotice.tone === 'warning'
-              ? 'border-l-muted-foreground'
-              : 'border-l-destructive'
-          }`}
-        >
-          <span>{filenameNotice.message}</span>
-          <div className="flex shrink-0 items-center gap-2">
-            {filenameNotice.retryTreeRefresh && (
-              <FocusSafeButton
-                type="button"
-                restoreFocus="editor"
-                onClick={() => void handleRefreshFolderTree()}
-                className="font-medium underline underline-offset-2 hover:no-underline"
-              >
-                重新刷新文件树
-              </FocusSafeButton>
-            )}
-            {filenameNotice.actionLabel && (
-              <FocusSafeButton
-                type="button"
-                aria-label={filenameNotice.actionLabel}
-                onClick={() => openSettings('ai')}
-                className="font-medium underline underline-offset-2 hover:no-underline"
-              >
-                {filenameNotice.actionLabel}
-              </FocusSafeButton>
-            )}
-            <FocusSafeButton
-              type="button"
-              restoreFocus="editor"
-              aria-label="关闭提示"
-              onClick={() => setFilenameNotice(null)}
-              className="px-1 text-base leading-none opacity-70 hover:opacity-100"
-            >
-              ×
-            </FocusSafeButton>
-          </div>
-        </div>
-      )}
       {showJsonToolbar && (
         <JsonToolbar
           status={jsonToolStatus}
@@ -965,31 +746,6 @@ function Editor({ theme, mainWindowShown }: EditorProps) {
           y={contextMenu.y}
           items={menuItems}
           onClose={() => setContextMenu(null)}
-        />
-      )}
-      {pendingFilenameRename && (
-        <RenamePathDialog
-          currentName={pendingFilenameRename.currentName}
-          suggestion={pendingFilenameRename.suggestion}
-          parentPath={pendingFilenameRename.path ? directoryOf(pendingFilenameRename.path) : '未保存文件'}
-          aiSource={{
-            load: async () => {
-              const currentTab = useEditorStore.getState().getFileTab(pendingFilenameRename.tabId);
-              if (!currentTab || !sameTabPath(currentTab.path, pendingFilenameRename.path)) {
-                throw new Error('文件状态已变化，请重新生成');
-              }
-              return { content: currentTab.content, language: currentTab.language };
-            },
-          }}
-          renaming={isRenamingFilename}
-          error={filenameRenameError}
-          onConfirm={(name) => void handleFilenameRename(name)}
-          onCancel={() => {
-            if (!isRenamingFilename) {
-              setPendingFilenameRename(null);
-              setFilenameRenameError(null);
-            }
-          }}
         />
       )}
     </div>

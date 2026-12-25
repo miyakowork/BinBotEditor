@@ -1,10 +1,4 @@
 import { create } from 'zustand';
-import { clampFilenameMaxChars, DEFAULT_AI_FILENAME_MAX_CHARS } from '../ai/filename.ts';
-import {
-  BOOTSTRAP_AI_MODEL_BY_PROVIDER,
-  DEFAULT_AI_PROVIDER_ID,
-} from '../ai/providers.ts';
-import type { AiProviderDescriptor } from '../ai/types.ts';
 import { defaultShortcuts, shortcutDef } from '../utils/shortcuts.ts';
 
 export interface EditorSettings {
@@ -17,10 +11,6 @@ export interface EditorSettings {
   lineNumbers: boolean;     // default true
   bracketMatching: boolean; // default true
   autoSave: 'off' | '1s' | '5s'; // default 'off'
-  aiAutoFilename: boolean;
-  aiFilenameMaxChars: number;
-  aiProviderId: string;
-  aiModelByProvider: Record<string, string>;
 
   // 侧边栏
   sidebarFontSize: number;     // 10-24, default 16
@@ -45,12 +35,8 @@ interface SettingsState {
   updateShortcut: (id: string, accel: string) => void;
   resetShortcut: (id: string) => void;
   resetAllShortcuts: () => void;
-  setAiProvider: (providerId: string) => void;
-  setAiModel: (providerId: string, modelId: string) => void;
-  reconcileAiSelection: (catalog: AiProviderDescriptor[]) => void;
   isOpen: boolean;
-  initialCategory: 'ai' | null;
-  openSettings: (category?: 'ai') => void;
+  openSettings: () => void;
   closeSettings: () => void;
 }
 
@@ -76,10 +62,6 @@ const DEFAULT_SETTINGS: EditorSettings = {
   lineNumbers: true,
   bracketMatching: true,
   autoSave: 'off',
-  aiAutoFilename: false,
-  aiFilenameMaxChars: DEFAULT_AI_FILENAME_MAX_CHARS,
-  aiProviderId: DEFAULT_AI_PROVIDER_ID,
-  aiModelByProvider: { ...BOOTSTRAP_AI_MODEL_BY_PROVIDER },
   sidebarFontSize: 16,
   sidebarFontFamily: UI_FONT_STACK,
   sidebarLineHeight: 1.4,
@@ -90,61 +72,37 @@ const DEFAULT_SETTINGS: EditorSettings = {
   shortcuts: defaultShortcuts(),
 };
 
-function stringRecordEquals(value: unknown, expected: Record<string, string>): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const entries = Object.entries(value);
-  const expectedKeys = Object.keys(expected);
-  return entries.length === expectedKeys.length
-    && entries.every(([key, entryValue]) => (
-      typeof entryValue === 'string' && expected[key] === entryValue
-    ));
-}
-
 /** 从 localStorage 读取设置，与默认值合并以兼容旧数据。 */
 function loadSettings(): EditorSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Record<string, unknown>;
+    // 只恢复当前支持的字段，避免把已移除的设置和旧凭据再次写入本地。
     const safeParsed = Object.fromEntries(
       Object.entries(parsed).filter(([key]) => (
-        key !== 'maxToolTabs' && key !== 'showHidden' && !/api_?key/i.test(key)
+        Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, key)
       )),
     );
-    const savedModels = parsed.aiModelByProvider;
-    const safeSavedModels = savedModels && typeof savedModels === 'object' && !Array.isArray(savedModels)
-      ? Object.fromEntries(
-        Object.entries(savedModels).filter(
-          ([providerId, modelId]) => providerId.length > 0 && typeof modelId === 'string',
-        ),
-      )
-      : {};
+    const savedShortcuts = Object.entries(parsed.shortcuts ?? {});
+    const validShortcuts = savedShortcuts.filter(([id, value]) => (
+      typeof value === 'string' && shortcutDef(id)
+    ));
     const settings = {
       ...DEFAULT_SETTINGS,
       ...safeParsed,
       fontFamily: migrateFontValue(safeParsed.fontFamily, LEGACY_CODE_FONT_STACK, CODE_FONT_STACK),
       sidebarFontFamily: migrateFontValue(safeParsed.sidebarFontFamily, LEGACY_UI_FONT_STACK, UI_FONT_STACK),
       uiFontFamily: migrateFontValue(safeParsed.uiFontFamily, LEGACY_UI_FONT_STACK, UI_FONT_STACK),
-      aiFilenameMaxChars: clampFilenameMaxChars(parsed.aiFilenameMaxChars),
-      aiAutoFilename: parsed.aiAutoFilename === true,
-      aiProviderId: typeof parsed.aiProviderId === 'string'
-        ? parsed.aiProviderId
-        : DEFAULT_AI_PROVIDER_ID,
-      aiModelByProvider: {
-        ...BOOTSTRAP_AI_MODEL_BY_PROVIDER,
-        ...safeSavedModels,
-      },
       // 快捷键需要深合并，避免旧数据缺少新增命令的默认绑定。
-      shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...(parsed.shortcuts ?? {}) },
+      shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...Object.fromEntries(validShortcuts) },
     };
     const fontsMigrated = safeParsed.fontFamily === LEGACY_CODE_FONT_STACK
       || safeParsed.sidebarFontFamily === LEGACY_UI_FONT_STACK
       || safeParsed.uiFontFamily === LEGACY_UI_FONT_STACK;
     if (
       Object.keys(safeParsed).length !== Object.keys(parsed).length
-      || parsed.aiAutoFilename !== settings.aiAutoFilename
-      || parsed.aiProviderId !== settings.aiProviderId
-      || !stringRecordEquals(parsed.aiModelByProvider, settings.aiModelByProvider)
+      || validShortcuts.length !== savedShortcuts.length
       || fontsMigrated
     ) {
       persistSettings(settings);
@@ -167,14 +125,10 @@ function persistSettings(settings: EditorSettings) {
 export const useSettingsStore = create<SettingsState>((set) => ({
   settings: loadSettings(),
   isOpen: false,
-  initialCategory: null,
 
   updateSetting: (key, value) => {
     set((state) => {
-      const next = {
-        ...state.settings,
-        [key]: key === 'aiFilenameMaxChars' ? clampFilenameMaxChars(value) : value,
-      };
+      const next = { ...state.settings, [key]: value };
       persistSettings(next);
       return { settings: next };
     });
@@ -208,58 +162,6 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     });
   },
 
-  setAiProvider: (providerId) => {
-    set((state) => {
-      if (state.settings.aiProviderId === providerId) return state;
-      const settings = { ...state.settings, aiProviderId: providerId };
-      persistSettings(settings);
-      return { settings };
-    });
-  },
-
-  setAiModel: (providerId, modelId) => {
-    set((state) => {
-      if (state.settings.aiModelByProvider[providerId] === modelId) return state;
-      const settings = {
-        ...state.settings,
-        aiModelByProvider: { ...state.settings.aiModelByProvider, [providerId]: modelId },
-      };
-      persistSettings(settings);
-      return { settings };
-    });
-  },
-
-  reconcileAiSelection: (catalog) => {
-    set((state) => {
-      const providerIds = new Set(catalog.map(({ id }) => id));
-      const aiProviderId = providerIds.has(state.settings.aiProviderId)
-        ? state.settings.aiProviderId
-        : providerIds.has(DEFAULT_AI_PROVIDER_ID)
-          ? DEFAULT_AI_PROVIDER_ID
-          : catalog[0]?.id ?? DEFAULT_AI_PROVIDER_ID;
-      const aiModelByProvider = Object.fromEntries(catalog.map((provider) => {
-        const savedModelId = state.settings.aiModelByProvider[provider.id];
-        const modelId = provider.models.some(({ id }) => id === savedModelId)
-          ? savedModelId
-          : provider.defaultModelId;
-        return [provider.id, modelId];
-      }));
-      const currentModels = state.settings.aiModelByProvider;
-      const modelIdsChanged = Object.keys(currentModels).length !== Object.keys(aiModelByProvider).length
-        || Object.entries(aiModelByProvider).some(([providerId, modelId]) => (
-          currentModels[providerId] !== modelId
-        ));
-      if (state.settings.aiProviderId === aiProviderId && !modelIdsChanged) return state;
-
-      const settings = { ...state.settings, aiProviderId, aiModelByProvider };
-      persistSettings(settings);
-      return { settings };
-    });
-  },
-
-  openSettings: (category) => set({
-    isOpen: true,
-    initialCategory: category ?? null,
-  }),
-  closeSettings: () => set({ isOpen: false, initialCategory: null }),
+  openSettings: () => set({ isOpen: true }),
+  closeSettings: () => set({ isOpen: false }),
 }));
